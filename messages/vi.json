@@ -5790,7 +5790,9 @@
         "best_fit": "Hợp nghĩa nhất với “{target}” (tên, hướng dẫn, loại dữ liệu)",
         "best_fit_distribute": "Các yêu cầu của mục này hợp với nhiều mục khác nhau của mẫu mới",
         "same_data": "“{target}” đã in đúng dữ liệu này, gộp vào để không in hai lần",
-        "kept_for_data": "Không mục nào của mẫu mới hợp mà mục này có dữ liệu, nên giữ thành mục riêng"
+        "kept_for_data": "Không mục nào của mẫu mới hợp mà mục này có dữ liệu, nên giữ thành mục riêng",
+        "needs_ai": "Hợp nhất với “{target}” nhưng chuyển vào đó cần AI (tốn credit), nên chưa chọn sẵn — chọn nếu muốn, không thì giữ thành mục riêng",
+        "partial_slot": "“{target}” chỉ là một phần nội dung của mục này. Giữ cặp thì in đủ mục dưới “{target}”; muốn đặt chỗ khác thì chọn bên dưới"
       },
       "consequence": {
         "drop_from_print": "Bản xuất không còn mục này. Dữ liệu vẫn lưu, hiện lại khi hoàn tác.",

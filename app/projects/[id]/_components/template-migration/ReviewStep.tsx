@@ -222,6 +222,9 @@ function useReason(m: Migration) {
     if (reason === "close_name" || reason === "same_data") return t(reason, { target });
     if (reason === "best_fit") return item.suggested === "distribute" || !target ? t("best_fit_distribute") : t("best_fit", { target });
     if (reason === "first_heading") return t("first_heading", { count: item.group === "conflict" ? item.candidate_keys.length : 2 });
+    // Mục hợp nhất cần AI nên không chọn sẵn: nêu mục đó (gợi ý đầu danh sách), không nói "không mục nào hợp"
+    if (reason === "needs_ai") return t("needs_ai", { target: newText(m, item.targets?.[0]?.new_key ?? null) });
+    if (reason === "partial_slot") return t("partial_slot", { target: newText(m, item.group === "conflict" ? item.new_key : null) });
     return t(reason);
   };
 }
