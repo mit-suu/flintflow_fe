@@ -139,6 +139,17 @@ describe("ReviewStep", () => {
     expect(onDecide).toHaveBeenCalledWith({ decisions: [{ id: "c:placement:o0", choice: "keep_pair" }] });
   });
 
+  it("lý do gợi ý: mục hợp nhất cần AI ⇒ nêu tên mục đó; mục mẫu chỉ là một phần của mục cũ ⇒ nói rõ giữ cặp vẫn in đủ", () => {
+    const m = placeable();
+    m.groups.extra[0] = { ...m.groups.extra[0], suggested: "keep_custom", suggested_reason: "needs_ai", confidence: "guess", targets: [{ new_key: "n2", score: 0.6, why: ["guidance"] }] };
+    m.groups.conflict = [{ id: "c:placement:o0", kind: "placement", old_key: "o0", new_key: "n3", candidate_keys: [], old_columns: [], new_columns: [], choices: ["keep_pair", "move_to:n2", "keep_custom"], ai_choices: [], decision_required: true, suggested: "keep_pair", suggested_reason: "partial_slot", confidence: "guess", data_size: 10 }];
+    render(m);
+    expect(screen.getByText(/^Hợp nhất với “1.2 Phạm vi” nhưng chuyển vào đó cần AI/)).toBeInTheDocument();
+    expect(screen.queryByText(/Không mục nào của mẫu mới hợp/)).not.toBeInTheDocument();
+    const pair = m.to.headings.find((h) => h.key === "n3")!.heading_text;
+    expect(screen.getByText(`“${pair}” chỉ là một phần nội dung của mục này. Giữ cặp thì in đủ mục dưới “${pair}”; muốn đặt chỗ khác thì chọn bên dưới`)).toBeInTheDocument();
+  });
+
   it("chia theo từng yêu cầu có nhãn riêng; chú thích vì sao chỉ một số lựa chọn dùng AI", () => {
     const m = suggestedOnly();
     m.groups.conflict = [{ id: "c:split_section:o0", kind: "split_section", old_key: "o0", new_key: "n0", candidate_keys: ["n0", "n2"], old_columns: [], new_columns: [], choices: ["to:n0", "to:n2", "distribute", "ai_resolve"], ai_choices: ["ai_resolve"], decision_required: true, suggested: "distribute", suggested_reason: "best_fit", confidence: "high", item_targets: [{ id: "NFR-1", new_key: "n2" }] }];

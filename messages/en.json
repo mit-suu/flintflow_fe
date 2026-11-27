@@ -5794,7 +5794,9 @@
         "best_fit": "Best fit for “{target}” (name, guidance, data type)",
         "best_fit_distribute": "The requirements in this section fit different sections of the new template",
         "same_data": "“{target}” already prints this data, merged in so it is not printed twice",
-        "kept_for_data": "No section of the new template fits and this section has data, so it is kept as its own section"
+        "kept_for_data": "No section of the new template fits and this section has data, so it is kept as its own section",
+        "needs_ai": "Fits “{target}” best, but moving it there needs AI (uses credits), so it is not preselected — pick it if you want, otherwise it stays its own section",
+        "partial_slot": "“{target}” covers only part of this section. Keeping the pair prints the whole section under “{target}”; pick another place below if you prefer"
       },
       "consequence": {
         "drop_from_print": "The export no longer shows this section. The data stays and comes back on undo.",

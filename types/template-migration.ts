@@ -61,7 +61,8 @@ export type SuggestConfidence = "high" | "guess";
  * `same_data`: mục đích đã in đúng dữ liệu này (gộp vào, không in lần hai); `kept_for_data`: không mục nào hợp nhưng có dữ liệu ⇒ giữ
  * thành mục riêng. `close_name` / `first_heading` chỉ còn ở bản ghi cũ.
  */
-export type SuggestReason = "no_place" | "close_name" | "map_columns" | "no_table_in_new" | "keep_history" | "first_heading" | "best_fit" | "same_data" | "kept_for_data";
+/** `needs_ai`: mục hợp nhất cần AI chuyển chữ nên không chọn sẵn. `partial_slot`: mục của mẫu chỉ nhận một phần dữ liệu của mục cũ. */
+export type SuggestReason = "no_place" | "close_name" | "map_columns" | "no_table_in_new" | "keep_history" | "first_heading" | "best_fit" | "same_data" | "kept_for_data" | "needs_ai" | "partial_slot";
 /** Lựa chọn chọn sẵn của một dòng (luôn miễn phí). Bản ghi trước khi có gợi ý thì thiếu. */
 export interface Suggestion {
   suggested?: string;
