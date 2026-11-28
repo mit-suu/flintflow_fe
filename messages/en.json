@@ -4974,7 +4974,11 @@
         "vision": "Vision",
         "goals": "Goals",
         "domain": "Domain",
-        "release_scope": "Release scope"
+        "release_scope": "Release scope",
+        "in": "In scope",
+        "out": "Out of scope",
+        "flows_in": "Data in",
+        "flows_out": "Data out"
       },
       "rules": {
         "section_empty": "Section is empty",

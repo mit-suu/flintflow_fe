@@ -4974,7 +4974,11 @@
         "vision": "Tầm nhìn",
         "goals": "Mục tiêu",
         "domain": "Lĩnh vực",
-        "release_scope": "Phạm vi phát hành"
+        "release_scope": "Phạm vi phát hành",
+        "in": "Trong phạm vi",
+        "out": "Ngoài phạm vi",
+        "flows_in": "Dữ liệu đi vào",
+        "flows_out": "Dữ liệu đi ra"
       },
       "rules": {
         "section_empty": "Mục còn trống",
