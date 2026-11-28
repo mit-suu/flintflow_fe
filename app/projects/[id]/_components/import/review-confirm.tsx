@@ -5,14 +5,6 @@ import Button from "@/components/ui/Button";
 import type { ReviewContentMismatch, ReviewField, ReviewGuidance } from "@/types/import";
 import { useMode1Labels } from "../mode1/i18n";
 
-/** Giá trị gợi ý của một phần tử I-4 để người xem: chữ giữ nguyên, danh sách nối dấu phẩy, còn lại JSON gọn. */
-const valueText = (v: unknown): string => {
-  if (v === null || v === undefined) return "";
-  if (typeof v === "string") return v;
-  if (Array.isArray(v) && v.every((x) => typeof x === "string" || typeof x === "number")) return v.join(", ");
-  return typeof v === "object" ? JSON.stringify(v) : String(v);
-};
-
 interface ReviewConfirmProps {
   fields: ReviewField[];
   guidance: ReviewGuidance[];
@@ -44,7 +36,7 @@ export default function ReviewConfirm({ fields, guidance, contentMismatch, busy,
           {fields.map((f) => (
             <div key={`${f.section_id}:${f.path}`} className="flex flex-col gap-2 rounded-card bg-surface-container px-4 py-3">
               <p className="text-body font-semibold text-on-surface">{L.pathLabel(f.path, f.entity_name)}</p>
-              <p className="text-body text-on-surface whitespace-pre-wrap">{valueText(f.edited_value ?? f.value)}</p>
+              <p className="text-body text-on-surface whitespace-pre-wrap">{L.readableValue(f.edited_value ?? f.value)}</p>
               <p className="text-caption text-on-surface-variant">{t("fields.confidence", { percent: Math.round(f.confidence * 100) })}</p>
               <div className="flex gap-2">
                 <Button variant="secondary" disabled={busy} onClick={() => onField(f, true)}>
