@@ -101,10 +101,12 @@ export const fetchCrDiagramImage = async (
   projectId: string,
   crId: string,
   locationId: string,
-  query: { kind: OriginalDiagramKind; owner?: string | null; part?: number; variant: "after" | "original" }
+  query: { kind: OriginalDiagramKind; owner?: string | null; part?: number; variant: "after" | "original"; slot?: string | null }
 ): Promise<{ url: string; parts: number }> => {
   const params = new URLSearchParams({ kind: query.kind, variant: query.variant, part: String(query.part ?? 0) });
   if (query.owner) params.set("owner", query.owner);
+  // FLF-511: khoá chỗ hình (`<custom_id>:<thứ tự>`) — mỗi hình gốc một ảnh; không có ⇒ BE tìm khối đầu tiên khớp (loại, chủ)
+  if (query.slot) params.set("slot", query.slot);
   const res = await authFetch(`${cr(projectId, crId)}/locations/${encodeURIComponent(locationId)}/diagram-preview.png?${params.toString()}`);
   if (!res.ok) throw new ApiClientError(res.status, "DIAGRAM_PREVIEW_FAILED", await readRawErrorMessage(res, `HTTP ${res.status}`));
   const parts = Number(res.headers.get("X-Diagram-Parts") ?? "1");
