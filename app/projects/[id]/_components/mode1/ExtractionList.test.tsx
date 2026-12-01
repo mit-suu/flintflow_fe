@@ -253,3 +253,19 @@ describe("ExtractionList (FLF-338 §3.6.1 - BA duyệt danh sách rút yêu cầ
     expect(screen.getByRole("checkbox", { name: "Đưa R1 vào" })).toBeChecked();
   });
 });
+
+describe("ExtractionList - FLF-509 tài liệu Phản hồi", () => {
+  it("mục có kết luận phản hồi hiện nhãn kết luận và KPI chưa đạt; mục thường không có", () => {
+    const base = extraction();
+    const items = [
+      { ...base.items[0], feedback: { verdict: "goal_unmet" as const, kpi: "Support calls drop 50% within 3 months" } },
+      { ...base.items[1], feedback: { verdict: "wrong" as const, kpi: null } },
+      base.items[2],
+    ];
+    renderWithIntl(<ExtractionList projectId={P} extraction={extraction({ items })} onApproved={vi.fn()} />);
+    expect(screen.getByText("Mục tiêu chưa đạt")).toBeInTheDocument();
+    expect(screen.getByText("KPI chưa đạt: Support calls drop 50% within 3 months")).toBeInTheDocument();
+    expect(screen.getByText("Viết sai")).toBeInTheDocument();
+    expect(screen.queryByText("Còn thiếu")).toBeNull();
+  });
+});

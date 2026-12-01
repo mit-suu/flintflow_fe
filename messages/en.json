@@ -3112,6 +3112,9 @@
       "usecase_relation_invalid": "Invalid relation between use cases",
       "usecase_auth_relation": "Use case login relation",
       "goal_not_covered": "Goal not covered",
+      "feature_no_goal": "Feature serves no goal",
+      "goal_no_kpi": "Goal has no KPI",
+      "domain_gap": "Common domain function missing",
       "accepted_as_is": "Accepted as is",
       "template_section_absent": "The required template has no such section",
       "template_section_empty": "Template section has no content yet",
@@ -5038,6 +5041,9 @@
         "original_diagram_stale": "Original diagram out of sync with data",
         "accepted_as_is": "Accepted as is",
         "goal_not_covered": "Goal not covered",
+      "feature_no_goal": "Feature serves no goal",
+      "goal_no_kpi": "Goal has no KPI",
+      "domain_gap": "Common domain function missing",
         "cr_consistency": "Inconsistent after the edit",
         "unconcluded": "No conclusion yet",
         "element_missing": "Item no longer in the document",
@@ -5545,6 +5551,12 @@
       }
     },
     "referenceDocs": {
+      "kind": {
+        "aria": "Document type of {name}",
+        "reference": "Reference document",
+        "feedback": "Feedback (UAT, tickets, reviews)",
+        "failed": "Could not change the document type - try again."
+      },
       "aria": "Reference documents",
       "unreadable": "no readable text",
       "status": {
@@ -5576,6 +5588,12 @@
       "confirmSummarize": "The AI reads and summarizes this document for ~{credits} credits. Run?"
     },
     "extraction": {
+      "feedback": {
+        "wrong": "Written wrong",
+        "missing": "Missing",
+        "goal_unmet": "Goal not met",
+        "kpi": "KPI not met: {kpi}"
+      },
       "aria": "Requirements extracted from {name}",
       "title": "{name} - {count, plural, =1 {1 requirement} other {# requirements}}",
       "intro": "Labels are AI suggestions. Tick items to include; give a reason for each dropped item; items in the same group become one change request (rename the group to split). Duplicates only need a tick - the document becomes a source of the element. Inferred items are not ticked by default: to include one, pick an option.",
