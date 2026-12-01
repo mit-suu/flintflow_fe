@@ -7,7 +7,7 @@ import type { Flag } from "@/types/spine";
 import { userErrorMessage } from "@/lib/api/error-messages";
 import { isRedrawable, type RedrawReport } from "../flag-rules";
 import { useMode1Labels } from "./i18n";
-import { crPrefillHref } from "./prefill";
+import { useFlagCrHref } from "./flag-cr-href";
 
 interface Mode1FlagsPanelProps {
   projectId: string;
@@ -22,8 +22,6 @@ interface Mode1FlagsPanelProps {
   onRedraw?: (flags: Flag[]) => Promise<RedrawReport | void>;
 }
 
-const shortText = (s: string, max = 70) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
-
 /**
  * Cờ của project mode 1 v3 (bám BPMN — Flow 1 ⇒ 3.1, Flow 6): import xong không chạy step, không ký baseline v1, không
  * waive — cờ đỏ chỉ đóng bằng change request, và chặn release (6.1). Mỗi cờ đỏ có nút mở **form 3.1** điền sẵn nguồn
@@ -33,6 +31,7 @@ export default function Mode1FlagsPanel({ projectId, flags, readOnly = false, on
   const t = useTranslations("mode1.flagsPanel");
   const tf = useTranslations("workspace.flags");
   const L = useMode1Labels();
+  const flagCrHref = useFlagCrHref(projectId);
   const [redrawing, setRedrawing] = useState<ReadonlySet<string>>(new Set());
   const [redrawReport, setRedrawReport] = useState<RedrawReport | null>(null);
   const open = flags.filter((f) => !f.resolved_at && !f.waived_by_user);
@@ -77,17 +76,7 @@ export default function Mode1FlagsPanel({ projectId, flags, readOnly = false, on
   const crLink = (f: Flag) =>
     readOnly ? null : (
       <Link
-        href={crPrefillHref(projectId, {
-          title: t("prefillTitle", { message: shortText(L.humanizeText(f.message)) }),
-          description: [
-            L.humanizeText(f.message),
-            [L.ruleLabel(f.rule_id), f.section_id && t("prefillSection", { section: L.sectionName(f.section_id) })].filter(Boolean).join(", "),
-          ]
-            .filter(Boolean)
-            .join("\n"),
-          source: "gap_report",
-          ref: f.section_id ? L.sectionName(f.section_id) : undefined,
-        })}
+        href={flagCrHref(f)}
         className={`${canRedraw && isRedrawable(f) ? "" : "ml-auto "}text-caption font-bold text-[#6A62C4] hover:underline shrink-0`}
       >
         {t("createCr")}

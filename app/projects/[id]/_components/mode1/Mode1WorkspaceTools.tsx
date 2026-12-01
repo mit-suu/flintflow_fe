@@ -70,6 +70,7 @@ export default function Mode1WorkspaceTools({
         refreshToken={refreshToken}
         role={readOnly ? "viewer" : orgRole}
         migrationMissing={openMigrationMissing(flags).length}
+        redFlags={flags.filter((f) => f.level === "red" && !f.resolved_at && !f.waived_by_user)}
         onChanged={onSpineChanged}
       />
     </div>
