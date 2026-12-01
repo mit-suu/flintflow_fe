@@ -143,6 +143,8 @@ export interface CrLocation {
   owner_step: string | null;
   conclusion: LocationConclusion | null;
   reason: string | null;
+  /** FLF-511: hình đích do hệ thống chọn cho phần tử mới của vị trí sơ đồ gốc (chỉ đọc); `target` = khoá chỗ hoặc `new:<nhóm>`. */
+  diagram_targets?: { element_id: string; target: string; reason: string }[];
   proposal: {
     old_text: string;
     new_text: string | null;

@@ -15,7 +15,12 @@ export type DiagramTranslator = ReturnType<typeof useTranslations<"mode1.origina
 
 export const isDiagramLocation = (loc: Pick<CrLocation, "found_by">): boolean => loc.found_by.includes("diagram");
 
-type Block = { kind?: string; text?: string; image_ref?: string | null; diagram?: { kind: OriginalDiagramKind; owner_id?: string | null } | null };
+type Block = {
+  kind?: string;
+  text?: string;
+  image_ref?: string | null;
+  diagram?: { kind: OriginalDiagramKind; owner_id?: string | null; members?: string[]; caption?: string } | null;
+};
 
 const blocksOf = (text: string | null | undefined): Block[] => {
   if (!text) return [];
@@ -27,11 +32,56 @@ const blocksOf = (text: string | null | undefined): Block[] => {
   }
 };
 
-/** Hình gốc có trong giá trị cũ mà giá trị mới không còn (theo `image_ref`). */
-export const replacedDiagrams = (loc: Pick<CrLocation, "proposal" | "current_text">): { kind: OriginalDiagramKind; ownerId: string | null; caption: string }[] => {
-  const before = blocksOf(loc.proposal?.old_text ?? loc.current_text).filter((b) => b.kind === "image" && b.diagram);
+/** Một hình gốc trong hộp "Hình gốc sẽ đổi". */
+export interface ReplacedDiagram {
+  kind: OriginalDiagramKind;
+  ownerId: string | null;
+  caption: string;
+  /** Khoá chỗ `<custom_id>:<thứ tự>` (FLF-511); không có ⇒ khối import cũ, chưa biết hình chứa phần tử nào. */
+  slot?: string;
+  /** Chỗ hình MỚI do CR thêm: chưa có ảnh gốc, chỉ có hình sau CR. */
+  added?: boolean;
+}
+
+/** Mã mục riêng của vị trí (`custom_sections[id=CS04]` ⇒ `CS04`). */
+const customIdOf = (path: string | undefined): string | null => /\[id=([^\]]+)\]/.exec(path ?? "")?.[1] ?? null;
+
+/** Chú thích của khối ảnh: `diagram.caption`, không có thì đoạn ngắn ngay sau khối (cách file đặt chú thích). */
+const captionOf = (blocks: Block[], index: number): string => {
+  const own = blocks[index].diagram?.caption?.trim();
+  if (own) return own;
+  const next = blocks[index + 1];
+  const text = next?.kind === "paragraph" ? (next.text ?? "").trim() : "";
+  return text.length > 0 && text.length <= 200 ? text : (blocks[index].text ?? "").trim();
+};
+
+/** Mọi chỗ hình (khối ảnh có `diagram`) của một giá trị, kèm thứ tự đếm đúng như BE (`originalSlots`). */
+const slotsOf = (blocks: Block[], customId: string | null) => {
+  let ordinal = -1;
+  return blocks.flatMap((b, index) => {
+    if (b.kind !== "image" || !b.diagram) return [];
+    ordinal += 1;
+    return [{ block: b, caption: captionOf(blocks, index), slot: customId && b.diagram.members?.length ? `${customId}:${ordinal}` : undefined }];
+  });
+};
+
+/**
+ * Hình gốc có trong giá trị cũ mà giá trị mới không còn (theo `image_ref`), cộng chỗ hình MỚI do CR thêm (khối giữ chỗ
+ * chưa có trong giá trị cũ, nhận theo chú thích). Mỗi chỗ một mục, kèm khoá chỗ để lấy đúng ảnh.
+ */
+export const replacedDiagrams = (loc: Pick<CrLocation, "proposal" | "current_text"> & { path?: string }): ReplacedDiagram[] => {
+  const customId = customIdOf(loc.path);
+  const before = slotsOf(blocksOf(loc.proposal?.old_text ?? loc.current_text), customId);
+  const after = slotsOf(blocksOf(loc.proposal?.new_text), customId);
   const kept = new Set(blocksOf(loc.proposal?.new_text).map((b) => b.image_ref));
-  return before.filter((b) => !kept.has(b.image_ref)).map((b) => ({ kind: b.diagram!.kind, ownerId: b.diagram!.owner_id ?? null, caption: (b.text ?? "").trim() }));
+  const replaced = before
+    .filter((s) => s.block.image_ref && !kept.has(s.block.image_ref))
+    .map((s): ReplacedDiagram => ({ kind: s.block.diagram!.kind, ownerId: s.block.diagram!.owner_id ?? null, caption: s.caption, ...(s.slot ? { slot: s.slot } : {}) }));
+  const oldCaptions = new Set(before.map((s) => s.caption));
+  const added = after
+    .filter((s) => !s.block.image_ref && s.block.diagram!.members?.length && !oldCaptions.has(s.caption))
+    .map((s): ReplacedDiagram => ({ kind: s.block.diagram!.kind, ownerId: s.block.diagram!.owner_id ?? null, caption: s.caption, added: true, ...(s.slot ? { slot: s.slot } : {}) }));
+  return [...replaced, ...added];
 };
 
 /** Tên hiển thị của vị trí: "Hình gốc — Sơ đồ use case" thay cho "Mục riêng CS03". */
