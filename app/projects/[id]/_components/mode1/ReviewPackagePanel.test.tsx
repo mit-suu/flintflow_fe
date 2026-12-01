@@ -1,10 +1,11 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test/intl";
 import { API_BASE_URL } from "@/lib/api/client";
 import { mockServer } from "@/mocks/server";
 import type { ReviewPackage } from "@/types/doc-version";
+import type { Flag } from "@/types/spine";
 import ReviewPackagePanel from "./ReviewPackagePanel";
 
 const P = "650000000000000000000002";
@@ -113,6 +114,41 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
     const send = await screen.findByRole("button", { name: "Gửi Lead duyệt cả gói" });
     expect(send).toBeDisabled();
     expect(screen.getByText(/Còn 1 cờ đỏ/)).toBeInTheDocument();
+  });
+
+  it("FLF-507: Lead còn cờ đỏ ⇒ thẻ lý do đặt trên nút, liệt kê từng cờ kèm Tạo CR (điền sẵn chat); quá 5 cờ ⇒ báo số còn lại", async () => {
+    serve(pkg({ red_open: 7 }));
+    const redFlags = Array.from({ length: 7 }, (_, i) => ({
+      id: `F${i}`,
+      level: "red",
+      rule_id: "vague_wording",
+      section_id: null,
+      target_id: `FR-${i}`,
+      message: `Yêu cầu chức năng "Chức năng ${i}" dùng từ chưa rõ nghĩa`,
+      resolved_at: null,
+    })) as unknown as Flag[];
+    renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} redFlags={redFlags} />);
+
+    const card = await screen.findByRole("status");
+    expect(card).toHaveTextContent("Chưa gửi duyệt / phát hành được");
+    expect(card).toHaveTextContent(/Còn 7 cờ đỏ/);
+    const list = within(card).getByRole("list", { name: "Cờ đỏ đang chặn" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(list).getAllByRole("link", { name: "Tạo CR" })[0].getAttribute("href")).toContain("crdraft=1");
+    expect(card).toHaveTextContent("+2 cờ đỏ khác");
+    // thẻ nằm trước nút trong DOM
+    const release = screen.getByRole("button", { name: "Phát hành thẳng (Lead)" });
+    expect(release).toBeDisabled();
+    expect(card.compareDocumentPosition(release) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("FLF-507: không bị chặn ⇒ không có thẻ lý do; người yêu cầu hiện đủ dưới tiêu đề CR", async () => {
+    serve(pkg());
+    renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} redFlags={[]} />);
+    await screen.findByText("CR-001");
+    expect(screen.queryByText("Chưa gửi duyệt / phát hành được")).toBeNull();
+    expect(screen.getAllByText("PM Lan")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Phát hành thẳng (Lead)" })).toBeEnabled();
   });
 
   it("Lead khi gói chờ: Yêu cầu sửa cần lý do ≥ 10 ký tự ⇒ changes_requested kèm lý do; Duyệt cả gói ⇒ gọi release, gói về trống", async () => {
