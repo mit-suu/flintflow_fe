@@ -8,7 +8,7 @@ import type { Baseline, IsoDateTime } from "./spine";
 export type DocVersionKind = "imported" | "cr_revision" | "release" | "system_change";
 
 /** FLF-466: loại thay đổi hệ thống (đổi mẫu / hoàn tác đổi mẫu / vẽ lại bằng mockup hoặc dùng ảnh gốc) — bám BE `SYSTEM_CHANGE_TYPES`. */
-export type SystemChangeType = "template_migration" | "template_revert" | "screen_mockup";
+export type SystemChangeType = "template_migration" | "template_revert" | "screen_mockup" | "guidance_removal" | "guidance_restore";
 
 export interface SystemChangeInfo {
   type: SystemChangeType;

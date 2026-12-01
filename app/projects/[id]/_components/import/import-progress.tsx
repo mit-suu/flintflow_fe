@@ -40,6 +40,8 @@ interface ImportProgressProps {
   source?: ImportSourceSection[] | null;
   /** FLF-454: `credit_estimate` của `GET /import` — số credit bước kiểm tra AI khi `paused.reason = credit_notice`. */
   creditEstimate?: CreditEstimate | null;
+  /** `extraction.needs_review_count` của BE: số chỗ FlintFlow đọc chưa chắc, sẽ thành mục Cần xem trong tài liệu (không dừng hỏi). */
+  needsReviewCount?: number;
 }
 
 /** Mốc bắt đầu cũ hơn ngần này thì không tin để làm đồng hồ. */
@@ -59,7 +61,7 @@ const phaseOf = (status: ImportStatus): Phase => (status === "checking" ? "check
  * ba bước Đọc nội dung → Dựng tài liệu → Kiểm tra. Chạy nền trên BE, rời trang được. Dừng ⇒ banner Tiếp tục; AI quá tải ⇒
  * dòng "đang đọc lại".
  */
-export default function ImportProgress({ doc, sections: allSections, headings, busy = false, onResume, onPause, pausing = false, resolvedMode = null, fileKind = null, previewSectionIds = null, source = null, creditEstimate = null }: ImportProgressProps) {
+export default function ImportProgress({ doc, sections: allSections, headings, busy = false, onResume, onPause, pausing = false, resolvedMode = null, fileKind = null, previewSectionIds = null, source = null, creditEstimate = null, needsReviewCount = 0 }: ImportProgressProps) {
   const t = useTranslations("workspace.import.progress");
   const locale = useLocale() as Locale;
   const template = fileKind === "template";
@@ -222,6 +224,7 @@ export default function ImportProgress({ doc, sections: allSections, headings, b
                   </span>
                   <span className="text-body text-on-surface-variant">{t("readCount")}</span>
                 </p>
+                {needsReviewCount > 0 && <span className="text-caption text-on-surface-muted">{t("needsReview", { count: needsReviewCount })}</span>}
                 <span aria-hidden className="h-1.5 w-full rounded-full bg-surface-container-high overflow-hidden">
                   <span className="block h-full w-full origin-left rounded-full bg-primary transition-transform duration-500 ease-out" style={{ transform: `scaleX(${done / total})` }} />
                 </span>

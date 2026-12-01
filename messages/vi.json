@@ -2417,7 +2417,9 @@
         "deferred": "{count} việc đã để sau",
         "start": "Giải quyết lần lượt",
         "review": "Xem lại",
-        "locked": "AI đang làm việc, xong sẽ mở lại"
+        "locked": "AI đang làm việc, xong sẽ mở lại",
+        "redTitle": "{count} cờ đỏ - chặn gửi duyệt và phát hành",
+        "yellowTitle": "{count} cờ vàng - nên xem, không chặn"
       },
       "afterSingle": {
         "text": "Còn {count} việc chờ bạn quyết",
@@ -2489,7 +2491,9 @@
         },
         "flag_yellow_group": {
           "chat": "Sửa cả nhóm trong chat",
-          "waive": "Bỏ qua cả nhóm, kèm lý do"
+          "waive": "Bỏ qua cả nhóm, kèm lý do",
+          "removeGuidance": "Xoá đoạn này",
+          "keepGuidance": "Giữ nguyên"
         }
       },
       "choiceHint": {
@@ -2513,7 +2517,10 @@
         },
         "flag_yellow_group": {
           "chat": "Điền sẵn vào ô chat để AI sửa cả nhóm",
-          "waive": "Bỏ qua từng lưu ý trong nhóm và ghi lý do"
+          "waive": "Bỏ qua từng lưu ý trong nhóm và ghi lý do",
+          "removeGuidance": "Đoạn này là chữ hướng dẫn của mẫu - xoá khỏi tài liệu",
+          "keepGuidance": "Đoạn này là nội dung thật - giữ lại, không hỏi nữa",
+          "removeGuidanceAfterBaseline": "Xoá khỏi tài liệu; ghi vào bản nháp như một thay đổi hệ thống, Lead thấy trong gói duyệt"
         }
       },
       "result": {
@@ -2535,7 +2542,9 @@
           "keep": "giữ nguyên"
         },
         "flag_yellow_group": {
-          "waive": "bỏ qua cả nhóm ({done}/{total})"
+          "waive": "bỏ qua cả nhóm ({done}/{total})",
+          "removeGuidance": "đã xoá đoạn",
+          "keepGuidance": "giữ nguyên"
         }
       },
       "chatLine": "✓ {kind} \"{text}\" → {choice}",
@@ -2593,6 +2602,15 @@
         "errors": {
           "partial": "Mới giữ nguyên {done}/{total} cờ. {message}"
         }
+      },
+      "guidance": {
+        "kind": "Cần xem",
+        "question": "Đoạn này có phải chữ hướng dẫn của mẫu không?",
+        "removed": "Đã xoá đoạn khỏi tài liệu",
+        "undo": "Hoàn tác",
+        "undoing": "Đang hoàn tác...",
+        "close": "Đóng",
+        "undone": "Đã lấy lại đoạn vừa xoá"
       }
     },
     "names": {
@@ -2925,7 +2943,10 @@
       "draftSection": "Soạn nháp mục {label} theo hướng dẫn của mẫu và dữ liệu dự án. Thiếu thông tin thì hỏi tôi, đừng tự bịa. "
     },
     "explanationStyle": {
-      "styles": { "concise": "Ngắn gọn", "explained": "Giải thích" },
+      "styles": {
+        "concise": "Ngắn gọn",
+        "explained": "Giải thích"
+      },
       "hints": {
         "concise": "AI chỉ đưa kết luận và lý do một dòng. Bấm để chuyển sang Giải thích.",
         "explained": "AI thêm vì sao BA nên hỏi câu đó hoặc nên chọn phương án đó. Bấm để chuyển sang Ngắn gọn."
@@ -3112,6 +3133,9 @@
       "usecase_relation_invalid": "Quan hệ giữa use case không hợp lệ",
       "usecase_auth_relation": "Quan hệ đăng nhập của use case",
       "goal_not_covered": "Mục tiêu chưa được đáp ứng",
+      "feature_no_goal": "Tính năng không phục vụ mục tiêu nào",
+      "goal_no_kpi": "Mục tiêu chưa có chỉ số đo",
+      "domain_gap": "Thiếu chức năng thường có của domain",
       "accepted_as_is": "Đã chấp nhận nguyên trạng",
       "template_section_absent": "Mẫu bắt buộc không có mục này",
       "template_section_empty": "Mục của mẫu chưa có nội dung",
@@ -3491,6 +3515,7 @@
         "documentLabel": "Tài liệu của bạn",
         "noSections": "Đang chuẩn bị danh sách mục…",
         "readCount": "mục đã đọc",
+        "needsReview": "{count} chỗ đọc chưa chắc sẽ hiện thành mục Cần xem trong tài liệu",
         "row": {
           "done": "Đã đọc",
           "active": "Đang đọc",
@@ -3543,29 +3568,8 @@
         }
       },
       "legacy": {
-        "fieldsReview": "Còn vài chỗ FlintFlow đọc được với độ tin thấp. Bấm Tiếp tục để xác nhận theo đúng những gì FlintFlow đọc được.",
+        "fieldsReview": "Lần nhập này dừng ở bước cũ. Bấm Tiếp tục để FlintFlow tạo bản gốc; chỗ FlintFlow đọc chưa chắc sẽ hiện thành mục Cần xem trong tài liệu.",
         "continue": "Tiếp tục"
-      },
-      "review": {
-        "title": "Xác nhận trước khi tiếp tục",
-        "intro": "FlintFlow chưa chắc ở vài chỗ dưới đây - bạn xác nhận giúp trước khi FlintFlow tạo bản gốc.",
-        "guidance": {
-          "title": "Đoạn chưa rõ có phải chữ hướng dẫn của mẫu",
-          "isGuidance": "Là chữ hướng dẫn",
-          "isContent": "Là nội dung thật"
-        },
-        "fields": {
-          "title": "Chỗ FlintFlow đọc chưa chắc",
-          "confidence": "Độ tin {percent}%",
-          "keep": "Giữ giá trị này",
-          "drop": "Bỏ"
-        },
-        "mismatch": {
-          "title": "Mục có tên khác với nội dung bên trong",
-          "body": "Mục này tên là \"{heading}\" nhưng nội dung đọc được lại thuộc loại khác.",
-          "ack": "Đã xem"
-        },
-        "confirmAll": "Xác nhận tất cả theo gợi ý của FlintFlow"
       },
       "outcome": {
         "mode3": {
@@ -5038,6 +5042,9 @@
         "original_diagram_stale": "Hình gốc lệch dữ liệu",
         "accepted_as_is": "Chấp nhận nguyên trạng",
         "goal_not_covered": "Mục tiêu chưa được đáp ứng",
+      "feature_no_goal": "Tính năng không phục vụ mục tiêu nào",
+      "goal_no_kpi": "Mục tiêu chưa có chỉ số đo",
+      "domain_gap": "Thiếu chức năng thường có của domain",
         "cr_consistency": "Chưa nhất quán sau khi sửa",
         "unconcluded": "Chưa có kết luận",
         "element_missing": "Phần tử không còn trong tài liệu",
@@ -5335,7 +5342,9 @@
         "type": {
           "template_migration": "Đổi mẫu",
           "template_revert": "Hoàn tác đổi mẫu",
-          "screen_mockup": "Vẽ lại màn"
+          "screen_mockup": "Vẽ lại màn",
+          "guidance_removal": "Xoá chữ hướng dẫn",
+          "guidance_restore": "Lấy lại chữ hướng dẫn"
         }
       },
       "trackedUnavailable": {
@@ -5545,6 +5554,12 @@
       }
     },
     "referenceDocs": {
+      "kind": {
+        "aria": "Loại tài liệu {name}",
+        "reference": "Tài liệu tham khảo",
+        "feedback": "Phản hồi (UAT, ticket, review)",
+        "failed": "Chưa đổi được loại tài liệu - thử lại."
+      },
       "aria": "Tài liệu tham khảo",
       "unreadable": "chưa đọc được chữ",
       "status": {
@@ -5576,6 +5591,12 @@
       "confirmSummarize": "AI đọc và tóm tắt tài liệu này, tốn ~{credits} credit. Chạy chứ?"
     },
     "extraction": {
+      "feedback": {
+        "wrong": "Viết sai",
+        "missing": "Còn thiếu",
+        "goal_unmet": "Mục tiêu chưa đạt",
+        "kpi": "KPI chưa đạt: {kpi}"
+      },
       "aria": "Danh sách yêu cầu rút từ {name}",
       "title": "{name} - {count, plural, =1 {1 yêu cầu} other {# yêu cầu}}",
       "intro": "Nhãn là gợi ý của AI. Tick mục đưa vào; bỏ mục nào ghi lý do; mục cùng nhóm thành một change request (đổi tên nhóm để tách). Mục Trùng chỉ cần tick - tài liệu thành nguồn của phần tử. Mục Suy ra không được tích sẵn: muốn đưa vào thì chọn một phương án.",

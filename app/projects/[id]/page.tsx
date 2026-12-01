@@ -17,6 +17,8 @@ import { ApiClientError } from "@/lib/api/client";
 import Badge, { type BadgeTone } from "@/components/ui/Badge";
 import { createBaseline, rejectBaseline, submitBaseline } from "@/lib/api/export";
 import { userErrorMessage } from "@/lib/api/error-messages";
+import { keepGuidance, removeGuidance, revertGuidanceRemoval } from "@/lib/api/flags";
+import GuidanceUndoToast from "./_components/resolve-queue/GuidanceUndoToast";
 import { friendlyError, type ErrorAction } from "@/lib/errors";
 import { hookErrorText } from "@/lib/hook-errors";
 import { workspaceStepLabel as stepLabel } from "./_components/phase-labels";
@@ -155,6 +157,7 @@ import { isDocsAssistantEnabled } from "@/lib/google-auth";
 import { useSources } from "./hooks/useSources";
 import { sourcesByPath } from "./_components/SourceChip";
 import { ReferenceViewerProvider } from "./_components/reference-viewer/ReferenceViewerProvider";
+import type { ReviewOptionKey } from "./_components/review-proposal";
 
 /** Bề rộng cửa sổ — để biết có đủ chỗ cho rail tiến độ + chat + tài liệu + panel phải cùng lúc không. */
 const subscribeViewport = (onChange: () => void) => {
@@ -565,6 +568,9 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
   const [saveError, setSaveError] = useState<string | null>(null);
   /** Thông báo ngắn sau một việc đã xong ("Đã áp dụng 3 thay đổi") — BUG-27. */
   const [toast, setToast] = useState<string | null>(initialNotice);
+  /** Lần Xoá đoạn này vừa xong (cờ đoạn nghi chữ hướng dẫn) ⇒ toast Hoàn tác vài giây. */
+  const [guidanceUndo, setGuidanceUndo] = useState<{ recordId: string; busy: boolean } | null>(null);
+  const closeGuidanceUndo = useCallback(() => setGuidanceUndo(null), []);
   /** "Giữ nguyên, duyệt lại" đang gửi (E2E FAP #20). */
   const [keepingStep, setKeepingStep] = useState(false);
   useEffect(() => {
@@ -1592,7 +1598,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
    * FLF-453: gửi nguyên văn đề xuất / phương án của AI như một lệnh sửa qua chat. Không ghi thẳng tài liệu: BE soạn bản xem
    * trước, người dùng xác nhận như mọi lần sửa.
    */
-  const acceptReviewProposal = (label: string, issue: string, proposal: string, option?: "A" | "B") => {
+  const acceptReviewProposal = (label: string, issue: string, proposal: string, option?: ReviewOptionKey) => {
     if (editDisabledReason) {
       setToast(editDisabledReason);
       return;
@@ -1752,6 +1758,20 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
       markPlaceholder,
       keepFlag: (flagId, reason) => queueFlagWrite(() => handleFlagKeep(flagId, reason)),
       waiveFlag: (flagId, reason) => queueFlagWrite(() => handleFlagWaive(flagId, reason)),
+      // Cờ đoạn nghi chữ hướng dẫn của mẫu: xoá đoạn đổi nội dung tài liệu ⇒ đọc lại Spine (bản làm việc / cờ theo version mới)
+      removeGuidance: (flagId) =>
+        queueFlagWrite(async () => {
+          const res = await removeGuidance(projectId, flagId);
+          if (res.data?.record_id) setGuidanceUndo({ recordId: res.data.record_id, busy: false });
+          void reloadProgress();
+          // Đoạn bị xoá khỏi bản làm việc ⇒ tải lại pane tài liệu (đọc Spine không tự tải lại tài liệu)
+          setDocumentRefreshToken((v) => v + 1);
+        }),
+      keepGuidance: (flagId) =>
+        queueFlagWrite(async () => {
+          await keepGuidance(projectId, flagId);
+          void reloadProgress();
+        }),
       startEditing: (prefill) => {
         if (editDisabledReason) {
           setToast(editDisabledReason);
@@ -3229,6 +3249,24 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
         />
       )}
 
+      {guidanceUndo && (
+        <GuidanceUndoToast
+          busy={guidanceUndo.busy}
+          onClose={closeGuidanceUndo}
+          onUndo={() => {
+            const { recordId } = guidanceUndo;
+            setGuidanceUndo({ recordId, busy: true });
+            void queueFlagWrite(async () => {
+              await revertGuidanceRemoval(projectId, recordId);
+              void reloadProgress();
+              setDocumentRefreshToken((v) => v + 1);
+            })
+              .then(() => setToast(t("resolveQueue.guidance.undone")))
+              .catch((err: unknown) => setToast(userErrorMessage(err)))
+              .finally(() => setGuidanceUndo(null));
+          }}
+        />
+      )}
       {shownToast && (
         <div
           role="status"

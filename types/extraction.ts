@@ -8,6 +8,9 @@
 export type ExtractionLabel = "new" | "modification" | "duplicate" | "contradiction" | "ambiguous" | "inferred";
 export const EXTRACTION_LABELS: readonly ExtractionLabel[] = ["new", "modification", "duplicate", "contradiction", "ambiguous", "inferred"];
 /** Nhãn cần BA trả lời câu hỏi trước khi đưa vào change request (bước 4). */
+/** FLF-509 (BF §3.6): kết luận của một phản hồi. */
+export type FeedbackVerdict = "wrong" | "missing" | "goal_unmet";
+
 export const QUESTION_LABELS: ReadonlySet<ExtractionLabel> = new Set(["contradiction", "ambiguous"]);
 
 /**
@@ -67,6 +70,8 @@ export interface ExtractionItem {
   /** Mâu thuẫn: các phía, mỗi phía kèm người nói + câu trích. */
   sides?: ExtractionSide[];
   inference?: ExtractionInference | null;
+  /** FLF-509: chỉ với tài liệu Phản hồi — kết luận và KPI của SRS chưa đạt (đúng chữ một KPI, hoặc null). */
+  feedback?: { verdict: FeedbackVerdict; kpi: string | null } | null;
   question: string | null;
   suggested_answers: string[];
   include: boolean | null;

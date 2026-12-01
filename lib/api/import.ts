@@ -5,7 +5,6 @@
 import type {
   ContinueFlow2Response,
   ExtractResponse,
-  FieldsPatchRequest,
   FinalizeResponse,
   GapReport,
   GetImportResponse,
@@ -91,9 +90,6 @@ export const startExtraction = (projectId: string, importId: string, confirmLate
     method: "POST",
     body: JSON.stringify({ import_id: importId, ...(confirmLatest ? { confirm_latest: true } : {}) }),
   });
-
-export const patchFields = (projectId: string, body: FieldsPatchRequest) =>
-  apiCall<ImportStateResponse>(`${base(projectId)}/import/fields`, { method: "PATCH", body: JSON.stringify(body) });
 
 /** `recordOfChanges` (FLF-252): dòng Record of Changes đã xem/sửa ở wizard; bỏ trống ⇒ BE đọc lại từ file. */
 export const finalizeImport = (projectId: string, importId: string, baseVersion: number, recordOfChanges?: RocRow[], opts: { complete?: boolean } = {}) =>

@@ -49,6 +49,28 @@ describe("ReferenceDocumentsPanel (FLF-338 - tài liệu tham khảo ⇒ rút y�
     expect(screen.queryByRole("button", { name: "Rút lại" })).toBeNull();
   });
 
+  it("FLF-509: đổi loại tài liệu sang Phản hồi ⇒ gọi PATCH kind; BE lỗi ⇒ báo lỗi, ô chọn giữ loại cũ", async () => {
+    const bodies: unknown[] = [];
+    mockServer.use(
+      http.patch(`${API_BASE_URL}/projects/:projectId/documents/:documentId/kind`, async ({ request, params }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ data: { _id: params.documentId, kind: "feedback" }, error: null });
+      }),
+    );
+    renderWithIntl(<Harness onCrsCreated={vi.fn()} />);
+    await screen.findByText("minutes.txt");
+    const select = screen.getByRole("combobox", { name: "Loại tài liệu minutes.txt" }) as HTMLSelectElement;
+    expect(select.value).toBe("reference");
+    fireEvent.change(select, { target: { value: "feedback" } });
+    await waitFor(() => expect(select.value).toBe("feedback"));
+    expect(bodies).toEqual([{ kind: "feedback" }]);
+
+    mockServer.use(http.patch(`${API_BASE_URL}/projects/:projectId/documents/:documentId/kind`, () => HttpResponse.json({ data: null, error: { code: "X", message: "x" } }, { status: 500 })));
+    fireEvent.change(select, { target: { value: "reference" } });
+    expect(await screen.findByText("Chưa đổi được loại tài liệu - thử lại.")).toBeInTheDocument();
+    expect(select.value).toBe("feedback");
+  });
+
   it("FLF-449: tài liệu dài nhiều lô ⇒ thẻ credit báo số lượt và tổng credit theo ước tính của BE", async () => {
     mockServer.use(http.get(`${API_BASE_URL}/projects/:projectId/documents/:documentId/extract/estimate`, () => HttpResponse.json({ data: { batches: 3, credits: 9, cost_per_batch: 3 }, error: null })));
     renderWithIntl(<Harness onCrsCreated={vi.fn()} />);
