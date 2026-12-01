@@ -191,7 +191,7 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
               {systemChanges.map((sc) => (
                 <li key={sc.ref} className="flex items-center gap-2 text-body">
                   <span className="px-1.5 py-0.5 rounded bg-[#F0EEEA] text-[#4B4842] font-semibold whitespace-nowrap">{t(`systemChanges.type.${sc.type}`)}</span>
-                  <span className="truncate text-[#191817]">{L.humanizeText(sc.summary)}</span>
+                  <span className="truncate min-w-0 flex-1 text-[#191817]">{L.humanizeText(sc.summary)}</span>
                   <span className="ml-auto text-caption text-[#8A867E] whitespace-nowrap">{sc.created_by}</span>
                 </li>
               ))}

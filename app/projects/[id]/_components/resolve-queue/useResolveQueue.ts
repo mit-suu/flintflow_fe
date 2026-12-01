@@ -82,6 +82,9 @@ export interface ResolveQueueController {
   mode1: boolean;
   /** Tổng số cờ trong các việc còn chờ (dải chế độ 1 nói theo cờ). */
   flagCount: number;
+  /** Số cờ đỏ / vàng còn trong hàng (theo mức BE trả) - dải thu gọn hiện chấm đỏ / vàng. */
+  redFlagCount: number;
+  yellowFlagCount: number;
   /** Chế độ 1: vì sao lựa chọn tạo CR đang khoá; `null` = dùng được. */
   crLockReason: string | null;
   requester: string;
@@ -104,6 +107,13 @@ const isExcluded = (item: PendingItem, exclude: ReadonlySet<string> | undefined)
   ((item.refs.assumption_id !== undefined && exclude.has(item.refs.assumption_id)) || (item.refs.flag_ids ?? []).some((id) => exclude.has(id)));
 
 const withKey = (set: ReadonlySet<string>, key: string): Set<string> => new Set(set).add(key);
+
+/** Đếm cờ đỏ / vàng của mọi việc trong hàng (một cờ đếm một lần). */
+const flagLevelCounts = (views: readonly { flagIds: string[] }[], flags: readonly Flag[]): { redFlagCount: number; yellowFlagCount: number } => {
+  const ids = new Set(views.flatMap((view) => view.flagIds));
+  const inQueue = flags.filter((f) => ids.has(f.id));
+  return { redFlagCount: inQueue.filter((f) => f.level === "red").length, yellowFlagCount: inQueue.filter((f) => f.level === "yellow").length };
+};
 
 export function useResolveQueue(args: UseResolveQueueArgs): ResolveQueueController {
   const { projectId, queue, loading, reloadQueue, spine, flags, enabled, locked, yielded, excludeIds, sectionName, handlers } = args;
@@ -362,6 +372,7 @@ export function useResolveQueue(args: UseResolveQueueArgs): ResolveQueueControll
     choose,
     mode1,
     flagCount: views.reduce((n, view) => n + view.flagIds.length, 0),
+    ...flagLevelCounts(views, flags),
     crLockReason,
     requester,
     crCredit,

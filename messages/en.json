@@ -2417,7 +2417,9 @@
         "deferred": "{count, plural, one {# item set aside for later} other {# items set aside for later}}",
         "start": "Resolve one by one",
         "review": "Review",
-        "locked": "AI is working, this reopens when it finishes"
+        "locked": "AI is working, this reopens when it finishes",
+        "redTitle": "{count, plural, one {# red flag} other {# red flags}} - blocks review and release",
+        "yellowTitle": "{count, plural, one {# yellow flag} other {# yellow flags}} - worth a look, not blocking"
       },
       "afterSingle": {
         "text": "{count, plural, one {# item still waiting for your decision} other {# items still waiting for your decision}}",
@@ -2489,7 +2491,9 @@
         },
         "flag_yellow_group": {
           "chat": "Fix the group in chat",
-          "waive": "Set the group aside, with a reason"
+          "waive": "Set the group aside, with a reason",
+          "removeGuidance": "Delete this paragraph",
+          "keepGuidance": "Keep as is"
         }
       },
       "choiceHint": {
@@ -2513,7 +2517,10 @@
         },
         "flag_yellow_group": {
           "chat": "Prefill the chat box so AI can fix the group",
-          "waive": "Set each heads-up in the group aside and record why"
+          "waive": "Set each heads-up in the group aside and record why",
+          "removeGuidance": "This is template guidance text - remove it from the document",
+          "keepGuidance": "This is real content - keep it and stop asking",
+          "removeGuidanceAfterBaseline": "Removes it from the document as a system change in the draft; the Lead sees it in the review package"
         }
       },
       "result": {
@@ -2535,7 +2542,9 @@
           "keep": "kept as is"
         },
         "flag_yellow_group": {
-          "waive": "set the whole group aside ({done}/{total})"
+          "waive": "set the whole group aside ({done}/{total})",
+          "removeGuidance": "paragraph deleted",
+          "keepGuidance": "kept as is"
         }
       },
       "chatLine": "✓ {kind} \"{text}\" → {choice}",
@@ -2593,6 +2602,15 @@
         "errors": {
           "partial": "Only {done}/{total} flags kept as is. {message}"
         }
+      },
+      "guidance": {
+        "kind": "Check",
+        "question": "Is this paragraph template guidance text?",
+        "removed": "Paragraph removed from the document",
+        "undo": "Undo",
+        "undoing": "Undoing...",
+        "close": "Close",
+        "undone": "The removed paragraph is back"
       }
     },
     "names": {
@@ -2925,7 +2943,10 @@
       "draftSection": "Draft section {label} following the template guidance and project data. Ask me if anything is missing, do not make things up. "
     },
     "explanationStyle": {
-      "styles": { "concise": "Concise", "explained": "Explained" },
+      "styles": {
+        "concise": "Concise",
+        "explained": "Explained"
+      },
       "hints": {
         "concise": "AI gives only the conclusion and a one-line reason. Click to switch to Explained.",
         "explained": "AI also says why a BA should ask that question or choose that option. Click to switch to Concise."
@@ -3491,6 +3512,7 @@
         "documentLabel": "Your document",
         "noSections": "Preparing the section list…",
         "readCount": "sections read",
+        "needsReview": "{count, plural, one {# place} other {# places}} read with low confidence will show as Check items in the document",
         "row": {
           "done": "Read",
           "active": "Reading",
@@ -3543,29 +3565,8 @@
         }
       },
       "legacy": {
-        "fieldsReview": "A few places FlintFlow read with low confidence. Press Continue to confirm them as FlintFlow read them.",
+        "fieldsReview": "This import stopped at an older step. Press Continue to let FlintFlow create the original version; places FlintFlow read with low confidence show up as Check items in the document.",
         "continue": "Continue"
-      },
-      "review": {
-        "title": "Confirm before continuing",
-        "intro": "FlintFlow is not fully sure about a few things below - please confirm them before FlintFlow creates the baseline.",
-        "guidance": {
-          "title": "Passage unclear whether it is template guidance text",
-          "isGuidance": "Guidance text",
-          "isContent": "Real content"
-        },
-        "fields": {
-          "title": "Places FlintFlow is not sure about",
-          "confidence": "Confidence {percent}%",
-          "keep": "Keep this value",
-          "drop": "Drop"
-        },
-        "mismatch": {
-          "title": "Section whose name does not match its content",
-          "body": "This section is named \"{heading}\" but the content read from it is actually a different kind.",
-          "ack": "Seen"
-        },
-        "confirmAll": "Confirm everything as FlintFlow suggests"
       },
       "outcome": {
         "mode3": {
@@ -5335,7 +5336,9 @@
         "type": {
           "template_migration": "Template change",
           "template_revert": "Template change undone",
-          "screen_mockup": "Screen redrawn"
+          "screen_mockup": "Screen redrawn",
+          "guidance_removal": "Guidance removed",
+          "guidance_restore": "Guidance restored"
         }
       },
       "trackedUnavailable": {

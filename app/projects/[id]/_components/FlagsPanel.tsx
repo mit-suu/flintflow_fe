@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { parseReviewProposal } from "./review-proposal";
+import { parseReviewProposal, type ReviewOptionKey } from "./review-proposal";
+import { GUIDANCE_TARGET_PREFIX } from "./resolve-queue/resolve-queue-actions";
 import Tabs from "@/components/ui/Tabs";
 import { workspaceStepLabel } from "./phase-labels";
 import { isFlagWaivable, isOpenFlag } from "@/types/flags";
@@ -128,7 +129,7 @@ interface FlagsPanelProps {
    * FLF-453: "Chấp nhận" / "Chọn phương án" trên phát hiện của vòng rà soát — gửi đúng đề xuất vào đường sửa qua chat
    * (thẻ xem trước rồi xác nhận), không ghi thẳng tài liệu.
    */
-  onAcceptProposal?: (sectionLabel: string, issue: string, proposal: string, option?: "A" | "B") => void;
+  onAcceptProposal?: (sectionLabel: string, issue: string, proposal: string, option?: ReviewOptionKey) => void;
   /** FLF-278: "Nhờ AI soạn" trên cờ mục của mẫu còn trống — điền sẵn lệnh soạn nháp vào ô chat. */
   onDraftSection?: (sectionLabel: string) => void;
   /** Bước đã chốt: cờ "rỗng" của bước đã chốt là vấn đề cần xử lý, không phải "sẽ điền ở bước sau" (FLF-248). */
@@ -355,9 +356,11 @@ export default function FlagsPanel({
    */
   // FLF-428: là nút mở hộp ghi lý do, không phải trạng thái — chữ dạng mệnh lệnh + gạch chân chấm để không đọc nhầm thành
   // "đang giữ nguyên"
+  // Cờ đoạn nghi chữ hướng dẫn của mẫu: quyết bằng Xoá đoạn này / Giữ nguyên ở hàng việc chờ quyết, không bỏ qua kèm lý do
   const waiveLink = (flag: Flag) =>
     (flag.level === "red" ? onKeep : onWaive) &&
-    isFlagWaivable(flag.rule_id) && (
+    isFlagWaivable(flag.rule_id) &&
+    !flag.target_id?.startsWith(GUIDANCE_TARGET_PREFIX) && (
       <button
         type="button"
         disabled={busy}
