@@ -3112,6 +3112,9 @@
       "usecase_relation_invalid": "Quan hệ giữa use case không hợp lệ",
       "usecase_auth_relation": "Quan hệ đăng nhập của use case",
       "goal_not_covered": "Mục tiêu chưa được đáp ứng",
+      "feature_no_goal": "Tính năng không phục vụ mục tiêu nào",
+      "goal_no_kpi": "Mục tiêu chưa có chỉ số đo",
+      "domain_gap": "Thiếu chức năng thường có của domain",
       "accepted_as_is": "Đã chấp nhận nguyên trạng",
       "template_section_absent": "Mẫu bắt buộc không có mục này",
       "template_section_empty": "Mục của mẫu chưa có nội dung",
@@ -5038,6 +5041,9 @@
         "original_diagram_stale": "Hình gốc lệch dữ liệu",
         "accepted_as_is": "Chấp nhận nguyên trạng",
         "goal_not_covered": "Mục tiêu chưa được đáp ứng",
+      "feature_no_goal": "Tính năng không phục vụ mục tiêu nào",
+      "goal_no_kpi": "Mục tiêu chưa có chỉ số đo",
+      "domain_gap": "Thiếu chức năng thường có của domain",
         "cr_consistency": "Chưa nhất quán sau khi sửa",
         "unconcluded": "Chưa có kết luận",
         "element_missing": "Phần tử không còn trong tài liệu",
@@ -5545,6 +5551,12 @@
       }
     },
     "referenceDocs": {
+      "kind": {
+        "aria": "Loại tài liệu {name}",
+        "reference": "Tài liệu tham khảo",
+        "feedback": "Phản hồi (UAT, ticket, review)",
+        "failed": "Chưa đổi được loại tài liệu - thử lại."
+      },
       "aria": "Tài liệu tham khảo",
       "unreadable": "chưa đọc được chữ",
       "status": {
@@ -5576,6 +5588,12 @@
       "confirmSummarize": "AI đọc và tóm tắt tài liệu này, tốn ~{credits} credit. Chạy chứ?"
     },
     "extraction": {
+      "feedback": {
+        "wrong": "Viết sai",
+        "missing": "Còn thiếu",
+        "goal_unmet": "Mục tiêu chưa đạt",
+        "kpi": "KPI chưa đạt: {kpi}"
+      },
       "aria": "Danh sách yêu cầu rút từ {name}",
       "title": "{name} - {count, plural, =1 {1 yêu cầu} other {# yêu cầu}}",
       "intro": "Nhãn là gợi ý của AI. Tick mục đưa vào; bỏ mục nào ghi lý do; mục cùng nhóm thành một change request (đổi tên nhóm để tách). Mục Trùng chỉ cần tick - tài liệu thành nguồn của phần tử. Mục Suy ra không được tích sẵn: muốn đưa vào thì chọn một phương án.",

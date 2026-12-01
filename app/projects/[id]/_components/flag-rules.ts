@@ -21,6 +21,10 @@ const EXTRA_RULES = [
   "usecase_relation_invalid",
   "usecase_auth_relation",
   "goal_not_covered",
+  // FLF-509: S-9.3 phân tích kiểu BA
+  "feature_no_goal",
+  "goal_no_kpi",
+  "domain_gap",
   "accepted_as_is",
   // FLF-278 trên FLF-335/336 — chế độ 3 (mẫu bắt buộc): mục FlintFlow mẫu không có / mục của mẫu còn trống
   "template_section_absent",

@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { estimateActionCost } from "@/lib/api/chat";
-import { summarizeProjectDocuments } from "@/lib/api/documents";
+import { setProjectDocumentKind, summarizeProjectDocuments } from "@/lib/api/documents";
 import { estimateExtraction, extractRequirements, getExtraction } from "@/lib/api/extraction";
-import type { ProjectDocument } from "@/types/document";
+import type { ProjectDocument, ProjectDocumentKind } from "@/types/document";
 import type { Extraction } from "@/types/extraction";
 import ExtractionList from "./ExtractionList";
 import ReferenceDownloadButton from "../reference-viewer/ReferenceDownloadButton";
@@ -45,6 +45,17 @@ export default function ReferenceDocumentsPanel({ projectId, docs, onRemove, onC
   const [confirmSummarize, setConfirmSummarize] = useState<{ documentId: string; cost: number | null } | null>(null);
   const [summarizing, setSummarizing] = useState<string | null>(null);
   const [summaries, setSummaries] = useState<Record<string, ProjectDocument["summaryStatus"]>>({});
+  // FLF-509 (BF §3.6): loại tài liệu đổi cục bộ sau khi BE nhận — danh sách `docs` do nơi gọi tải lại
+  const [kinds, setKinds] = useState<Record<string, ProjectDocumentKind>>({});
+  const changeKind = async (documentId: string, kind: ProjectDocumentKind) => {
+    setError(null);
+    try {
+      await setProjectDocumentKind(projectId, documentId, kind);
+      setKinds((prev) => ({ ...prev, [documentId]: kind }));
+    } catch {
+      setError(t("kind.failed"));
+    }
+  };
 
   // Danh sách rút đã có của từng tài liệu — chỉ khi dự án có luồng rút yêu cầu
   const docIds = docs.map((d) => d._id).join(",");
@@ -155,6 +166,18 @@ export default function ReferenceDocumentsPanel({ projectId, docs, onRemove, onC
               <span className="font-bold text-on-surface truncate min-w-0 flex-1 basis-[120px]" title={d.originalName}>
                 {d.originalName}
               </span>
+              {canExtract && (
+                <select
+                  aria-label={t("kind.aria", { name: d.originalName })}
+                  value={kinds[d._id] ?? d.kind ?? "reference"}
+                  disabled={readOnly || busy !== null || ex?.status === "approved"}
+                  onChange={(e) => void changeKind(d._id, e.target.value as ProjectDocumentKind)}
+                  className="px-2 py-0.5 rounded-full bg-surface-container-high text-caption font-bold text-on-surface-variant cursor-pointer disabled:cursor-default disabled:opacity-70"
+                >
+                  <option value="reference">{t("kind.reference")}</option>
+                  <option value="feedback">{t("kind.feedback")}</option>
+                </select>
+              )}
               {unreadable && <span className="text-caption text-accent-gold-text">{unreadableLabel}</span>}
               {!unreadable && warnings.includes("images_skipped") && <span className="text-caption text-accent-gold-text">{t("imagesSkipped")}</span>}
               {pendingSummary && <span className="text-caption text-on-surface-muted">{t("summaryPending")}</span>}

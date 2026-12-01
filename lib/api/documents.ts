@@ -1,4 +1,4 @@
-import type { DocumentUploadChoice, DocxPrecheck, ProjectDocument, ReferenceDocumentText } from "@/types/document";
+import type { DocumentUploadChoice, DocxPrecheck, ProjectDocument, ProjectDocumentKind, ReferenceDocumentText } from "@/types/document";
 import { apiCall } from "./client";
 import { fetchFile } from "./files";
 
@@ -27,6 +27,13 @@ export const precheckDocx = (file: File) => {
   formData.append("file", file);
   return apiCall<DocxPrecheck>("/projects/precheck-docx", { method: "POST", body: formData });
 };
+
+/** FLF-509 (BF §3.6): đổi loại tài liệu — tham khảo hay Phản hồi. Lượt rút yêu cầu sau đọc theo loại mới. */
+export const setProjectDocumentKind = (projectId: string, documentId: string, kind: ProjectDocumentKind) =>
+  apiCall<{ _id: string; kind: ProjectDocumentKind }>(`/projects/${projectId}/documents/${documentId}/kind`, {
+    method: "PATCH",
+    body: JSON.stringify({ kind }),
+  });
 
 export const deleteProjectDocument = (projectId: string, documentId: string) =>
   apiCall<{ deleted: boolean }>(`/projects/${projectId}/documents/${documentId}`, {

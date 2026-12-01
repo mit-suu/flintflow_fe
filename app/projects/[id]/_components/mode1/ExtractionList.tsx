@@ -208,6 +208,7 @@ export default function ExtractionList({ projectId, extraction, onApproved, read
                   <div className="flex flex-wrap items-center gap-2">
                     <code className="text-caption font-bold text-[#6A62C4]">{item.id}</code>
                     <span className={`px-2 py-0.5 rounded-full text-caption font-bold ${LABEL_TONE[item.label]}`}>{t(`labels.${item.label}`)}</span>
+                    {item.feedback && <span className="px-2 py-0.5 rounded-full text-caption font-bold bg-[#FBEFD5] text-[#8A6D1F]">{t(`feedback.${item.feedback.verdict}`)}</span>}
                     <span className="text-caption text-[#8A867E]">{t("group")}</span>
                     {editable && item.label !== "duplicate" ? (
                       <input aria-label={t("groupAria", { id: item.id })} value={s.group} onChange={(e) => patch(item.id, { group: e.target.value })} className="w-16 px-1.5 py-0.5 rounded bg-[#F6F5F2] text-caption font-bold text-[#4B4842] outline-none" />
@@ -222,6 +223,7 @@ export default function ExtractionList({ projectId, extraction, onApproved, read
                   </div>
                   <p className="text-body text-[#191817]">{L.humanizeText(item.text)}</p>
                   {item.speaker && <p className="text-caption text-[#4B4842]">{t("speaker", { name: item.speaker })}</p>}
+                  {item.feedback?.kpi && <p className="text-caption text-[#8A6D1F]">{t("feedback.kpi", { kpi: item.feedback.kpi })}</p>}
                   {item.label === "inferred" && item.inference ? (
                     <ExtractionInferenceCard
                       itemId={item.id}
