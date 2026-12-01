@@ -5,7 +5,7 @@ import type { Spine } from "@/types/spine";
 import type { Locale } from "@/lib/i18n";
 import { assumptionText } from "../brief-labels";
 import { readableMessage } from "../flag-rules";
-import { CHOICES, choicesFor, type ChoiceDef, type ChoiceTarget } from "./resolve-queue-actions";
+import { CHOICES, GUIDANCE_CHOICES, GUIDANCE_CHOICES_AFTER_BASELINE, GUIDANCE_TARGET_PREFIX, choicesFor, type ChoiceDef, type ChoiceTarget } from "./resolve-queue-actions";
 
 /** Translator của namespace `workspace.resolveQueue` dạng lỏng (key động theo loại việc / lựa chọn). */
 export type ResolveQueueT = (key: string, values?: Record<string, string | number>) => string;
@@ -90,6 +90,29 @@ export function buildItemView(item: PendingItem, ctx: ViewContext): ItemView | n
     flagList: [] as ItemView["flagList"],
   };
   const choices = CHOICES[item.kind];
+
+  // Cờ Cần xem của đoạn nghi chữ hướng dẫn của mẫu (BE tách mỗi đoạn một việc): hai nút Xoá đoạn này / Giữ nguyên
+  if (item.kind === "flag_yellow_group") {
+    const ids = item.refs.flag_ids ?? [];
+    const f = ids.length === 1 ? flags.find((x) => x.id === ids[0]) : undefined;
+    if (f?.target_id?.startsWith(GUIDANCE_TARGET_PREFIX)) {
+      if (!isOpenFlag(f)) return null;
+      const issue = readableMessage(f.message, f.section_id, ctx.sectionName(f.section_id));
+      const excerpt = /đoạn "(.+)" trong mục/.exec(f.message)?.[1] ?? issue;
+      return {
+        ...base,
+        entityId: f.id,
+        kindLabel: t("guidance.kind"),
+        subject: issue,
+        flagIds: [f.id],
+        question: t("guidance.question"),
+        quoteLines: [excerpt],
+        detail: null,
+        // Đã có bản gốc: nút Xoá nói thêm là ghi vào bản nháp như một thay đổi hệ thống, Lead thấy trong gói duyệt
+        choices: spine.baselines.length > 0 ? GUIDANCE_CHOICES_AFTER_BASELINE : GUIDANCE_CHOICES,
+      };
+    }
+  }
 
   if (ctx.mode1 && (item.kind === "flag_red" || item.kind === "flag_yellow_group")) {
     const group = (item.refs.flag_ids ?? []).map((id) => flags.find((f) => f.id === id)).filter((f): f is Flag => f !== undefined && isOpenFlag(f));

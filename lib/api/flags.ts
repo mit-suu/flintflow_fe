@@ -28,3 +28,18 @@ export const waiveFlag = (projectId: string, flagId: string, reason: string) =>
     method: "POST",
     body: JSON.stringify({ reason }),
   });
+
+/**
+ * Cờ Cần xem của đoạn nghi chữ hướng dẫn của mẫu (`target_id = guidance:<block>`): Xoá đoạn này - đoạn bị xoá khỏi tài liệu;
+ * sau bản gốc là một thay đổi hệ thống (`version` = bản nháp mới), trước đó `version = null`.
+ */
+export const removeGuidance = (projectId: string, flagId: string) =>
+  apiCall<{ flag: Flag; version: string | null; record_id: string }>(`/projects/${projectId}/flags/${flagId}/remove-guidance`, { method: "POST" });
+
+/** Hoàn tác một lần Xoá đoạn này (`record_id` của kết quả xoá): đoạn trở lại tài liệu, cờ mở lại; sau bản gốc là thay đổi hệ thống mới. */
+export const revertGuidanceRemoval = (projectId: string, recordId: string) =>
+  apiCall<{ version: string | null }>(`/projects/${projectId}/guidance-removals/${recordId}/revert`, { method: "POST" });
+
+/** Cùng cờ: Giữ nguyên - đoạn là nội dung, không cần lý do, cờ đóng. */
+export const keepGuidance = (projectId: string, flagId: string) =>
+  apiCall<Flag>(`/projects/${projectId}/flags/${flagId}/keep-guidance`, { method: "POST" });

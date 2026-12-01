@@ -27,6 +27,8 @@ export interface ChoiceDef {
   handoff?: boolean;
   /** Chế độ 1: tạo một change request từ các cờ đang chọn (khoá khi đã có CR chạy / gói chờ Lead). */
   createsCr?: boolean;
+  /** Khoá gợi ý riêng (`choiceHint.<kind>.<hint>`) khi cùng một lựa chọn cần câu gợi ý khác theo ngữ cảnh. */
+  hint?: string;
 }
 
 const choice = (id: string, extra: Partial<Omit<ChoiceDef, "id">> = {}): ChoiceDef => ({
@@ -55,6 +57,14 @@ const MODE1_FLAG_CHOICES: ChoiceDef[] = [
   choice("other", { input: "text", credit: "change_request", createsCr: true }),
 ];
 
+/** Cờ Cần xem của đoạn nghi chữ hướng dẫn của mẫu (BF §3.1.1): Xoá đoạn này / Giữ nguyên, không hỏi lý do, mọi chế độ. */
+export const GUIDANCE_CHOICES: ChoiceDef[] = [choice("removeGuidance"), choice("keepGuidance")];
+/** Đã có bản gốc: gợi ý của nút Xoá nói thêm là thay đổi hệ thống trong bản nháp, Lead thấy trong gói duyệt. */
+export const GUIDANCE_CHOICES_AFTER_BASELINE: ChoiceDef[] = [choice("removeGuidance", { hint: "removeGuidanceAfterBaseline" }), choice("keepGuidance")];
+
+/** Tiền tố `target_id` của cờ đoạn nghi chữ hướng dẫn (BE `GUIDANCE_TARGET_PREFIX`). */
+export const GUIDANCE_TARGET_PREFIX = "guidance:";
+
 /** Lựa chọn theo loại việc và chế độ dự án. */
 export const choicesFor = (kind: PendingKind, mode1: boolean): ChoiceDef[] =>
   mode1 && (kind === "flag_red" || kind === "flag_yellow_group") ? MODE1_FLAG_CHOICES : CHOICES[kind];
@@ -78,6 +88,9 @@ export interface ResolveQueueHandlers {
   /** Ném lỗi khi BE từ chối. Trang tải lại Spine sau khi ghi. */
   keepFlag: (flagId: string, reason: string) => Promise<void>;
   waiveFlag: (flagId: string, reason: string) => Promise<void>;
+  /** Cờ đoạn nghi chữ hướng dẫn: Xoá đoạn này / Giữ nguyên. Ném khi BE từ chối. */
+  removeGuidance?: (flagId: string) => Promise<void>;
+  keepGuidance?: (flagId: string) => Promise<void>;
   /** Điền sẵn ô chat + bật chip Sửa tài liệu; `false` = đang bị khoá (trang đã báo lý do). */
   startEditing: (prefill: string) => boolean;
   /** Một dòng gọn vào khung chat sau mỗi quyết định thành công. */
@@ -148,6 +161,16 @@ export async function executeChoice(
   const text = input.trim();
   const { kind, entityId } = target;
   try {
+    // Cờ đoạn nghi chữ hướng dẫn: một cờ một việc, mọi chế độ
+    const flagId = target.flagIds[0];
+    if (choiceId === "removeGuidance" && flagId && handlers.removeGuidance) {
+      await handlers.removeGuidance(flagId);
+      return { status: "done" };
+    }
+    if (choiceId === "keepGuidance" && flagId && handlers.keepGuidance) {
+      await handlers.keepGuidance(flagId);
+      return { status: "done" };
+    }
     // Chế độ 1: một nhóm cờ (cờ đang chọn) thành một change request
     const isFlag = kind === "flag_red" || kind === "flag_yellow_group";
     if (isFlag && (choiceId === "cr" || (choiceId === "other" && text)) && handlers.createCrFromFlags && target.flagIds.length > 0) {

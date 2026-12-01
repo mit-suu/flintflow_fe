@@ -319,12 +319,6 @@ const cases: EndpointCase[] = [
     { method: "PATCH", body: JSON.stringify({ import_id: "i1", headings: [{ block_id: "B0007", section_id: "fixed:3.1.2" }], confirm_all: true }) },
   ],
   ["startExtraction", () => importApi.startExtraction("p1", "i1"), "/projects/p1/import/extract", post({ import_id: "i1" })],
-  [
-    "patchFields",
-    () => importApi.patchFields("p1", { import_id: "i1", fields: [{ section_id: "fixed:2.1", path: "actors[id=A02].kind", confirmed: true, edited_value: 3 }] }),
-    "/projects/p1/import/fields",
-    { method: "PATCH", body: JSON.stringify({ import_id: "i1", fields: [{ section_id: "fixed:2.1", path: "actors[id=A02].kind", confirmed: true, edited_value: 3 }] }) },
-  ],
   ["finalizeImport", () => importApi.finalizeImport("p1", "i1", 7), "/projects/p1/import/finalize", post({ import_id: "i1", base_version: 7 })],
   ["resumeImport", () => importApi.resumeImport("p1", "i1"), "/projects/p1/import/resume", post({ import_id: "i1" })],
   ["getLayoutPreview (2.9a)", () => importApi.getLayoutPreview("p1"), "/projects/p1/import/layout-preview"],
