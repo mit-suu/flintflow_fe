@@ -140,7 +140,7 @@ describe("TemplateMigrationScreen", () => {
 
     renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" flags={flags} sectionName={(id) => id} orgRole="analyst" />);
     fireEvent.change(await screen.findByLabelText("File mẫu (.docx)"), { target: { files: [file] } });
-    fireEvent.click(screen.getByRole("button", { name: "Dùng file này" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xem lại thay đổi" }));
     await waitFor(() => expect(api.startTemplateMigration).toHaveBeenCalledWith("p1", { kind: "file", file }));
     expect(await screen.findByRole("button", { name: "Tiếp tục" })).toBeInTheDocument();
     expect(screen.getByText(/2. Xem lại thay đổi/)).toHaveAttribute("aria-current", "step");
@@ -162,8 +162,8 @@ describe("TemplateMigrationScreen", () => {
     api.getTemplateMigration.mockResolvedValue(applied);
     api.startTemplateMigration.mockResolvedValue(migrationFixture());
     renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" flags={[]} sectionName={(id) => id} orgRole="lead" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Đổi sang mẫu khác" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Quay về mẫu trước" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Chọn mẫu khác" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Chọn lại mẫu trước" }));
     await waitFor(() => expect(api.startTemplateMigration).toHaveBeenCalledWith("p1", { kind: "standard" }));
   });
 

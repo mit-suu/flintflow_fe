@@ -21,8 +21,8 @@ const pkg = (over: Partial<ReviewPackage> = {}): ReviewPackage => ({
   next_version: "1.0",
   draft_label: "v0 · 2 thay đổi chưa duyệt",
   change_requests: [
-    { cr_id: "CR-001", title: "Nhanh hơn", requester: "PM Lan", source: { kind: "verbal", ref: null }, result_doc_version: "0.2", written_at: "2026-10-26T01:00:00.000Z" },
-    { cr_id: "CR-002", title: "Thêm bảng phân quyền", requester: "PM Lan", source: { kind: "meeting_minutes", ref: "BB 12/09" }, result_doc_version: "0.3", written_at: "2026-10-26T02:00:00.000Z" },
+    { cr_id: "CR-001", title: "Nhanh hơn", requester: "PM Lan", created_by_name: "Lan", created_by_email: "lan@acme.vn", source: { kind: "verbal", ref: null }, result_doc_version: "0.2", written_at: "2026-10-26T01:00:00.000Z" },
+    { cr_id: "CR-002", title: "Thêm bảng phân quyền", requester: "PM Lan", created_by_name: null, created_by_email: null, source: { kind: "meeting_minutes", ref: "BB 12/09" }, result_doc_version: "0.3", written_at: "2026-10-26T02:00:00.000Z" },
   ],
   red_open: 0,
   submission: null,
@@ -73,18 +73,29 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
     expect(screen.queryByText(/Track Changes/)).not.toBeInTheDocument();
   });
 
+  it("dòng CR hiện người tạo bằng tên + email; tài khoản không còn ⇒ người yêu cầu", async () => {
+    serve(pkg());
+    renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} />);
+    expect(await screen.findByText("Change request · 2")).toBeInTheDocument();
+    expect(screen.getByTitle("Lan (lan@acme.vn)")).toBeInTheDocument();
+    expect(screen.getByTitle("PM Lan")).toBeInTheDocument();
+  });
+
   it("FLF-466: nhóm Thay đổi hệ thống dưới danh sách CR; gói chỉ có thay đổi hệ thống vẫn gửi được", async () => {
     serve(
       pkg({
         change_requests: [],
         draft_label: "v0 · 1 thay đổi chưa duyệt",
-        system_changes: [{ version: "0.2", type: "template_migration", ref: "mig-1", summary: "Đổi mẫu sang Sở XD v3", created_by: "PM Lan", created_at: "2026-10-26T01:00:00.000Z" }],
+        system_changes: [{ version: "0.2", type: "template_migration", ref: "mig-1", summary: "Đổi mẫu sang Sở XD v3", created_by: "6b0eaeacacf2b6d144ea0001", created_by_name: "Lan", created_by_email: "lan@acme.vn", created_at: "2026-10-26T01:00:00.000Z" }],
       })
     );
     renderWithIntl(<ReviewPackagePanel projectId={P} role="analyst" onChanged={vi.fn()} />);
 
-    expect(await screen.findByText("Thay đổi hệ thống")).toBeInTheDocument();
+    expect(await screen.findByText("Thay đổi hệ thống · 1")).toBeInTheDocument();
     expect(screen.getByText("Đổi mẫu sang Sở XD v3")).toBeInTheDocument();
+    // Người ghi là tên + email, không phải mã tài khoản thô
+    expect(screen.getByTitle("Lan (lan@acme.vn)")).toBeInTheDocument();
+    expect(screen.queryByText(/6b0eaeacacf2b6d144ea0001/)).toBeNull();
     expect(screen.getByText("Đổi mẫu")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Gửi Lead duyệt cả gói" })).toBeEnabled();
   });
@@ -142,12 +153,13 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
     expect(card.compareDocumentPosition(release) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("FLF-507: không bị chặn ⇒ không có thẻ lý do; người yêu cầu hiện đủ dưới tiêu đề CR", async () => {
+  it("FLF-507: không bị chặn ⇒ không có thẻ lý do; người ghi hiện đủ dưới tiêu đề CR", async () => {
     serve(pkg());
     renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} redFlags={[]} />);
     await screen.findByText("CR-001");
     expect(screen.queryByText("Chưa gửi duyệt / phát hành được")).toBeNull();
-    expect(screen.getAllByText("PM Lan")).toHaveLength(2);
+    expect(screen.getByText("lan@acme.vn")).toBeInTheDocument();
+    expect(screen.getByText("PM Lan")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Phát hành thẳng (Lead)" })).toBeEnabled();
   });
 

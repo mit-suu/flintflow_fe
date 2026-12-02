@@ -139,7 +139,7 @@ describe("Thư viện mẫu của tổ chức", () => {
       status: "sent",
       headings: ["1 Introduction", "9 {Customer name} Integration"],
       replaced_names: [{ key: "B0001", original: "9 Lumen Integration", generic: "9 {Customer name} Integration", reason: null }],
-      created_by: { id: "u2", name: "Bình" },
+      created_by: { id: "u2", name: "Bình", email: "binh@acme.vn" },
       created_at: "2026-11-17T00:00:00.000Z",
       template_id: null,
       version: null,

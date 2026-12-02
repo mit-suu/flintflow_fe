@@ -12,7 +12,7 @@ describe("TemplateUpdateBanner", () => {
     const onUpdate = vi.fn();
     renderWithIntl(<TemplateUpdateBanner projectId="p1" update={update} canEdit onUpdate={onUpdate} />);
     expect(screen.getByText(/«Mẫu ngân hàng» có bản 3/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Cập nhật" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xem bản mới" }));
     expect(onUpdate).toHaveBeenCalledWith({ templateId: "t1", version: 3 });
   });
 

@@ -8,6 +8,7 @@ import { decideTemplateProposal, getOrgTemplateProposal, listTemplateProposals }
 import { userErrorMessage } from "@/lib/api/error-messages";
 import type { TemplateProposal } from "@/types/org-library";
 import TemplateProposalDetails from "./template-proposal-details";
+import { personLabel } from "@/lib/person-label";
 
 /** Đề xuất mở thẳng từ thông báo: `/home/library?proposal=<id>`. Đọc một lần lúc vào trang. */
 const proposalFromUrl = (): string | null => {
@@ -85,7 +86,7 @@ export default function TemplateProposalsSection({ orgId, onDecided }: { orgId: 
                 <p className="text-body font-semibold text-on-surface truncate">{t("rowTitle", { project: p.project_name })}</p>
                 <p className="text-caption text-on-surface-muted">
                   {t("rowMeta", {
-                    name: p.created_by.name ?? "-",
+                    name: personLabel(p.created_by.name, p.created_by.email) ?? "-",
                     date: format.dateTime(new Date(p.created_at), { day: "numeric", month: "numeric", year: "numeric" }),
                   })}
                 </p>

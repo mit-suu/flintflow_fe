@@ -112,6 +112,15 @@ describe("BaselineApprovalPanel", () => {
     expect(onApprove).not.toHaveBeenCalled();
   });
 
+  it("đang chốt ⇒ không còn lối huỷ (Huỷ, X tắt) và nói rõ việc chốt đã gửi đi", () => {
+    const { rerender } = renderWithIntl(<BaselineApprovalPanel {...props} role="lead" />);
+    fireEvent.click(screen.getByRole("button", { name: "Chốt baseline" }));
+    rerender(<BaselineApprovalPanel {...props} role="lead" busy />);
+    expect(screen.getByRole("button", { name: "Huỷ" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Đóng" })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("không huỷ được nữa");
+  });
+
   it("duyệt bản người khác nộp ⇒ hộp xác nhận nói đúng việc đang làm", () => {
     renderWithIntl(<BaselineApprovalPanel {...props} role="lead" submission={submission()} />);
     fireEvent.click(screen.getByRole("button", { name: "Duyệt" }));
