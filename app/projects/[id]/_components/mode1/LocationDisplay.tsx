@@ -46,6 +46,6 @@ export function ProposalDiff({ loc }: { loc: CrLocation }) {
 export function OthersPending({ loc }: { loc: CrLocation }) {
   const t = useTranslations("mode1.crThread.loc");
   if (!loc.others_pending?.length) return null;
-  return <p className="text-caption text-[#8A6D1F]">{loc.others_pending.map((o) => t("othersPending", { who: o.requester || o.cr_id, crId: o.cr_id })).join(" · ")}</p>;
+  return <p className="text-caption text-accent-gold-text">{loc.others_pending.map((o) => t("othersPending", { who: o.requester || o.cr_id, crId: o.cr_id })).join(" · ")}</p>;
 }
 

@@ -8,6 +8,7 @@ import SearchInput from "@/components/ui/SearchInput";
 import MappingReview, { useSectionOptions, type MappingReviewHeading } from "@/components/org-template/mapping-review";
 import { DROP_FROM_PRINT_CHOICE, type BatchAction, type ConflictItem, type EditedItem, type ExtraItem, type MappingEdit, type Migration, type MigrationDecision, type PairEdit, type PlaceTargetHint } from "@/types/template-migration";
 import BrokenLinksNotice from "./BrokenLinksNotice";
+import CancelMigrationButton from "./CancelMigrationButton";
 import { MOVE_KEY, moveTargetKindOf, useChoiceLabel, type MoveTargetKind } from "./choice-label";
 import { fold } from "./TargetPicker";
 
@@ -34,7 +35,6 @@ type ReviewItem = (ExtraItem & { group: "extra" }) | (ConflictItem & { group: "c
  */
 export default function ReviewStep({ migration, busy, onDecide, onEditPairs, onEditMapping, onContinue, onCancel }: ReviewStepProps) {
   const t = useTranslations("mode1.templateMigration.review");
-  const tRoot = useTranslations("mode1.templateMigration");
   const { groups } = migration;
   const reverse = migration.direction === "reverse";
   const [showMapping, setShowMapping] = useState(false);
@@ -164,9 +164,7 @@ export default function ReviewStep({ migration, busy, onDecide, onEditPairs, onE
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
-          {tRoot("cancelMigration")}
-        </Button>
+        <CancelMigrationButton busy={busy} onConfirm={onCancel} />
         <div className="ml-auto flex flex-wrap items-center gap-3">
           {migration.undecided.length > 0 && <p className="text-caption font-bold text-accent-gold-text">{t("undecided", { count: migration.undecided.length })}</p>}
           <Button loading={busy} disabled={migration.undecided.length > 0} onClick={onContinue}>
@@ -429,7 +427,7 @@ function EditedGroup({ items, migration, busy, onChoose, onBatch }: { items: Edi
               </div>
               <div role="radiogroup" aria-label={item.heading_text} className="flex gap-1 p-1 rounded-full bg-surface-container-high">
                 {(["keep", "discard"] as const).map((choice) => (
-                  <label key={choice} className={`px-3 py-1 rounded-full text-body font-bold cursor-pointer ${value === choice ? "bg-surface-container-lowest text-on-surface shadow-sm" : "text-on-surface-variant"}`}>
+                  <label key={choice} className={`px-3 py-1 rounded-full text-body font-bold cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary ${value === choice ? "bg-surface-container-lowest text-on-surface shadow-sm" : "text-on-surface-variant"}`}>
                     <input type="radio" name={name} value={choice} checked={value === choice} disabled={busy} onChange={() => onChoose(item.id, choice)} className="sr-only" />
                     {t(choice)}
                   </label>

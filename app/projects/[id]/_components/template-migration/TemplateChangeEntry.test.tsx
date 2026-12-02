@@ -116,7 +116,7 @@ describe("TemplateChangeEntry - thẻ trạng thái", () => {
   it("BE báo không hoàn tác được ⇒ lời giải thích thay cho nút", async () => {
     setup({ migrations: [summary({ revertable: false, revert_blocked_reason: "has_later_changes" })] });
     render();
-    expect(await screen.findByText(/Dùng Đổi mẫu để quay về mẫu trước/)).toBeInTheDocument();
+    expect(await screen.findByText(/Để quay về mẫu trước, hãy đổi sang mẫu đó/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Hoàn tác lần đổi mẫu" })).not.toBeInTheDocument();
   });
 

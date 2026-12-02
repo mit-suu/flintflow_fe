@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import Icon from "@/components/ui/Icon";
 import { CR_MATERIAL_ACCEPT, type CrMaterialKind } from "@/types/change-request";
 
 /** Một tài liệu bổ sung để hiện — tài liệu trên máy chủ (`CrMaterial`) hoặc tài liệu đang chờ gửi trong form 3.1. */
@@ -25,25 +26,25 @@ export function MaterialList({ items, onRemove, busy = false }: { items: Materia
   return (
     <ul className="flex flex-col gap-1.5" aria-label={t("listAria")}>
       {items.map((m) => (
-        <li key={m.key} className="bg-white border border-[#ECEAE5] rounded-[10px] px-3 py-2 text-body flex flex-col gap-1">
+        <li key={m.key} className="bg-surface-container-low rounded-control px-3 py-2 text-body flex flex-col gap-1">
           <div className="flex items-center gap-2">
-            <span className="px-1.5 py-0.5 rounded-full bg-[#F2F1FB] text-[#554DB0] text-caption font-bold">{t(`kind.${m.kind}`)}</span>
-            <span className="flex-1 font-semibold text-[#191817] truncate" title={m.name}>
+            <span className="px-1.5 py-0.5 rounded-full bg-primary-soft text-primary-hover text-caption font-bold">{t(`kind.${m.kind}`)}</span>
+            <span className="flex-1 font-semibold text-on-surface truncate" title={m.name}>
               {m.name}
             </span>
-            {m.round !== undefined && <span className="text-caption text-[#8A867E]">{m.round === 0 ? t("roundCreate") : t("roundAnswer", { round: m.round })}</span>}
+            {m.round !== undefined && <span className="text-caption text-on-surface-muted">{m.round === 0 ? t("roundCreate") : t("roundAnswer", { round: m.round })}</span>}
             {onRemove && (
-              <button type="button" disabled={busy} onClick={() => onRemove(m.key)} className="text-[#B03030] font-bold hover:opacity-75 disabled:opacity-50" aria-label={t("removeAria", { name: m.name })}>
-                ✕
+              <button type="button" disabled={busy} onClick={() => onRemove(m.key)} className="text-error font-bold hover:opacity-75 disabled:opacity-50" aria-label={t("removeAria", { name: m.name })}>
+                <Icon name="close" size={14} />
               </button>
             )}
           </div>
           {m.text && (
-            <p className="text-[#6B6862] whitespace-pre-wrap break-words">
+            <p className="text-on-surface-variant whitespace-pre-wrap break-words">
               {m.text.length > PREVIEW_CHARS ? `${m.text.slice(0, PREVIEW_CHARS)}…` : m.text}
             </p>
           )}
-          {m.truncated && <p className="text-caption text-[#8A6D1F]">{t("truncated")}</p>}
+          {m.truncated && <p className="text-caption text-accent-gold-text">{t("truncated")}</p>}
         </li>
       ))}
     </ul>
@@ -70,18 +71,18 @@ export function MaterialAdder({ onAddText, onAddFile, busy = false, full = false
   const [text, setText] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
 
-  if (full) return <p className="text-body text-[#8A867E]">{t("full")}</p>;
+  if (full) return <p className="text-body text-on-surface-muted">{t("full")}</p>;
 
   return (
     <div className="flex flex-col gap-2">
       {pasting && (
-        <div className="flex flex-col gap-1.5 bg-white border border-[#ECEAE5] rounded-[10px] p-2.5">
+        <div className="flex flex-col gap-1.5 bg-surface-container-low rounded-control p-2.5">
           <input
             aria-label={t("nameAria")}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t("namePlaceholder")}
-            className="w-full px-2.5 py-1.5 rounded-[8px] border border-[#E4E1DC] bg-[#FAF9F7] text-body"
+            className="w-full px-2.5 py-1.5 rounded-control bg-surface-container-high text-body"
           />
           <textarea
             aria-label={t("textAria")}
@@ -89,10 +90,10 @@ export function MaterialAdder({ onAddText, onAddFile, busy = false, full = false
             onChange={(e) => setText(e.target.value)}
             rows={4}
             placeholder={t("textPlaceholder")}
-            className="w-full px-2.5 py-1.5 rounded-[8px] border border-[#E4E1DC] bg-[#FAF9F7] text-body"
+            className="w-full px-2.5 py-1.5 rounded-control bg-surface-container-high text-body"
           />
           <div className="flex gap-2 justify-end">
-            <button type="button" onClick={() => setPasting(false)} className="px-3 py-1 rounded-[8px] border border-[#E4E1DC] bg-white text-body font-semibold">
+            <button type="button" onClick={() => setPasting(false)} className="px-3 py-1 rounded-control bg-surface-container-high text-body font-semibold">
               {t("cancel")}
             </button>
             <button
@@ -105,7 +106,7 @@ export function MaterialAdder({ onAddText, onAddFile, busy = false, full = false
                 setText("");
                 setPasting(false);
               }}
-              className="px-3 py-1 rounded-[8px] bg-[#191817] text-white text-body font-bold disabled:opacity-50"
+              className="px-3 py-1 rounded-control bg-on-surface text-on-primary text-body font-bold disabled:opacity-50"
             >
               {t("addText")}
             </button>
@@ -114,11 +115,11 @@ export function MaterialAdder({ onAddText, onAddFile, busy = false, full = false
       )}
       <div className="flex flex-wrap gap-2">
         {!pasting && (
-          <button type="button" disabled={busy} onClick={() => setPasting(true)} className="px-3 py-1 rounded-[8px] border border-[#DCD8F0] bg-white text-body font-bold text-[#554DB0] disabled:opacity-50">
+          <button type="button" disabled={busy} onClick={() => setPasting(true)} className="px-3 py-1 rounded-control bg-primary-soft text-body font-bold text-primary-hover disabled:opacity-50">
             {t("paste")}
           </button>
         )}
-        <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} className="px-3 py-1 rounded-[8px] border border-[#DCD8F0] bg-white text-body font-bold text-[#554DB0] disabled:opacity-50">
+        <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} className="px-3 py-1 rounded-control bg-primary-soft text-body font-bold text-primary-hover disabled:opacity-50">
           {busy ? t("reading") : t("attach")}
         </button>
         <input
@@ -133,7 +134,7 @@ export function MaterialAdder({ onAddText, onAddFile, busy = false, full = false
             if (file) void onAddFile(file);
           }}
         />
-        <span className="self-center text-caption text-[#8A867E]">{t("accept")}</span>
+        <span className="self-center text-caption text-on-surface-muted">{t("accept")}</span>
       </div>
     </div>
   );
@@ -144,7 +145,7 @@ export function AssumptionsNote({ assumptions }: { assumptions: string[] | undef
   const t = useTranslations("mode1.crMaterials");
   if (!assumptions?.length) return null;
   return (
-    <div className="bg-[#FBF4E4] border border-[#EFD9A6] rounded-[8px] px-2.5 py-1.5 text-body text-[#8A6D1F]" aria-label={t("assumptionsAria")}>
+    <div className="bg-accent-gold-soft rounded-inner px-2.5 py-1.5 text-body text-accent-gold-text" aria-label={t("assumptionsAria")}>
       <p className="font-bold">{t("assumptionsTitle")}</p>
       <ul className="list-disc pl-5">
         {assumptions.map((a, i) => (

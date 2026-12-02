@@ -13,9 +13,9 @@ export default function Modes() {
     <section id="che-do" aria-labelledby="modes-title" className="relative scroll-mt-24 px-4 py-20 sm:px-6 lg:py-28">
       <Texture kind="dots" mask="radial-gradient(ellipse 45% 70% at 100% 40%, #000, transparent)" />
       <div className="relative mx-auto max-w-[1200px]">
-        <SectionHeading id="modes-title" eyebrow={t("eyebrow")} title={t("title")} />
+        <SectionHeading id="modes-title" eyebrow={t("eyebrow")} title={t("title")} subline={t("subline")} />
 
-        <motion.div {...inView} variants={stagger(0.1)} className="mt-12 grid gap-5 md:grid-cols-3">
+        <motion.div {...inView} variants={stagger(0.1)} className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {MODES.map((mode) => (
             <motion.div
               key={mode.key}

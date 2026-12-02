@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import Icon from "@/components/ui/Icon";
 import { diffTokens } from "@/lib/word-diff";
 import type { ChangeConflict } from "../hooks/useChanges";
 
@@ -39,27 +40,28 @@ export default function ChangeConflictCard({ conflict, sectionName, busy = false
                   {tk.kind === "same" ? (
                     tk.text
                   ) : tk.kind === "del" ? (
-                    <del className="text-[#B03030]">{tk.text}</del>
+                    <del className="text-error">{tk.text}</del>
                   ) : (
-                    <ins className={`no-underline rounded px-0.5 ${ins}`}>{tk.text}</ins>
+                    <ins className={`no-underline rounded-inner px-0.5 ${ins}`}>{tk.text}</ins>
                   )}{" "}
                 </span>
               ));
         const col = (head: string, body: ReactNode, tone: string) => (
-          <div className={`rounded-[8px] border px-2 py-1.5 ${tone}`}>
+          <div className={`rounded-inner px-2 py-1.5 ${tone}`}>
             <p className="text-caption font-bold mb-0.5">{head}</p>
             <p className="whitespace-pre-wrap break-words">{body}</p>
           </div>
         );
         return (
-          <article key={c.path} className="rounded-[12px] border border-[#EFD9A6] bg-[#FBF4E4] p-2.5 flex flex-col gap-2 text-body">
-            <p className="font-bold text-[#8A6D1F]">
-              ⚠ {when && since ? t("titleTimed", { title: where, who: c.changed_by, when, since }) : t("title", { title: where, who: c.changed_by })}
+          <article key={c.path} className="rounded-control bg-accent-gold-soft p-2.5 flex flex-col gap-2 text-body">
+            <p className="font-bold text-accent-gold-text flex items-start gap-1.5">
+              <Icon name="warning" size={16} className="mt-0.5" />
+              <span>{when && since ? t("titleTimed", { title: where, who: c.changed_by, when, since }) : t("title", { title: where, who: c.changed_by })}</span>
             </p>
             <div className="grid grid-cols-1 gap-1.5">
-              {col(since ? `${t("atProposal")} (${since})` : t("atProposal"), c.at_proposal || "-", "border-outline-variant bg-white")}
-              {col(t("current", { who: when ? `${c.changed_by}, ${when}` : c.changed_by }), marked(c.current, "bg-[#D6E4FA]"), "border-[#BFD3F2] bg-[#F2F6FD]")}
-              {col(t("yours"), marked(c.proposal, "bg-[#CDEBD8]"), "border-[#BFE6CE] bg-[#F3FAF6]")}
+              {col(since ? `${t("atProposal")} (${since})` : t("atProposal"), c.at_proposal || "-", "bg-surface-container-lowest")}
+              {col(t("current", { who: when ? `${c.changed_by}, ${when}` : c.changed_by }), marked(c.current, "bg-info-border"), "bg-info-soft")}
+              {col(t("yours"), marked(c.proposal, "bg-success-border"), "bg-success-soft")}
             </div>
           </article>
         );

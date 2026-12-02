@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test/intl";
 import { migrationFixture } from "./migration-fixture.test-helper";
@@ -80,6 +80,9 @@ describe("SummaryStep (Áp dụng)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Quay lại" }));
     expect(onBack).toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Huỷ lần đổi mẫu" }));
+    // Huỷ bỏ mọi lựa chọn đã chọn ⇒ hỏi lại, chưa huỷ ngay
+    expect(onCancel).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Huỷ lần đổi mẫu" }));
     expect(onCancel).toHaveBeenCalled();
   });
 

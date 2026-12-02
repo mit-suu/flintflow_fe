@@ -34,24 +34,24 @@ export default function ClarifyPanel({ cr, pendingQuestions, onAnswer, busy = fa
   return (
     <div className="flex flex-col gap-3">
       {answered.map((round) => (
-        <div key={round.round} className="bg-[#FAF9F7] border border-[#ECEAE5] rounded-[12px] p-3 text-body flex flex-col gap-1.5">
-          <p className="text-caption font-bold text-[#8A867E]">{t("round", { round: round.round })}</p>
+        <div key={round.round} className="bg-surface-container-low rounded-control p-3 text-body flex flex-col gap-1.5">
+          <p className="text-caption font-bold text-on-surface-muted">{t("round", { round: round.round })}</p>
           {round.questions.map((q, i) => (
             <div key={i}>
-              <p className="font-semibold text-[#191817]">❓ {q}</p>
-              <p className={`pl-5 ${round.answers[i]?.trim() ? "text-[#4B4842]" : "text-[#8A867E] italic"}`}>↳ {round.answers[i]?.trim() || t("unknown")}</p>
+              <p className="font-semibold text-on-surface">❓ {q}</p>
+              <p className={`pl-5 ${round.answers[i]?.trim() ? "text-on-surface-medium" : "text-on-surface-muted italic"}`}>↳ {round.answers[i]?.trim() || t("unknown")}</p>
             </div>
           ))}
         </div>
       ))}
 
       {pendingQuestions.length > 0 && (
-        <section className="bg-[#FBF4E4] border border-[#EFD9A6] rounded-[12px] pt-3 pb-2 flex flex-col gap-1" aria-label={t("aria")}>
+        <section className="bg-accent-gold-soft rounded-control pt-3 pb-2 flex flex-col gap-1" aria-label={t("aria")}>
           {/* FLF-367: câu hỏi mâu thuẫn với tài liệu hỏi cả khi đã hết số vòng làm rõ ⇒ không in "vòng 4/3" */}
-          <p className="px-3 text-body font-bold text-[#8A6D1F]">
+          <p className="px-3 text-body font-bold text-accent-gold-text">
             {extra ? t("needConfirm", { round: count }) : t("need", { round: count, max })}
           </p>
-          <p className="px-3 text-body text-[#8A6D1F]">{t("hint")}</p>
+          <p className="px-3 text-body text-accent-gold-text">{t("hint")}</p>
           <QuestionStepperInput
             key={`${cr.cr_id}:${cr.clarifications.length}`}
             // Câu mâu thuẫn với tài liệu: bắt chọn hoặc gõ, không cho gửi trống (câu mơ hồ vẫn bỏ qua được)

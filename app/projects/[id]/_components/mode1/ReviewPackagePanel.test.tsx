@@ -111,7 +111,13 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
     expect(screen.queryByRole("button", { name: "Duyệt cả gói & phát hành" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Phát hành thẳng (Lead)" })).toBeNull();
 
+    // Gửi là khoá bản nháp ⇒ hỏi xác nhận trước, huỷ thì chưa gọi BE
     fireEvent.click(screen.getByRole("button", { name: "Gửi Lead duyệt cả gói" }));
+    expect(screen.getByText(/Gửi cả gói 2 thay đổi cho Lead duyệt[?] Bản nháp sẽ bị khoá/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Huỷ" }));
+    expect(calls).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Gửi Lead duyệt cả gói" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận gửi" }));
     expect(await screen.findByText("Chờ Lead duyệt")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(/bản nháp tạm khoá/);
     expect(calls).toEqual([{ path: "submit", body: { base_version: 7 } }]);
@@ -140,7 +146,8 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
     })) as unknown as Flag[];
     renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} redFlags={redFlags} />);
 
-    const card = await screen.findByRole("status");
+    // role="status" cũng là của khung tải (skeleton) ⇒ chờ thẻ lý do rồi lấy đúng thẻ
+    const card = (await screen.findByText("Chưa gửi duyệt / phát hành được")).closest<HTMLElement>("[role=status]")!;
     expect(card).toHaveTextContent("Chưa gửi duyệt / phát hành được");
     expect(card).toHaveTextContent(/Còn 7 cờ đỏ/);
     const list = within(card).getByRole("list", { name: "Cờ đỏ đang chặn" });
@@ -180,6 +187,7 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
 
     // gửi lại rồi Lead duyệt cả gói
     fireEvent.click(screen.getByRole("button", { name: "Gửi lại cho Lead" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận gửi" }));
     fireEvent.click(await screen.findByRole("button", { name: "Duyệt cả gói & phát hành" }));
     expect(screen.getByText(/Duyệt cả gói 2 thay đổi và phát hành bản 1.0/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận phát hành" }));
@@ -223,6 +231,7 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
     const submit = await screen.findByRole("button", { name: "Gửi Lead duyệt cả gói" });
     expect(submit).toBeEnabled();
     fireEvent.click(submit);
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận gửi" }));
     await waitFor(() => expect(calls.map((c) => c.path)).toEqual(["submit"]));
   });
 

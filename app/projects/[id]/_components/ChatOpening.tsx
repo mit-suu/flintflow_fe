@@ -28,7 +28,7 @@ export default function ChatOpening({ onPick, disabled = false }: ChatOpeningPro
           accent ? "bg-primary-soft text-primary hover:bg-primary-light" : "bg-surface-container-low text-on-surface hover:bg-surface-container-high"
         }`}
       >
-        {accent && <Icon name="sparkle" size={14} />}
+        {accent && <Icon name="arrow-right" size={14} />}
         {t(`chips.${key}.label`)}
       </button>
     </li>

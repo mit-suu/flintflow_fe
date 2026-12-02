@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
+import { hasSession } from "@/lib/api/token-store";
 import StatusScreen from "./StatusScreen";
+
+const noopSubscribe = () => () => undefined;
 
 export interface ErrorScreenProps {
   error: Error & { digest?: string };
@@ -20,6 +23,8 @@ export interface ErrorScreenProps {
  */
 export default function ErrorScreen({ error, reset, unstable_retry }: ErrorScreenProps) {
   const t = useTranslations("errors.page");
+  // Đã đăng nhập ⇒ "Về trang chủ" về /home như trang 404; server chưa biết phiên nên dựng bằng landing rồi client đổi, không lệch hydrate
+  const signedIn = useSyncExternalStore(noopSubscribe, hasSession, () => false);
 
   useEffect(() => {
     console.error(error);
@@ -32,6 +37,7 @@ export default function ErrorScreen({ error, reset, unstable_retry }: ErrorScree
       title={t("title")}
       body={t("body")}
       homeLabel={t("home")}
+      homeHref={signedIn ? "/home" : "/"}
       action={
         <Button icon="refresh" onClick={() => (unstable_retry ?? reset)()}>
           {t("retry")}

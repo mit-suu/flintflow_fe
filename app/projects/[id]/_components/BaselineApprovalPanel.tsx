@@ -6,6 +6,7 @@ import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import RejectBaselineModal from "./RejectBaselineModal";
+import { workspaceStepLabel } from "./phase-labels";
 import type { SrsComment } from "@/types/comment";
 import type { BlockingFlag } from "./gate-helpers";
 import type { BaselineSubmission } from "@/types/spine";
@@ -134,7 +135,7 @@ export default function BaselineApprovalPanel({
             <li key={flag.id} className="bg-surface-container-lowest rounded-inner px-2.5 py-1.5 flex flex-col gap-0.5">
               <span className="text-body text-on-surface">{flag.message}</span>
               {flag.remediation_step && (
-                <span className="text-caption text-on-surface-variant">{t("fixAtStep", { step: flag.remediation_step })}</span>
+                <span className="text-caption text-on-surface-variant">{t("fixAtStep", { step: workspaceStepLabel(flag.remediation_step, locale) })}</span>
               )}
             </li>
           ))}

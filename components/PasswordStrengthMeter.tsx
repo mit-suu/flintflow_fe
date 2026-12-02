@@ -22,7 +22,7 @@ const LEVEL_STYLE = [
 ] as const;
 
 /**
- * Thanh đo độ mạnh mật khẩu, đặt dưới ô nhập (slot `children` của `PasswordInput` / `PasswordField`).
+ * Thanh đo độ mạnh mật khẩu, đặt dưới ô nhập (slot `children` của `PasswordField`).
  *
  * Quy tắc nằm ở `lib/password-policy.ts` và BE kiểm lại y hệt. Component này chỉ hiển thị, nhưng khi
  * mật khẩu chưa đạt thì **nói thẳng thiếu cái gì** thay vì tô một vạch đỏ rồi để người ta tự đoán —

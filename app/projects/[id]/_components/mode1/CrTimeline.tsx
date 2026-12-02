@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import Icon from "@/components/ui/Icon";
 import type { CrStatus } from "@/types/change-request";
 import { useMode1Labels } from "./i18n";
 
@@ -56,12 +57,12 @@ export default function CrTimeline({ status, compact = false }: { status: CrStat
                 ? "bg-success-soft text-success"
                 : i === current
                   ? status === "written" || status === "released"
-                    ? "bg-success text-white"
+                    ? "bg-success text-on-primary"
                     : "bg-on-surface text-surface"
                   : "bg-surface-container text-on-surface-variant"
           }`}
         >
-          {i < current && !ended ? "✓ " : ""}
+          {i < current && !ended ? <Icon name="check" size={12} className="inline -mt-0.5 mr-0.5" /> : null}
           {s.key === "written" && status === "released" ? crStatus("released") : t(`stages.${s.key}`)}
         </li>
       ))}

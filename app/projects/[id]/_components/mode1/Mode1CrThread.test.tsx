@@ -150,8 +150,13 @@ describe("Mode1CrThread - CR trong khung chat", () => {
     // đề xuất đã đổi ⇒ vẫn còn nút Đồng ý tất cả (chưa ai đồng ý bản mới)
     expect(within(await screen.findByLabelText("Đề xuất sửa")).getByRole("button", { name: /^Đồng ý tất cả/ })).toBeInTheDocument();
 
+    // Bỏ mở ô ghi lý do (không bắt buộc); chỉ bỏ thật sau khi bấm "Bỏ đề xuất", lý do gõ vào được gửi lên BE
     fireEvent.click(within(screen.getByLabelText("Đề xuất sửa")).getAllByRole("button", { name: /^Bỏ / })[0]);
+    fireEvent.change(await screen.findByRole("textbox", { name: "Vì sao bỏ? (không bắt buộc)" }), { target: { value: "  Không thuộc phạm vi lần này  " } });
+    expect(S().crs.get("CR-001")!.locations.some((l) => l.conclusion === "not_related")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ đề xuất" }));
     await waitFor(() => expect(S().crs.get("CR-001")!.locations.every((l) => l.conclusion === "not_related")).toBe(true));
+    expect(S().crs.get("CR-001")!.locations[0].reason).toBe("Không thuộc phạm vi lần này");
   });
 
   it("kiểm tra cần xử lý: chỉ rõ phần chưa đạt (lý do) + phần AI bỏ sót; sửa lại / bỏ ngay trong thẻ ⇒ đồng ý ⇒ tự kiểm lại", async () => {
@@ -411,7 +416,7 @@ describe("Mode1CrThread - bước đề xuất gom một danh sách (FLF-375)", 
     fireEvent.click(within(proposals).getAllByRole("button", { name: /^Đồng ý (?!tất cả)/ })[0]);
     await waitFor(() => expect(screen.getByText("đã chốt 1/3", { exact: false })).toBeInTheDocument());
     expect(within(proposals).getAllByRole("button", { name: /^Đồng ý (?!tất cả)/ })).toHaveLength(2);
-    expect(within(proposals).getAllByText("✓ Đã đồng ý")).toHaveLength(1);
+    expect(within(proposals).getAllByText("Đã đồng ý")).toHaveLength(1);
   });
 
   it("FLF-495: có pane tài liệu ⇒ mỗi dòng có \"Xem trên tài liệu\" gọi đúng vị trí, \"Xem các thay đổi\" gọi null; không có pane ⇒ không có nút", async () => {
@@ -450,7 +455,7 @@ describe("Mode1CrThread - bước đề xuất gom một danh sách (FLF-375)", 
 
     renderWithIntl(<Harness />);
     const own = await screen.findByLabelText("Cần bạn xem riêng");
-    expect(own).toHaveTextContent("⚠ Cần bạn xem riêng (2)");
+    expect(own).toHaveTextContent("Cần bạn xem riêng (2)");
     for (const l of [missing, flagged]) expect(within(own).getByRole("article", { name: `Đề xuất ${l.location_id}` })).toBeInTheDocument();
     // Hình gốc sẽ bị thay: gộp một khối có nút Thay / Giữ, không nằm trong thẻ riêng
     const diagrams = screen.getByLabelText("Hình gốc sẽ đổi");
@@ -479,7 +484,12 @@ describe("Mode1CrThread - bước đề xuất gom một danh sách (FLF-375)", 
     renderWithIntl(<Harness />);
     const proposals = await screen.findByLabelText("Đề xuất sửa");
     fireEvent.click(within(proposals).getAllByRole("button", { name: /^Bỏ / })[1]);
+    // chưa bấm xác nhận thì chưa bỏ; để trống lý do ⇒ hệ thống tự ghi lý do mặc định
+    expect(S().crs.get("CR-001")!.locations.map((l) => l.conclusion)).toEqual(["edit", "edit", "edit"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Bỏ đề xuất" }));
     await waitFor(() => expect(S().crs.get("CR-001")!.locations.map((l) => l.conclusion)).toEqual(["edit", "not_related", "edit"]));
+    // lý do tự động hiện là "không ghi lý do" trong danh sách phần đã bỏ
+    expect(await screen.findByText(/không ghi lý do/)).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Đồng ý tất cả (2)" })).toBeInTheDocument();
   });
 });

@@ -15,10 +15,10 @@ describe("CrTimeline FLF-466", () => {
     expect(screen.queryByText("Write Track Changes")).not.toBeInTheDocument();
   });
 
-  it("compact (khung chat): 5 bước tới Gửi Lead, nháp gộp vào Làm rõ, bước đã qua có ✓", () => {
+  it("compact (khung chat): 5 bước tới Gửi Lead, nháp gộp vào Làm rõ, bước đã qua có dấu tích", () => {
     const { unmount } = renderWithIntl(<CrTimeline status="proposing" compact />, "vi");
     const items = screen.getAllByRole("listitem");
-    expect(items.map((li) => li.textContent)).toEqual(["✓ Làm rõ", "✓ Phần liên quan", "Đề xuất", "Kiểm tra", "Gửi Lead"]);
+    expect(items.map((li) => li.textContent)).toEqual(["Làm rõ", "Phần liên quan", "Đề xuất", "Kiểm tra", "Gửi Lead"]);
     expect(items[2]).toHaveAttribute("aria-current", "step");
     unmount();
 

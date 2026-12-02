@@ -34,11 +34,11 @@ export default function StatusScreen({ icon, eyebrow, title, body, homeLabel, ho
         {headerEnd}
       </header>
       <main className="flex flex-1 items-center justify-center py-8">
-        <section className="flex w-full max-w-[480px] flex-col items-center gap-4 rounded-[24px] bg-surface-container-lowest px-6 py-10 text-center sm:px-10">
+        <section className="flex w-full max-w-[480px] flex-col items-center gap-4 rounded-dialog bg-surface-container-lowest px-6 py-10 text-center sm:px-10">
           <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
             <Icon name={icon} size={24} />
           </span>
-          <p className="text-[13px] font-bold text-primary">{eyebrow}</p>
+          <p className="text-body font-bold text-primary">{eyebrow}</p>
           <h1 className="text-title font-bold tracking-tight text-on-surface">{title}</h1>
           <p className="text-body leading-[1.6] text-on-surface-muted">{body}</p>
           <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
@@ -56,4 +56,4 @@ export default function StatusScreen({ icon, eyebrow, title, body, homeLabel, ho
 
 /** Link phụ cùng cao với `Button` cỡ md (đứng cạnh nút "Thử lại"). */
 const LINK_SECONDARY_LG =
-  "inline-flex h-10 items-center justify-center rounded-control border border-outline bg-surface-container-lowest px-5 text-body font-bold text-on-surface-medium hover:bg-surface-container-low transition-colors";
+  "inline-flex h-10 items-center justify-center rounded-control bg-surface-container-high px-5 text-body font-bold text-on-surface-medium hover:bg-surface-container-highest transition-colors";

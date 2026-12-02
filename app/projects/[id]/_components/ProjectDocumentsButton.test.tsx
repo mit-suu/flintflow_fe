@@ -77,7 +77,11 @@ describe("ProjectDocumentsButton - nút Tài liệu ở đầu khung chat", () =
     // Dự án AI soạn không gọi API version (chỉ dự án nhập SRS có)
     expect(state.versionCalls).toBe(0);
 
+    // Xoá hỏi xác nhận trước khi gọi API
     fireEvent.click(within(dialog).getAllByRole("button", { name: "Xoá" })[0]);
+    const confirm = within(dialog).getByRole("dialog", { name: "Xác nhận xoá tài liệu" });
+    expect(confirm).toHaveTextContent('Xoá "minutes.txt" khỏi dự án?');
+    fireEvent.click(within(confirm).getByRole("button", { name: "Xoá" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Tài liệu (1)" })).toBeInTheDocument());
   });
 

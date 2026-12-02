@@ -57,7 +57,10 @@ export function useTemplateChangeAvailability(
   const running = migration.open?.state === "applying" || migration.open?.state === "reverting";
   const reason = hasBaseline === false ? t("noBaseline") : draftLocked ? t("draftLocked") : running ? t("applying") : null;
 
-  return { allowed, reason, migration };
+  /** Đang đọc điều kiện lần đầu: chưa biết có chặn hay không ⇒ chỗ dùng ẩn nút đổi mẫu thay vì hiện rồi mới ẩn. */
+  const checking = allowed && hasBaseline === null;
+
+  return { allowed, reason, checking, migration };
 }
 
 export type TemplateChangeAvailability = ReturnType<typeof useTemplateChangeAvailability>;

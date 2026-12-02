@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { CircleAlert, Coins, DollarSign, Sparkles } from "lucide-react";
+import { Activity, CircleAlert, Coins, DollarSign } from "lucide-react";
 import { fetchAiCostPage, formatNumber, formatUsd, type AiCostGroupBy, type AiCostReport, type AiCostRow } from "@/lib/api/admin";
 import { Button } from "@/components/shadcn/button";
 import { Input } from "@/components/shadcn/input";
@@ -148,7 +148,7 @@ export default function AdminAiCostPage() {
           ) : (
             // Tổng của cả khoảng thời gian lên thẻ, giống trang Số liệu — thay cho hàng tổng dưới bảng
             <div className={`grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 transition-opacity ${list.stale ? "opacity-60" : ""}`}>
-              <StatCard label={t("common.calls")} icon={Sparkles} value={formatNumber(totals?.calls ?? 0, locale)} />
+              <StatCard label={t("common.calls")} icon={Activity} value={formatNumber(totals?.calls ?? 0, locale)} />
               <StatCard label={t("aiCost.failedCalls")} icon={CircleAlert} value={formatNumber(totals?.failedCalls ?? 0, locale)} />
               <StatCard label={t("common.creditsDeducted")} icon={Coins} value={formatNumber(totals?.credits ?? 0, locale)} />
               <StatCard label={t("common.estimatedUsd")} icon={DollarSign} value={formatUsd(totals?.estimatedUsd ?? 0)} hint={report.pricingNote} />

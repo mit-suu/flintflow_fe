@@ -9,6 +9,7 @@ import { getSpine } from "@/lib/api/spine";
 import { getReviewPackage, releaseDocument, requestPackageChanges, submitReviewPackage } from "@/lib/api/versions";
 import type { ReviewPackage } from "@/types/doc-version";
 import PersonName from "@/components/ui/PersonName";
+import Skeleton from "@/components/ui/Skeleton";
 import type { Flag } from "@/types/spine";
 import type { OrgRole } from "@/types/organization";
 import { useMode1Labels } from "./i18n";
@@ -30,13 +31,13 @@ interface ReviewPackagePanelProps {
 }
 
 /** Chip mã CR / loại thay đổi: không xuống dòng (trước đây "CR-001" gãy thành hai dòng ở panel hẹp). */
-const CHIP = "shrink-0 whitespace-nowrap px-2 py-0.5 rounded-[6px] text-caption font-bold";
+const CHIP = "shrink-0 whitespace-nowrap px-2 py-0.5 rounded-inner text-caption font-bold";
 
 /** Một nhóm mục của gói (CR, thay đổi hệ thống): nhãn nhỏ kèm số mục, danh sách bên dưới. */
 function PackageGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <h4 className="text-caption font-bold text-[#8A867E]">{title}</h4>
+      <h4 className="text-caption font-bold text-on-surface-muted">{title}</h4>
       {children}
     </div>
   );
@@ -45,14 +46,14 @@ function PackageGroup({ title, children }: { title: string; children: ReactNode 
 /** Một mục của gói: thẻ phẳng, dòng trên chip + tiêu đề (cắt một dòng, đủ chữ ở tooltip), dòng dưới người ghi (tên + email). */
 function PackageRow({ chip, title, person }: { chip: ReactNode; title: string; person: ReactNode }) {
   return (
-    <li className="flex flex-col gap-1 rounded-[10px] bg-white px-3 py-2.5">
+    <li className="flex flex-col gap-1 rounded-control bg-surface-container-lowest px-3 py-2.5">
       <div className="flex min-w-0 items-start gap-2">
         {chip}
-        <span className="min-w-0 flex-1 line-clamp-2 text-body text-[#191817]" title={title}>
+        <span className="min-w-0 flex-1 line-clamp-2 text-body text-on-surface" title={title}>
           {title}
         </span>
       </div>
-      <div className="flex min-w-0 text-caption text-[#6B6862]">{person}</div>
+      <div className="flex min-w-0 text-caption text-on-surface-variant">{person}</div>
     </li>
   );
 }
@@ -76,7 +77,7 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
   const [busy, setBusy] = useState<"submit" | "changes" | "release" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [blockingFlags, setBlockingFlags] = useState<Flag[]>([]);
-  const [asking, setAsking] = useState<"changes" | "release" | null>(null);
+  const [asking, setAsking] = useState<"changes" | "release" | "submit" | null>(null);
   const [reason, setReason] = useState("");
   // FLF-492: AI viết gọn mô tả dòng CR trong Record of Changes khi phát hành — mặc định tắt
   const [conciseRecord, setConciseRecord] = useState(false);
@@ -120,8 +121,35 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
     }
   };
 
-  if (loading) return <p className="text-body text-[#8A867E]">{t("loading")}</p>;
-  if (!pkg) return error ? <p role="alert" className="text-body text-[#B03030]">{error}</p> : null;
+  if (loading) {
+    return (
+      <div role="status" aria-label={t("loading")} className="flex flex-col gap-2.5">
+        <Skeleton className="h-5 w-1/3" />
+        <Skeleton className="h-6 w-1/2" />
+        <Skeleton className="h-14 w-full" />
+        <Skeleton className="h-14 w-full" />
+      </div>
+    );
+  }
+  if (!pkg) {
+    return error ? (
+      <div role="alert" className="flex flex-wrap items-center gap-2 text-body text-error bg-error-container rounded-control px-3 py-2">
+        <span className="flex-1 min-w-[160px]">{error}</span>
+        <button
+          type="button"
+          className="px-3 py-1 rounded-control bg-surface-container-lowest text-body font-bold text-error cursor-pointer"
+          onClick={() => {
+            setLoading(true);
+            void reload();
+          }}
+        >
+          {t("retry")}
+        </button>
+      </div>
+    ) : (
+      <p className="text-body text-on-surface-muted bg-surface-container-low rounded-control px-3 py-3">{t("empty")}</p>
+    );
+  }
 
   const isLead = role === "lead";
   const canSubmit = (role === "lead" || role === "analyst") && pkg.status !== "pending";
@@ -144,38 +172,38 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
   // FLF-507: lý do chặn là thẻ đặt TRÊN nút (trước đây là một dòng chữ nhỏ dưới nút, dễ bỏ qua). Gói rỗng không phải lỗi ⇒ chỉ ghi chú.
   const showBlocker = shownBlock !== null && count > 0 && asking === null && (canSubmit || isLead);
   const blockerFlags = migrationMissing === 0 && pkg.red_open > 0 ? redFlags : [];
-  const btn = "px-3 py-1.5 rounded-[10px] text-body font-bold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
+  const btn = "px-3 py-1.5 rounded-control text-body font-bold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
 
   return (
     <section className="flex flex-col gap-2.5" aria-label={t("aria")}>
       {/* Panel hẹp ⇒ pill trạng thái xuống dòng chứ không bị ép/cắt ở mép phải */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-extrabold text-[#191817] text-body">{t("title")}</h3>
+        <h3 className="font-extrabold text-on-surface text-body">{t("title")}</h3>
         <span
           className={`shrink-0 whitespace-nowrap px-2 py-0.5 rounded-full text-caption font-bold ${
-            pending ? "bg-[#F2F1FB] text-[#554DB0]" : pkg.status === "changes_requested" ? "bg-[#FDEDED] text-[#B03030]" : "bg-[#F0EEEA] text-[#4B4842]"
+            pending ? "bg-primary-soft text-primary-hover" : pkg.status === "changes_requested" ? "bg-error-container text-error" : "bg-surface-container-high text-on-surface-medium"
           }`}
         >
           {t(`status.${pkg.status}`)}
         </span>
       </div>
       {/* Bản nháp hiện "1.0 · 3 thay đổi chưa duyệt" — chỉ số chính (business-flow §2) */}
-      <p className="text-heading font-extrabold text-[#191817]">{pkg.draft_label}</p>
+      <p className="text-heading font-extrabold text-on-surface">{pkg.draft_label}</p>
 
       {pending && (
-        <p role="status" className="text-body text-[#554DB0] bg-[#F2F1FB] border border-[#DCD8F0] rounded-[10px] px-3 py-2 leading-relaxed">
+        <p role="status" className="text-body text-primary-hover bg-primary-soft rounded-control px-3 py-2 leading-relaxed">
           {t("lockedNote")}
         </p>
       )}
       {pkg.status === "changes_requested" && pkg.submission?.reason && (
-        <p role="status" className="text-body text-[#8A4141] bg-[#FDEDED] border border-[#F2CACA] rounded-[10px] px-3 py-2 leading-relaxed">
+        <p role="status" className="text-body text-on-error-container bg-error-container rounded-control px-3 py-2 leading-relaxed">
           {t("changesRequestedNote", { reason: pkg.submission.reason })}
         </p>
       )}
       {/* FLF-480 (B13): lý do các vòng "Yêu cầu sửa" trước lần gửi lại hiện tại — trước đây mất khi gửi lại. */}
       {pkg.rounds.length > 0 && (
-        <details className="text-body text-[#8A867E]">
-          <summary className="cursor-pointer select-none font-semibold text-[#4B4842]">{t("previousRounds", { count: pkg.rounds.length })}</summary>
+        <details className="text-body text-on-surface-muted">
+          <summary className="cursor-pointer select-none font-semibold text-on-surface-medium">{t("previousRounds", { count: pkg.rounds.length })}</summary>
           <ul className="list-disc pl-4 mt-1 flex flex-col gap-1">
             {pkg.rounds.map((round, i) => (
               <li key={i}>{round.reason ? t("previousRoundReason", { reason: round.reason }) : null}</li>
@@ -193,7 +221,7 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
                 <PackageRow
                   key={cr.cr_id}
                   chip={
-                    <Link href={crHref(projectId, cr.cr_id)} scroll={false} className={`${CHIP} bg-[#F2F1FB] text-[#554DB0] hover:bg-[#E6E3F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A62C4]`}>
+                    <Link href={crHref(projectId, cr.cr_id)} scroll={false} className={`${CHIP} bg-primary-soft text-primary-hover hover:bg-primary-fixed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}>
                       {cr.cr_id}
                     </Link>
                   }
@@ -205,7 +233,7 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
           </PackageGroup>
         )}
         {pkg.tracked_unavailable_reason && (
-          <p role="note" className="text-caption text-[#8A867E]">
+          <p role="note" className="text-caption text-on-surface-muted">
             {t(`trackedUnavailable.${pkg.tracked_unavailable_reason}`)}
           </p>
         )}
@@ -215,7 +243,7 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
               {systemChanges.map((sc) => (
                 <PackageRow
                   key={sc.ref}
-                  chip={<span className={`${CHIP} bg-[#F0EEEA] text-[#4B4842]`}>{t(`systemChanges.type.${sc.type}`)}</span>}
+                  chip={<span className={`${CHIP} bg-surface-container-high text-on-surface-medium`}>{t(`systemChanges.type.${sc.type}`)}</span>}
                   title={L.humanizeText(sc.summary)}
                   person={<PersonName name={sc.created_by_name} email={sc.created_by_email} />}
                 />
@@ -225,11 +253,11 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
         )}
         </>
       ) : (
-        <p className="text-body text-[#8A867E]">{t("empty")}</p>
+        <p className="text-body text-on-surface-muted">{t("empty")}</p>
       )}
 
       {error && (
-        <div role="alert" className="text-body text-[#B03030] bg-[#FDEDED] border border-[#F2CACA] rounded-[10px] px-3 py-2">
+        <div role="alert" className="text-body text-error bg-error-container rounded-control px-3 py-2">
           {error}
           {blockingFlags.length > 0 && (
             <ul className="list-disc pl-4 mt-1">
@@ -242,20 +270,20 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
       )}
 
       {asking === "changes" && (
-        <div className="flex flex-col gap-2 bg-[#FDF6E7] border border-[#F2E2BC] rounded-[10px] p-3">
-          <label htmlFor="pkg-reason" className="text-body font-semibold text-[#191817]">
+        <div className="flex flex-col gap-2 bg-accent-gold-soft rounded-control p-3">
+          <label htmlFor="pkg-reason" className="text-body font-semibold text-on-surface">
             {t("reasonLabel", { min: REASON_MIN })}
           </label>
-          <textarea id="pkg-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className="w-full px-3 py-2 rounded-[8px] bg-white border border-[#ECEAE5] text-body outline-none resize-none" />
+          <textarea id="pkg-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className="w-full px-3 py-2 rounded-control bg-surface-container-high text-body outline-none resize-none" />
           <div className="flex flex-wrap gap-2 justify-end">
-            <button type="button" onClick={() => setAsking(null)} disabled={busy !== null} className={`${btn} border border-[#ECEAE5] bg-white text-[#4B4842]`}>
+            <button type="button" onClick={() => setAsking(null)} disabled={busy !== null} className={`${btn} bg-surface-container-high text-on-surface-medium`}>
               {t("cancel")}
             </button>
             <button
               type="button"
               disabled={busy !== null || reason.trim().length < REASON_MIN}
               onClick={() => void run("changes", (v) => requestPackageChanges(projectId, v, reason.trim()))}
-              className={`${btn} bg-[#B03030] text-white`}
+              className={`${btn} bg-error text-on-error`}
             >
               {busy === "changes" ? t("sending") : t("confirmChanges")}
             </button>
@@ -264,24 +292,24 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
       )}
 
       {asking === "release" && (
-        <div className="flex flex-col gap-2 bg-[#F2F1FB] border border-[#DCD8F0] rounded-[10px] p-3 text-body text-[#554DB0]">
+        <div className="flex flex-col gap-2 bg-primary-soft rounded-control p-3 text-body text-primary-hover">
           <p>{t("confirmReleaseQuestion", { version: pkg.next_version ?? "", count })}</p>
-          <label className="flex items-start gap-2 text-body text-[#4B4842] cursor-pointer">
+          <label className="flex items-start gap-2 text-body text-on-surface-medium cursor-pointer">
             <input type="checkbox" checked={conciseRecord} disabled={busy !== null} onChange={(e) => setConciseRecord(e.target.checked)} className="mt-1 cursor-pointer" />
             <span>
               {t("conciseRecord")}
-              <span className="block text-caption text-[#8A867E]">{t("conciseRecordHint", { credits: pkg.concise_record_credits ?? 0 })}</span>
+              <span className="block text-caption text-on-surface-muted">{t("conciseRecordHint", { credits: pkg.concise_record_credits ?? 0 })}</span>
             </span>
           </label>
           <div className="flex flex-wrap gap-2 justify-end">
-            <button type="button" onClick={() => { setAsking(null); setConciseRecord(false); }} disabled={busy !== null} className={`${btn} border border-[#DCD8F0] bg-white text-[#4B4842]`}>
+            <button type="button" onClick={() => { setAsking(null); setConciseRecord(false); }} disabled={busy !== null} className={`${btn} bg-primary-soft text-on-surface-medium`}>
               {t("cancel")}
             </button>
             <button
               type="button"
               disabled={busy !== null}
               onClick={() => void run("release", (v) => (conciseRecord ? releaseDocument(projectId, v, { concise_record: true }) : releaseDocument(projectId, v)))}
-              className={`${btn} bg-[#6A62C4] text-white`}
+              className={`${btn} bg-primary text-on-primary`}
             >
               {busy === "release" ? t("releasing") : t("confirmRelease")}
             </button>
@@ -289,21 +317,40 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
         </div>
       )}
 
+      {asking === "submit" && (
+        <div className="flex flex-col gap-2 bg-primary-soft rounded-control p-3 text-body text-primary-hover">
+          <p>{t("confirmSubmitQuestion", { count })}</p>
+          <div className="flex flex-wrap gap-2 justify-end">
+            <button type="button" onClick={() => setAsking(null)} disabled={busy !== null} className={`${btn} bg-surface-container-lowest text-on-surface-medium`}>
+              {t("cancel")}
+            </button>
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => void run("submit", (v) => submitReviewPackage(projectId, v))}
+              className={`${btn} bg-primary text-on-primary`}
+            >
+              {busy === "submit" ? t("sending") : t("confirmSubmit")}
+            </button>
+          </div>
+        </div>
+      )}
+
       {showBlocker && (
-        <div role="status" className="flex flex-col gap-2 rounded-[12px] border border-[#F2CACA] bg-[#FDF3F3] p-3">
-          <p className="flex items-center gap-1.5 text-body font-bold text-[#8A2B2B]">
+        <div role="status" className="flex flex-col gap-2 rounded-control bg-error-container p-3">
+          <p className="flex items-center gap-1.5 text-body font-bold text-on-error-container">
             <AlertTriangle aria-hidden size={16} className="shrink-0" />
             {t("blockedTitle")}
           </p>
-          <p className="text-body text-[#5E3A3A] leading-relaxed">{shownBlock}</p>
+          <p className="text-body text-on-error-container leading-relaxed">{shownBlock}</p>
           {blockerFlags.length > 0 && (
             <ul className="flex flex-col gap-1" aria-label={t("blockedFlagsAria")}>
               {blockerFlags.slice(0, BLOCKER_FLAGS_SHOWN).map((f) => (
-                <li key={f.id} className="flex items-start gap-2 rounded-[8px] bg-white/70 px-2 py-1.5">
-                  <span className="min-w-0 flex-1 text-caption text-[#33312D] line-clamp-2" title={L.humanizeText(f.message)}>
+                <li key={f.id} className="flex items-start gap-2 rounded-inner bg-surface-container-lowest/70 px-2 py-1.5">
+                  <span className="min-w-0 flex-1 text-caption text-on-surface-dark line-clamp-2" title={L.humanizeText(f.message)}>
                     {L.humanizeText(f.message)}
                   </span>
-                  <Link href={flagCrHref(f)} className="shrink-0 text-caption font-bold text-[#6A62C4] hover:underline">
+                  <Link href={flagCrHref(f)} className="shrink-0 text-caption font-bold text-primary hover:underline">
                     {t("createCr")}
                   </Link>
                 </li>
@@ -311,11 +358,11 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
             </ul>
           )}
           {blockerFlags.length > BLOCKER_FLAGS_SHOWN && (
-            <p className="text-caption text-[#8A4141]">{t("blockedFlagsMore", { count: blockerFlags.length - BLOCKER_FLAGS_SHOWN })}</p>
+            <p className="text-caption text-on-error-container">{t("blockedFlagsMore", { count: blockerFlags.length - BLOCKER_FLAGS_SHOWN })}</p>
           )}
         </div>
       )}
-      {shownBlock !== null && count === 0 && asking === null && (canSubmit || isLead) && <p className="text-caption text-[#8A867E]">{shownBlock}</p>}
+      {shownBlock !== null && count === 0 && asking === null && (canSubmit || isLead) && <p className="text-caption text-on-surface-muted">{shownBlock}</p>}
 
       {asking === null && (
         <div className="flex flex-wrap gap-2">
@@ -324,8 +371,8 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
               type="button"
               disabled={busy !== null || submitBlocked !== null}
               title={submitBlocked ?? undefined}
-              onClick={() => void run("submit", (v) => submitReviewPackage(projectId, v))}
-              className={`${btn} btn-gradient-primary text-white`}
+              onClick={() => setAsking("submit")}
+              className={`${btn} bg-primary text-on-primary hover:bg-primary-hover`}
             >
               <span className="inline-flex items-center gap-1.5">
                 {submitBlocked !== null && <Lock aria-hidden size={14} />}
@@ -340,11 +387,11 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
                 disabled={busy !== null || migrationMissing > 0}
                 title={migrationBlock ?? undefined}
                 onClick={() => setAsking("release")}
-                className={`${btn} bg-[#6A62C4] text-white`}
+                className={`${btn} bg-primary text-on-primary`}
               >
                 {t("approveAll")}
               </button>
-              <button type="button" disabled={busy !== null} onClick={() => setAsking("changes")} className={`${btn} border border-[#F2CACA] bg-white text-[#B03030]`}>
+              <button type="button" disabled={busy !== null} onClick={() => setAsking("changes")} className={`${btn} bg-error-container text-error`}>
                 {t("requestChanges")}
               </button>
             </>
@@ -355,7 +402,7 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
               disabled={busy !== null || submitBlocked !== null}
               title={submitBlocked ?? undefined}
               onClick={() => setAsking("release")}
-              className={`${btn} border border-[#DCD8F0] bg-white text-[#554DB0]`}
+              className={`${btn} bg-primary-soft text-primary-hover`}
             >
               <span className="inline-flex items-center gap-1.5">
                 {submitBlocked !== null && <Lock aria-hidden size={14} />}

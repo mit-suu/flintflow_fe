@@ -5,6 +5,7 @@ import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
 import BrokenLinksNotice from "./BrokenLinksNotice";
+import CancelMigrationButton from "./CancelMigrationButton";
 import type { BrokenLink, Migration, OutlineEntry, OutlineStatus } from "@/types/template-migration";
 
 interface SummaryStepProps {
@@ -34,7 +35,6 @@ const LEGEND: OutlineStatus[] = ["receives", "needs_content", "dropped"];
  */
 export default function SummaryStep({ migration, applying, busy, brokenLinks, onApply, onBack, onCancel }: SummaryStepProps) {
   const t = useTranslations("mode1.templateMigration.apply");
-  const tRoot = useTranslations("mode1.templateMigration");
   const { credit_estimate: credit, language } = migration;
   const outline = migration.outline ?? [];
   const counts = (s: OutlineStatus) => outline.filter((o) => o.status === s).length;
@@ -84,9 +84,7 @@ export default function SummaryStep({ migration, applying, busy, brokenLinks, on
       <BrokenLinksNotice links={links} />
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
-          {tRoot("cancelMigration")}
-        </Button>
+        <CancelMigrationButton busy={busy} onConfirm={onCancel} />
         <div className="ml-auto flex flex-wrap gap-3">
           {onBack && (
             <Button variant="secondary" disabled={busy} onClick={onBack}>
