@@ -158,6 +158,7 @@ import { useSources } from "./hooks/useSources";
 import { sourcesByPath } from "./_components/SourceChip";
 import { ReferenceViewerProvider } from "./_components/reference-viewer/ReferenceViewerProvider";
 import type { ReviewOptionKey } from "./_components/review-proposal";
+import { showSectionInDocument } from "./_components/scroll-to-section";
 
 /** Bề rộng cửa sổ — để biết có đủ chỗ cho rail tiến độ + chat + tài liệu + panel phải cùng lúc không. */
 const subscribeViewport = (onChange: () => void) => {
@@ -437,10 +438,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     setIssueSectionId(sectionId);
     setRightPanel("verification");
   };
-  const showSection = (sectionId: string) => {
-    const target = document.querySelector(`[data-section-id="${CSS.escape(sectionId)}"]`);
-    target?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  const showSection = showSectionInDocument;
   // Panel đang vẽ: giữ panel cuối trong lúc chạy hiệu ứng đóng (rightPanel đã về null)
   const [shownPanel, setShownPanel] = useState<WorkspacePanel | null>(rightPanel);
   if (rightPanel && rightPanel !== shownPanel) setShownPanel(rightPanel);
@@ -3109,6 +3107,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
                     templateAvailability={templateAvailability}
                     refreshToken={documentRefreshToken}
                     onRedraw={canEdit ? handleRedrawDiagrams : undefined}
+                    onShowSection={showSection}
                   />
                 )}
                 {/* FLF-395: dự án mode 2 đã có baseline vẫn đổi mẫu được — thẻ chỉ hiện khi có việc (kẹt, hoàn tác, mục thiếu) */}

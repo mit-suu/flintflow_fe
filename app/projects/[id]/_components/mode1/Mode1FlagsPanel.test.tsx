@@ -43,6 +43,33 @@ describe("Mode1FlagsPanel", () => {
     expect(within(list).getByText("Mục còn trống")).toHaveAttribute("title", "section_empty");
   });
 
+  it("FLF-514: bấm thẻ cờ (đỏ / mục mẫu còn trống) ⇒ cuộn tài liệu tới đúng mục; bấm Tạo CR không cuộn", () => {
+    const onShowSection = vi.fn();
+    renderWithIntl(
+      <Mode1FlagsPanel
+        projectId={P}
+        flags={[flag("F1"), flag("F2", { level: "yellow", rule_id: "template_section_empty", section_id: "fixed:3.5.6", message: "Mục 3.5.6 trống" })]}
+        onShowSection={onShowSection}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Business Rules trống/ }));
+    expect(onShowSection).toHaveBeenLastCalledWith("fixed:5.1");
+    // Bấm chỗ trống của thẻ cũng cuộn
+    fireEvent.click(screen.getByText("Mục 3.5.6 trống").closest("li")!);
+    expect(onShowSection).toHaveBeenLastCalledWith("fixed:3.5.6");
+    onShowSection.mockClear();
+    fireEvent.click(screen.getAllByRole("link", { name: "Tạo CR" })[0]);
+    expect(onShowSection).not.toHaveBeenCalled();
+  });
+
+  it("không truyền onShowSection / cờ không có mục ⇒ thẻ không bấm được", () => {
+    const { unmount } = renderWithIntl(<Mode1FlagsPanel projectId={P} flags={[flag("F1")]} />);
+    expect(screen.queryByRole("button", { name: /Business Rules trống/ })).not.toBeInTheDocument();
+    unmount();
+    renderWithIntl(<Mode1FlagsPanel projectId={P} flags={[flag("F1", { section_id: undefined })]} onShowSection={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /Business Rules trống/ })).not.toBeInTheDocument();
+  });
+
   it("không còn nút chạy / mở lại step, waive hay ký v1", () => {
     renderWithIntl(<Mode1FlagsPanel projectId={P} flags={[flag("F1"), flag("F2", { rule_id: "unconfirmed_assumption" })]} />);
     expect(screen.queryByRole("button", { name: /Chạy|Mở lại|Waive|Ký baseline/ })).not.toBeInTheDocument();

@@ -30,6 +30,8 @@ interface Mode1WorkspaceToolsProps {
   templateAvailability?: TemplateChangeAvailability;
   /** FLF-493: vẽ lại sơ đồ của cờ `diagram_stale` / `render_error` (không truyền ⇒ cờ sơ đồ chỉ có "Tạo CR"). */
   onRedraw?: (flags: Flag[]) => Promise<RedrawReport | void>;
+  /** FLF-514: bấm thẻ cờ ⇒ cuộn tài liệu tới mục của cờ. */
+  onShowSection?: (sectionId: string) => void;
 }
 
 /**
@@ -47,6 +49,7 @@ export default function Mode1WorkspaceTools({
   onTemplateChanged,
   templateAvailability,
   onRedraw,
+  onShowSection,
 }: Mode1WorkspaceToolsProps) {
   const t = useTranslations("mode1.workspaceTools");
 
@@ -54,7 +57,7 @@ export default function Mode1WorkspaceTools({
     <div className="flex flex-col gap-5">
       <section className="flex flex-col gap-2">
         <h4 className="text-body font-extrabold text-on-surface">{t("flagsTitle")}</h4>
-        <Mode1FlagsPanel projectId={projectId} flags={flags} readOnly={readOnly} onRedraw={onRedraw} />
+        <Mode1FlagsPanel projectId={projectId} flags={flags} readOnly={readOnly} onRedraw={onRedraw} onShowSection={onShowSection} />
       </section>
 
       {/* FLF-395: lần đổi mẫu kẹt, hoàn tác, mục thiếu sau đổi mẫu — lối vào "Đổi mẫu" ở menu ⋯ của header */}

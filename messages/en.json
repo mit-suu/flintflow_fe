@@ -5308,7 +5308,8 @@
       "createCr": "Create CR",
       "yellowNote": "{count, plural, one {# yellow flag} other {# yellow flags}} - not blocking release, see the gap report.",
       "emptyTemplateAria": "Empty template sections",
-      "emptyTemplateTitle": "Empty template sections ({count})"
+      "emptyTemplateTitle": "Empty template sections ({count})",
+      "locate": "Show this section in the document"
     },
     "popup": {
       "loadingVersions": "Loading versions…",
