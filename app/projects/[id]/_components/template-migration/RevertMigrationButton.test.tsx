@@ -22,6 +22,6 @@ describe("RevertMigrationButton", () => {
   it("bị BE chặn (đã có change request ghi sau) ⇒ thay nút bằng lời chỉ sang đổi mẫu ngược", () => {
     renderWithIntl(<RevertMigrationButton busy={false} blocked onRevert={() => {}} />);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Dùng Đổi mẫu để quay về mẫu trước");
+    expect(screen.getByRole("status")).toHaveTextContent("Để quay về mẫu trước, hãy đổi sang mẫu đó");
   });
 });

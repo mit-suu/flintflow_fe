@@ -56,6 +56,15 @@ export interface CrChatPrefill {
 /** Việc đang chạy — để luồng chat nói "AI đang …". */
 export type CrChatBusy = "create" | CrAction | "amend" | "answers" | "material" | "reject" | "redraft" | "cancel" | "revert" | "decide";
 
+/**
+ * Lý do hệ thống tự ghi khi người dùng bỏ một chỗ mà không nhập ghi chú (business-flow C-4: trong CR, bỏ một chỗ = kết luận
+ * "không liên quan", lý do không bắt buộc). Đây không phải lý do thật ⇒ chỗ hiển thị đổi thành "Không ghi lý do".
+ */
+const AUTO_DROP_REASON = "Người yêu cầu bỏ đề xuất này trong khung chat";
+const AUTO_KEEP_DIAGRAM_REASON = "Người yêu cầu giữ hình gốc của tài liệu";
+const autoRejectReason = (loc: CrLocation): string => (loc.found_by.includes("diagram") ? AUTO_KEEP_DIAGRAM_REASON : AUTO_DROP_REASON);
+export const isAutoRejectReason = (reason: string | null | undefined): boolean => reason === AUTO_DROP_REASON;
+
 /** Đề xuất đã đổi (AI làm lại / soạn lại) ⇒ khoá khác ⇒ người dùng phải đồng ý lại. */
 export const proposalKey = (l: CrLocation): string =>
   `${l.location_id}|${l.conclusion ?? ""}|${l.proposal?.new_text ?? ""}|${l.proposal?.comment_text ?? ""}|${JSON.stringify(l.proposal?.spine_ops ?? [])}`;
@@ -792,14 +801,14 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
         saveAccepted(id, next);
         await advance(d, next);
       }),
-    /** Giữ nguyên / bỏ một chỗ (kèm lý do). `reason` riêng: vd "Bỏ yêu cầu" sau màn so sánh 3 cột (FLF-375). */
+    /** Giữ nguyên / bỏ một chỗ. `reason`: ghi chú người dùng nhập (không bắt buộc) hoặc lý do riêng, vd "Bỏ yêu cầu" sau màn so sánh 3 cột (FLF-375); trống ⇒ lý do tự ghi. */
     reject: (loc: CrLocation, reason?: string) =>
       void withCr(async (id) => {
         const d = await call("reject", () =>
           patchLocation(projectId, id, loc.location_id, {
             conclusion: "not_related",
             // Vị trí sơ đồ gốc (§4.13): "bỏ" nghĩa là giữ hình người dùng vẽ sẵn
-            reason: reason ?? (loc.found_by.includes("diagram") ? "Người yêu cầu giữ hình gốc của tài liệu" : "Người yêu cầu bỏ đề xuất này trong khung chat"),
+            reason: reason?.trim() || autoRejectReason(loc),
           })
         );
         await advance(d);
@@ -815,7 +824,7 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
           const d = await call("reject", () =>
             patchLocation(projectId, id, loc.location_id, {
               conclusion: "not_related",
-              reason: loc.found_by.includes("diagram") ? "Người yêu cầu giữ hình gốc của tài liệu" : "Người yêu cầu bỏ đề xuất này trong khung chat",
+              reason: autoRejectReason(loc),
             })
           );
           if (!d) return;

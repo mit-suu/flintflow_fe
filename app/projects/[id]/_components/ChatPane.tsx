@@ -330,7 +330,7 @@ export default function ChatPane({
                 <div className="my-auto mx-auto max-w-sm text-center flex flex-col items-center gap-3 bg-surface-container-lowest rounded-card p-6">
                   <div className="w-10 h-10 rounded-control bg-primary-soft text-primary flex items-center justify-center">
                     <Icon
-                      name="sparkle"
+                      name="feedback"
                       size={20}
                     />
                   </div>

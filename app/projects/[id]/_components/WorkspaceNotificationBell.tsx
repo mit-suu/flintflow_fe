@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CountBadge, Icon } from "@/components/ui";
+import Button from "@/components/ui/Button";
 import Tabs from "@/components/ui/Tabs";
 import { useUnreadNotificationCount } from "@/components/NotificationBell";
 import {
@@ -45,6 +46,7 @@ export default function WorkspaceNotificationBell({ activity, unseenActivity, on
   const tLive = useTranslations("workspace.liveWrite");
   const tNotif = useTranslations("app.notifications");
   const tTime = useTranslations("app.time");
+  const tCommon = useTranslations("app.common");
   const rawLocale = useLocale();
   const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
   const router = useRouter();
@@ -55,6 +57,8 @@ export default function WorkspaceNotificationBell({ activity, unseenActivity, on
   const [tab, setTab] = useState<Tab>("project");
   const [items, setItems] = useState<AppNotification[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
+  /** Bấm Thử lại ⇒ tăng số này để effect tải chạy lại */
+  const [reloadTick, setReloadTick] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
 
@@ -78,7 +82,7 @@ export default function WorkspaceNotificationBell({ activity, unseenActivity, on
       cancelled = true;
       unsubscribe();
     };
-  }, [open, tab]);
+  }, [open, tab, reloadTick]);
 
   // Đang mở tab "Dự án này" thì dòng mới tới coi như đã xem
   useEffect(() => {
@@ -178,7 +182,12 @@ export default function WorkspaceNotificationBell({ activity, unseenActivity, on
                 </ul>
               )
             ) : loadFailed ? (
-              <p className="px-2 py-6 text-center text-body text-on-surface-variant">{tNotif("loadFailed")}</p>
+              <div className="px-2 py-6 flex flex-col items-center gap-2 text-center text-body text-on-surface-variant">
+                <p>{tNotif("loadFailed")}</p>
+                <Button size="sm" variant="secondary" icon="refresh" onClick={() => setReloadTick((n) => n + 1)}>
+                  {tCommon("retry")}
+                </Button>
+              </div>
             ) : items.length === 0 ? (
               <p className="px-2 py-6 text-center text-body text-on-surface-variant">{tNotif("empty")}</p>
             ) : (

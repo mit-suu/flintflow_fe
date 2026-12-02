@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl, vietnameseLeftovers } from "@/test/intl";
 import { ApiClientError } from "@/lib/api/client";
@@ -65,8 +65,19 @@ describe("TemplateProposalCard (UC-85)", () => {
     vi.mocked(api.actOnTemplateProposal).mockRejectedValue(new ApiClientError(409, "TEMPLATE_PROPOSAL_CONFLICT", "Đề xuất vừa được xử lý ở nơi khác - tải lại để xem."));
     renderWithIntl(<TemplateProposalCard projectId="p1" orgRole="analyst" />);
     fireEvent.click(await screen.findByRole("button", { name: "Không lưu" }));
+    // Không đề xuất lại nữa ⇒ hỏi lại, chưa gọi BE
+    expect(api.actOnTemplateProposal).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Không lưu" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Đề xuất mẫu vừa thay đổi ở phiên khác. Vui lòng tải lại trang.");
     expect(screen.getByRole("heading", { name: "Lưu cấu trúc này thành mẫu của tổ chức?" })).toBeInTheDocument();
+  });
+
+  it("tải lỗi ⇒ báo lỗi kèm Thử lại, bấm thì tải lại", async () => {
+    vi.mocked(api.getTemplateProposal).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(proposal);
+    renderWithIntl(<TemplateProposalCard projectId="p1" orgRole="lead" />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Không tải được đề xuất lưu mẫu của dự án này.");
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByRole("heading", { name: "Lưu cấu trúc này thành mẫu của tổ chức?" })).toBeInTheDocument();
   });
 
   it("không có đề xuất ⇒ không hiện gì", async () => {

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
+import Modal from "@/components/ui/Modal";
 import { actOnTemplateProposal, chatOnTemplateProposal, getTemplateProposal, type ProposalAction } from "@/lib/api/org-library";
 import { userErrorMessage } from "@/lib/api/error-messages";
 import type { OrgRole } from "@/types/organization";
@@ -26,12 +27,17 @@ interface TemplateProposalCardProps {
  */
 export default function TemplateProposalCard({ projectId, orgRole, refreshToken = 0, onSaved, className }: TemplateProposalCardProps) {
   const t = useTranslations("app.org.templateProposal");
+  const tc = useTranslations("app.common");
   const [proposal, setProposal] = useState<TemplateProposal | null>(null);
   const [busy, setBusy] = useState<ProposalAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<"saved" | "declined" | null>(null);
   const [message, setMessage] = useState("");
   const [chatting, setChatting] = useState(false);
+  const [confirmDecline, setConfirmDecline] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  /** Bấm Thử lại ⇒ tăng số này để effect tải chạy lại */
+  const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -40,18 +46,33 @@ export default function TemplateProposalCard({ projectId, orgRole, refreshToken 
         if (cancelled) return;
         setProposal(p);
         setDone(null);
+        setLoadError(false);
       })
-      .catch(() => !cancelled && setProposal(null));
+      .catch(() => {
+        if (cancelled) return;
+        setProposal(null);
+        setLoadError(true);
+      });
     return () => {
       cancelled = true;
     };
-  }, [projectId, refreshToken]);
+  }, [projectId, refreshToken, retryTick]);
 
   if (done) {
     return (
       <p role="status" className={`rounded-card bg-surface-container-low px-3 py-2 text-body text-on-surface ${className ?? ""}`}>
         {done === "saved" ? t("savedNotice") : t("declinedNotice")}
       </p>
+    );
+  }
+  if (!proposal && loadError) {
+    return (
+      <div role="alert" className={`rounded-card bg-error-container px-3 py-2 flex flex-wrap items-center gap-3 text-body text-on-error-container ${className ?? ""}`}>
+        <span className="flex-1 min-w-0">{t("cardLoadFailed")}</span>
+        <Button size="sm" variant="secondary" icon="refresh" onClick={() => setRetryTick((n) => n + 1)}>
+          {tc("retry")}
+        </Button>
+      </div>
     );
   }
   if (!proposal) return null;
@@ -124,7 +145,7 @@ export default function TemplateProposalCard({ projectId, orgRole, refreshToken 
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder={t("chatPlaceholder")}
-            className="w-full px-3 py-2 rounded-control bg-surface-container-lowest border border-outline-variant text-body outline-none resize-none"
+            className="w-full px-3 py-2 rounded-control bg-surface-container-lowest text-body outline-none resize-none focus:ring-2 focus:ring-primary/15"
           />
           <div className="flex items-center justify-between gap-2">
             <span className="text-caption text-on-surface-muted">{t("chatCost")}</span>
@@ -150,10 +171,29 @@ export default function TemplateProposalCard({ projectId, orgRole, refreshToken 
             {t("sendToLead")}
           </Button>
         )}
-        <Button size="sm" variant="secondary" loading={busy === "decline"} disabled={busy !== null} onClick={() => void act("decline")}>
+        <Button size="sm" variant="secondary" loading={busy === "decline"} disabled={busy !== null} onClick={() => setConfirmDecline(true)}>
           {t("dontSave")}
         </Button>
       </div>
+      <Modal open={confirmDecline} onClose={() => setConfirmDecline(false)} title={t("declineConfirm.title")}>
+        <div className="flex flex-col gap-5">
+          <p className="text-body text-on-surface-variant leading-relaxed">{t("declineConfirm.body")}</p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setConfirmDecline(false)}>
+              {tc("cancel")}
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setConfirmDecline(false);
+                void act("decline");
+              }}
+            >
+              {t("declineConfirm.confirm")}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </section>
   );
 }

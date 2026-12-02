@@ -2577,6 +2577,8 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
                   <TemplateUpdateBanner
                     projectId={projectId}
                     update={ws.project?.template_update}
+                    blockedReason={templateAvailability.reason}
+                    checking={templateAvailability.checking}
                     canEdit={canEdit}
                     onUpdate={(target) => router.push(templateMigrationHref(projectId, target), { scroll: false })}
                     className="mx-3 mb-2"
@@ -2707,7 +2709,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
           {mode1 && ws.crPrefill && <CrPrefillCard projectId={projectId} prefill={ws.crPrefill} onDismiss={ws.dismissCrPrefill} />}
           {mode1 && editMode && (
             <CrDocumentViewContext.Provider value={viewCrOnDocument}>
-              <Mode1CrThread projectId={projectId} chat={crChat} me={ws.user?.name ?? ""} myUserId={ws.user?.id ?? null} />
+              <Mode1CrThread projectId={projectId} chat={crChat} me={ws.user?.name ?? ""} myUserId={ws.user?.id ?? null} canTopUp={ws.orgRole === "lead"} />
             </CrDocumentViewContext.Provider>
           )}
           {/* FLF-432 (QLHS #10, luồng C #2): bước tới lượt chưa chạy mà không có lượt nào đang chạy (BE khởi động lại giữa
@@ -2814,7 +2816,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
               onAction={(action, note) => submitGateAction(action, note)}
             />
           )}
-          {creditGate.pending && <CreditGateCard {...creditGate.pending} onRun={creditGate.run} onCancel={creditGate.cancel} />}
+          {creditGate.pending && <CreditGateCard {...creditGate.pending} canTopUp={ws.orgRole === "lead"} onRun={creditGate.run} onCancel={creditGate.cancel} />}
           {versionGate.pending && <DocumentVersionCard {...versionGate.pending} onChoose={versionGate.answer} />}
           {ws.aiError && (
             <AiErrorBanner what={t("aiError.chat")} message={ws.aiError.message} retried={false} busy={ws.sending} onRetry={() => void ws.retryAiError()} onLater={ws.dismissAiError} />
@@ -3352,6 +3354,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
           projectId={projectId}
           open={translateOpen}
           initialStatus={translateStatus}
+          canTopUp={ws.orgRole === "lead"}
           locale={translateLocale}
           baselineId={translateTarget?.baselineId}
           version={translateTarget?.version}

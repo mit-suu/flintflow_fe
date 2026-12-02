@@ -60,7 +60,7 @@ const renderAll = (locale: "vi" | "en") =>
     <div>
       <CrTimeline status="proposing" />
       <ImpactList locations={[location("L1"), location("L2", { conclusion: null, verify: null })]} />
-      <ChangeGroupPanel groups={[group]} locations={[location("L1")]} canDecide onDecide={vi.fn()} />
+      <ChangeGroupPanel groups={[group]} locations={[location("L1")]} />
       <VerifyResult location={location("L3")} />
       <OriginalDiagramChange loc={diagramLoc} />
       <VersionDiffView entries={[{ block_id: "b1", change: "modified", before: "a", after: "b", section: "1 Intro", kind: "paragraph" }]} fromLabel="0.1" toLabel="0.2" />

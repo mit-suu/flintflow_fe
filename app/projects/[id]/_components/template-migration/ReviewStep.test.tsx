@@ -183,7 +183,7 @@ describe("ReviewStep", () => {
     expect(screen.queryByRole("region", { name: /Cần viết sau khi đổi/ })).not.toBeInTheDocument();
   });
 
-  it("đổi ngược: số mục trở về nguyên bản, nhóm đã sửa mặc định Giữ, Giữ hết / Bỏ hết", () => {
+  it("đổi ngược: số mục trở về nguyên bản, nhóm đã sửa mặc định Giữ, Giữ hết / Hoàn tác hết", () => {
     const onDecide = vi.fn();
     const migration = migrationFixture({
       direction: "reverse",
@@ -196,9 +196,9 @@ describe("ReviewStep", () => {
     render(migration, { onDecide });
     expect(screen.getByText("4 mục chưa sửa trở lại nguyên bản")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Giữ" })).toBeChecked();
-    fireEvent.click(screen.getByRole("radio", { name: "Bỏ" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Hoàn tác" }));
     expect(onDecide).toHaveBeenLastCalledWith({ decisions: [{ id: "s:o0", choice: "discard" }] });
-    fireEvent.click(screen.getByRole("button", { name: "Bỏ hết" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hoàn tác hết" }));
     expect(onDecide).toHaveBeenLastCalledWith({ batch: "discard_all" });
   });
 });

@@ -7,7 +7,9 @@ import { listCrs } from "@/lib/api/change-requests";
 import { listFlags } from "@/lib/api/flags";
 import type { Flag } from "@/types/spine";
 import { CR_TERMINAL_STATUSES, type Cr } from "@/types/change-request";
+import Button from "@/components/ui/Button";
 import PageSkeleton from "@/components/ui/PageSkeleton";
+import { STICKY_FADE } from "@/components/ui/sticky-styles";
 import { useErrorText, useMode1Labels } from "./i18n";
 import { crHref, crPrefillHref } from "./prefill";
 
@@ -26,12 +28,12 @@ const shortText = (s: string, max = 70) => (s.length > max ? `${s.slice(0, max -
 
 export const statusTone = (status: Cr["status"]): string =>
   status === "written" || status === "released"
-    ? "bg-[#E9F7EE] text-[#1F7A45]"
+    ? "bg-success-soft text-success"
     : status === "rejected" || status === "cancelled"
-      ? "bg-[#F0EEEA] text-[#8A867E]"
+      ? "bg-surface-container-high text-on-surface-muted"
       : status === "manual_fix" || status === "awaiting_answers" || status === "in_review"
-        ? "bg-[#FBF4E4] text-[#8A6D1F]"
-        : "bg-[#F2F1FB] text-[#554DB0]";
+        ? "bg-accent-gold-soft text-accent-gold-text"
+        : "bg-primary-soft text-primary-hover";
 
 /**
  * Danh sách change request (UC-48). FLF-375 — CR chỉ tạo bằng chat (BF C-1): không có form tạo CR; lối vào khác (gap
@@ -87,32 +89,26 @@ export default function ChangeRequestList({ projectId, readOnly = false }: Chang
   return (
     <div className="flex flex-col gap-4 max-w-[920px] w-full mx-auto">
       <div>
-        <h2 className="text-title font-extrabold text-[#191817]">{t("title")}</h2>
-        <p className="text-body text-[#8A867E]">{t("intro")}</p>
+        <h2 className="text-title font-extrabold text-on-surface">{t("title")}</h2>
+        <p className="text-body text-on-surface-muted">{t("intro")}</p>
       </div>
 
 
-      {error && (
-        <p role="alert" className="text-body text-[#B03030]">
-          {error}
-        </p>
-      )}
-
       {/* FLF-343: chỗ độ tin thấp đã vào baseline 0.1 — xem lại, sai thì tạo CR */}
       {reviewError && (
-        <p role="alert" className="text-body text-[#B03030]">
+        <p role="alert" className="text-body text-error">
           {t("needsReview.loadFailed")}
         </p>
       )}
       {review && review.length > 0 && (
-        <section aria-label={t("needsReview.title", { count: review.length })} className="flex flex-col gap-2 bg-[#FBF4E4] border border-[#EFD9A6] rounded-[14px] px-4 py-3">
-          <h3 className="text-body font-extrabold text-[#8A6D1F]">{t("needsReview.title", { count: review.length })}</h3>
-          <p className="text-caption text-[#8A6D1F]">{t("needsReview.intro")}</p>
+        <section aria-label={t("needsReview.title", { count: review.length })} className="flex flex-col gap-2 bg-accent-gold-soft rounded-card px-4 py-3">
+          <h3 className="text-body font-extrabold text-accent-gold-text">{t("needsReview.title", { count: review.length })}</h3>
+          <p className="text-caption text-accent-gold-text">{t("needsReview.intro")}</p>
           <ul className="flex flex-col gap-1.5">
             {review.map((f) => (
-              <li key={f.id} className="flex flex-wrap items-center gap-2 bg-white border border-[#EFD9A6] rounded-[10px] px-2.5 py-1.5">
-                <span className="flex-1 min-w-[200px] text-body text-[#33312D]">{reviewText(f)}</span>
-                {f.section_id && <span className="text-caption text-[#8A867E]">{L.sectionName(f.section_id)}</span>}
+              <li key={f.id} className="flex flex-wrap items-center gap-2 bg-surface-container-lowest rounded-control px-2.5 py-1.5">
+                <span className="flex-1 min-w-[200px] text-body text-on-surface-dark">{reviewText(f)}</span>
+                {f.section_id && <span className="text-caption text-on-surface-muted">{L.sectionName(f.section_id)}</span>}
                 {!readOnly && (
                   <Link
                     // Không điền nguồn: cờ do import đặt không thuộc nguồn CR nào (gap report, email…) — người dùng tự chọn
@@ -123,7 +119,7 @@ export default function ChangeRequestList({ projectId, readOnly = false }: Chang
                       ref: f.section_id ? L.sectionName(f.section_id) : undefined,
                     })}
                     scroll={false}
-                    className="ml-auto text-caption font-bold text-[#6A62C4] hover:underline shrink-0"
+                    className="ml-auto text-caption font-bold text-primary hover:underline shrink-0"
                   >
                     {t("needsReview.createCr")}
                   </Link>
@@ -134,24 +130,49 @@ export default function ChangeRequestList({ projectId, readOnly = false }: Chang
         </section>
       )}
 
-      <div className="flex gap-1.5" role="group" aria-label={t("filterAria")}>
+      {/* Thanh lọc dính khi cuộn trong popup; bù đúng padding của Modal (p-6 / sm:p-7) để nội dung cuộn qua không lộ ở hai lề */}
+      <div className={`sticky top-0 z-10 -mx-6 sm:-mx-7 px-6 sm:px-7 py-2 bg-surface-container-lowest flex gap-1.5 ${STICKY_FADE}`} role="group" aria-label={t("filterAria")}>
         {(["open", "closed", "all"] as const).map((f) => (
           <button
             key={f}
             type="button"
             aria-pressed={filter === f}
             onClick={() => setFilter(f)}
-            className={`px-3 py-1 rounded-full text-body font-bold ${filter === f ? "bg-[#191817] text-white" : "bg-white border border-[#ECEAE5] text-[#6B6862]"}`}
+            className={`px-3 py-1 rounded-full text-body font-bold ${filter === f ? "bg-on-surface text-on-primary" : "bg-surface-container-high text-on-surface-variant"}`}
           >
             {t(`filters.${f}`)}
           </button>
         ))}
       </div>
 
-      {crs === null ? (
+      {crs === null && error ? (
+        <div role="alert" className="flex flex-wrap items-center gap-3 bg-error-container text-on-error-container rounded-control px-4 py-3 text-body">
+          <span className="flex-1 min-w-[200px]">{error}</span>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setError(null);
+              void load();
+            }}
+          >
+            {t("retry")}
+          </Button>
+        </div>
+      ) : crs === null ? (
         <PageSkeleton variant="list" rows={3} label={t("loading")} />
       ) : shown.length === 0 ? (
-        <p className="text-body text-[#8A867E] bg-white border border-[#ECEAE5] rounded-[14px] px-4 py-6 text-center">{t("empty")}</p>
+        <div className="flex flex-col items-center gap-3 text-body text-on-surface-muted bg-surface-container-low rounded-card px-4 py-8 text-center">
+          <p>{t("empty")}</p>
+          {!readOnly && (
+            <>
+              <p className="max-w-[460px]">{t("emptyHint")}</p>
+              <Link href={`/projects/${projectId}`} scroll={false} className="font-bold text-primary hover:underline">
+                {t("backToChat")}
+              </Link>
+            </>
+          )}
+        </div>
       ) : (
         <ul className="flex flex-col gap-2">
           {shown.map((c) => (
@@ -159,13 +180,13 @@ export default function ChangeRequestList({ projectId, readOnly = false }: Chang
               <Link
                 href={crHref(projectId, c.cr_id)}
                 scroll={false}
-                className="bg-white border border-[#ECEAE5] rounded-[14px] px-4 py-3 flex flex-wrap items-center gap-3 hover:shadow-[0_8px_20px_rgba(25,24,23,0.06)] transition-shadow"
+                className="bg-surface-container-low rounded-card px-4 py-3 flex flex-wrap items-center gap-3 hover:bg-surface-container-high transition-colors"
               >
-                <code className="text-body font-bold text-[#6A62C4]">{c.cr_id}</code>
-                <span className="flex-1 min-w-[200px] font-bold text-[#191817] text-body truncate">{c.title}</span>
+                <code className="text-body font-bold text-primary">{c.cr_id}</code>
+                <span className="flex-1 min-w-[200px] font-bold text-on-surface text-body truncate">{c.title}</span>
                 <span className={`px-2.5 py-0.5 rounded-full text-caption font-bold ${statusTone(c.status)}`}>{L.crStatus(c.status)}</span>
-                {c.paused && <span className="px-2 py-0.5 rounded-full text-caption font-bold bg-[#FDEDED] text-[#B03030]">{t("paused")}</span>}
-                <span className="w-full text-body text-[#8A867E]">
+                {c.paused && <span className="px-2 py-0.5 rounded-full text-caption font-bold bg-error-container text-error">{t("paused")}</span>}
+                <span className="w-full text-body text-on-surface-muted">
                   {L.crSource(c.source.kind)}
                   {L.sourceRefLabel(c.source.ref) ? ` · ${L.sourceRefLabel(c.source.ref)}` : ""} · {c.requester} · {L.formatDateTime(c.created_at)}
                   {c.result_doc_version ? t("writtenTo", { version: c.result_doc_version }) : ""}

@@ -26,7 +26,7 @@ export default function SrsAttachmentChip({ suggestion, onUpdateVersion, onKeepA
   const preferUpdate = suggestion.fromThisProject;
   return (
     <div role="status" className="mx-3 mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-surface-container px-3 py-2.5">
-      <Icon name="sparkle" size={16} className="shrink-0 text-primary" />
+      <Icon name="file" size={16} className="shrink-0 text-primary" />
       <p className="flex-1 min-w-[200px] text-body text-on-surface">
         {t("question", { name: suggestion.file.name })}
         {preferUpdate && <span className="block text-caption text-on-surface-muted">{t("stampHint")}</span>}

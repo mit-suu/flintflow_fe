@@ -8,7 +8,7 @@ import type { OriginalDiagramKind } from "@/types/spine";
 import type { CrChat } from "../../hooks/mode1/useCrChat";
 import { diagramLocationTitle, replacedDiagrams, type ReplacedDiagram } from "./OriginalDiagramChange";
 
-const btn = "px-3 py-1 rounded-[8px] text-body font-bold disabled:opacity-50 cursor-pointer";
+const btn = "px-3 py-1 rounded-control text-body font-bold disabled:opacity-50 cursor-pointer";
 
 type ImageState = { status: "loading" } | { status: "ready"; urls: string[] } | { status: "error" };
 
@@ -60,7 +60,7 @@ function DiagramImage({ label, state, alt }: { label: string; state: ImageState;
   return (
     <figure className="flex flex-col gap-1 min-w-0">
       <figcaption className="text-caption font-bold text-on-surface-muted">{label}</figcaption>
-      <div className="rounded-[8px] bg-white p-1.5 min-h-[120px] flex flex-col items-center justify-center gap-1.5">
+      <div className="rounded-inner bg-surface-container-lowest p-1.5 min-h-[120px] flex flex-col items-center justify-center gap-1.5">
         {state.status === "loading" && <span className="text-caption text-on-surface-muted">{t("loading")}</span>}
         {state.status === "error" && <span className="text-caption text-on-surface-muted text-center px-2">{t("imageFailed")}</span>}
         {state.status === "ready" &&
@@ -135,10 +135,10 @@ export default function OriginalDiagramGroup({ projectId, locations, chat }: { p
   const busy = chat.busy !== null;
   const pending = locations.filter((l) => !chat.isAccepted(l));
   return (
-    <section aria-label={t("aria")} className="rounded-[12px] bg-[#F2F1FB] p-3 flex flex-col gap-3">
+    <section aria-label={t("aria")} className="rounded-control bg-primary-soft p-3 flex flex-col gap-3">
       <div className="flex flex-col gap-0.5">
-        <p className="font-bold text-[#3F3894]">{t("title", { count: locations.length })}</p>
-        <p className="text-caption text-[#6B6862]">{t("hint")}</p>
+        <p className="font-bold text-primary-hover">{t("title", { count: locations.length })}</p>
+        <p className="text-caption text-on-surface-variant">{t("hint")}</p>
       </div>
       {locations.map((loc) => {
         const accepted = chat.isAccepted(loc);
@@ -148,13 +148,13 @@ export default function OriginalDiagramGroup({ projectId, locations, chat }: { p
               <DiagramCompare key={d.slot ?? `${d.kind}@${d.ownerId ?? ""}`} projectId={projectId} crId={crId} loc={loc} kind={d.kind} ownerId={d.ownerId} caption={d.caption} slot={d.slot} added={d.added} />
             ))}
             {accepted ? (
-              <span className="self-start px-2 py-0.5 rounded-full bg-[#1F7A45] text-white text-caption font-bold">{t("replaced")}</span>
+              <span className="self-start px-2 py-0.5 rounded-full bg-success text-on-primary text-caption font-bold">{t("replaced")}</span>
             ) : (
               <div className="flex flex-wrap gap-1.5">
-                <button type="button" disabled={busy} onClick={() => chat.accept(loc)} className={`${btn} bg-[#1F7A45] text-white`}>
+                <button type="button" disabled={busy} onClick={() => chat.accept(loc)} className={`${btn} bg-success text-on-primary`}>
                   {t("replace")}
                 </button>
-                <button type="button" disabled={busy} onClick={() => chat.reject(loc)} className={`${btn} bg-white text-on-surface`}>
+                <button type="button" disabled={busy} onClick={() => chat.reject(loc)} className={`${btn} bg-surface-container-lowest text-on-surface`}>
                   {t("keep")}
                 </button>
               </div>
@@ -164,10 +164,10 @@ export default function OriginalDiagramGroup({ projectId, locations, chat }: { p
       })}
       {pending.length > 1 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <button type="button" disabled={busy} onClick={() => chat.acceptMany(pending)} className={`${btn} bg-[#1F7A45] text-white`}>
+          <button type="button" disabled={busy} onClick={() => chat.acceptMany(pending)} className={`${btn} bg-success text-on-primary`}>
             {t("replaceAll", { count: pending.length })}
           </button>
-          <button type="button" disabled={busy} onClick={() => chat.rejectMany(pending)} className={`${btn} bg-white text-on-surface`}>
+          <button type="button" disabled={busy} onClick={() => chat.rejectMany(pending)} className={`${btn} bg-surface-container-lowest text-on-surface`}>
             {t("keepAll")}
           </button>
         </div>

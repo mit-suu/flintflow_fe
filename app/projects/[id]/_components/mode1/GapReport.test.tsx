@@ -81,7 +81,7 @@ describe("GapReportView - gap report (UC-23, 1.13)", () => {
     expect(await screen.findByText("Gap report - bản 0.1")).toBeInTheDocument();
     const tile = (label: string) => screen.getByText(label, { selector: "span" }).parentElement!;
     expect(tile("Cờ đỏ")).toHaveTextContent("1");
-    expect(tile("Cờ đỏ").className).toContain("text-[#B03030]");
+    expect(tile("Cờ đỏ").className).toContain("text-error");
     expect(tile("Cờ vàng")).toHaveTextContent("2");
     expect(screen.queryByText("Mục mẫu FPT không có")).not.toBeInTheDocument();
     expect(screen.queryByText("Tiêu đề ngoài mẫu")).not.toBeInTheDocument();
@@ -127,7 +127,7 @@ describe("GapReportView - gap report (UC-23, 1.13)", () => {
     expect(screen.queryByText(/Heading không khớp template/)).not.toBeInTheDocument();
     expect(screen.queryByText("Field còn độ tin thấp")).not.toBeInTheDocument();
     expect(screen.queryByText("Hình chưa vẽ được")).not.toBeInTheDocument();
-    expect(screen.getByText("Cờ đỏ", { selector: "span" }).parentElement!.className).toContain("bg-white");
+    expect(screen.getByText("Cờ đỏ", { selector: "span" }).parentElement!.className).toContain("bg-surface-container-low");
 
     const href = screen.getByRole("link", { name: "Cần sửa → Tạo change request" }).getAttribute("href")!;
     expect(href.startsWith(`/projects/${P}?crdraft=1&`)).toBe(true);

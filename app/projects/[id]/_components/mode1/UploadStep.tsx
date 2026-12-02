@@ -67,6 +67,7 @@ export default function UploadStep({
         role="button"
         tabIndex={0}
         aria-label={title}
+        aria-disabled={busy || undefined}
         onClick={() => !busy && inputRef.current?.click()}
         onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !busy && inputRef.current?.click()}
         onDragOver={(e) => {
@@ -75,13 +76,13 @@ export default function UploadStep({
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
-        className={`rounded-[18px] border-2 border-dashed px-6 py-10 flex flex-col items-center gap-2 text-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
-          dragging ? "border-[#6A62C4] bg-[#F2F1FB]" : "border-[#D6D2CB] bg-white hover:border-[#6A62C4]"
+        className={`rounded-dialog border-2 border-dashed px-6 py-10 flex flex-col items-center gap-2 text-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+          dragging ? "border-primary bg-primary-soft" : "border-outline bg-surface-container-lowest hover:border-primary"
         } ${busy ? "opacity-60 cursor-wait" : ""}`}
       >
-        <Icon name="upload" size={34} className="text-[#6A62C4]" />
-        <p className="font-extrabold text-[#191817] text-heading">{busy ? t("uploading") : title}</p>
-        <p className="text-body text-[#8A867E] max-w-[420px] leading-relaxed">{hint}</p>
+        <Icon name="upload" size={34} className="text-primary" />
+        <p className="font-extrabold text-on-surface text-heading">{busy ? t("uploading") : title}</p>
+        <p className="text-body text-on-surface-muted max-w-[420px] leading-relaxed">{hint}</p>
         <input
           ref={inputRef}
           type="file"
@@ -94,23 +95,27 @@ export default function UploadStep({
           }}
         />
       </div>
-      {localError && <p className="text-body text-[#B03030]">{localError}</p>}
+      {localError && (
+        <p role="alert" className="text-body text-error">
+          {localError}
+        </p>
+      )}
       {onGoogleImport &&
         (picked ? (
-          <div className="flex flex-wrap items-center gap-3 rounded-[12px] border border-[#ECEAE5] bg-[#FAF9F7] px-3.5 py-3 text-body text-[#4B4842]">
+          <div className="flex flex-wrap items-center gap-3 rounded-control bg-surface-container-low px-3.5 py-3 text-body text-on-surface-medium">
             <span className="min-w-0 flex-1 truncate">
               {t("picked")}{" "}
-              <span className="font-bold text-[#191817]">{picked.name}</span>{" "}
-              <span className="text-[#8A867E]">({picked.mimeType === GOOGLE_DOC_MIME ? t("pickedGoogleDoc") : t("pickedWord")})</span>
+              <span className="font-bold text-on-surface">{picked.name}</span>{" "}
+              <span className="text-on-surface-muted">({picked.mimeType === GOOGLE_DOC_MIME ? t("pickedGoogleDoc") : t("pickedWord")})</span>
             </span>
             <button
               type="button"
               aria-label={t("removePicked")}
               disabled={busy}
               onClick={() => setPicked(null)}
-              className="p-1 rounded-full text-[#8A867E] hover:bg-[#F0EEEA] cursor-pointer disabled:cursor-not-allowed"
+              className="p-1 rounded-full text-on-surface-muted hover:bg-surface-container-high cursor-pointer disabled:cursor-not-allowed"
             >
-              ✕
+              <Icon name="close" size={14} />
             </button>
             <Button loading={busy} disabled={busy} onClick={() => onGoogleImport(picked)}>
               {t("continue")}

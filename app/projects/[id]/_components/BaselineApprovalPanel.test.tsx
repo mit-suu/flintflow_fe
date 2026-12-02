@@ -3,6 +3,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithIntl } from "@/test/intl";
 import { describe, expect, it, vi } from "vitest";
+import { workspaceStepLabel } from "./phase-labels";
 import BaselineApprovalPanel from "./BaselineApprovalPanel";
 import type { SrsComment } from "@/types/comment";
 import type { BaselineSubmission } from "@/types/spine";
@@ -70,7 +71,9 @@ describe("BaselineApprovalPanel", () => {
       />
     );
     expect(container.textContent).toContain("Nội dung §2.1 Actors đang chờ duyệt lại");
-    expect(container.textContent).toContain("Xử lý ở bước S-2.1");
+    // Tên bước người dùng đọc được, không phải mã bước
+    expect(container.textContent).toContain(`Xử lý ở bước ${workspaceStepLabel("S-2.1", "vi")}`);
+    expect(container.textContent).not.toContain("bước S-2.1");
   });
 
   it("còn vấn đề chặn ⇒ nút tắt và nói rõ số vấn đề", () => {

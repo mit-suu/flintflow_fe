@@ -103,6 +103,9 @@ export default function ReferenceDocumentsPanel({ projectId, docs, onRemove, onC
     }
   };
 
+  // Xoá tài liệu không hoàn tác ⇒ hỏi trước, cùng kiểu xác nhận với đọc / tóm tắt
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+
   const askSummarize = async (documentId: string) => {
     setError(null);
     const cost = await estimateActionCost("summarize_document")
@@ -191,7 +194,7 @@ export default function ReferenceDocumentsPanel({ projectId, docs, onRemove, onC
                     tài liệu mở từ chip "Nguồn" tới đúng đoạn được trích */}
                 <ReferenceDownloadButton projectId={projectId} documentId={d._id} fallbackName={d.originalName} />
                 {pendingSummary && !readOnly && (
-                  <button type="button" disabled={summarizing !== null} onClick={() => void askSummarize(d._id)} className="px-2.5 py-1 rounded-full text-caption font-bold btn-gradient-primary text-white cursor-pointer disabled:opacity-50">
+                  <button type="button" disabled={summarizing !== null} onClick={() => void askSummarize(d._id)} className="px-2.5 py-1 rounded-full text-caption font-bold bg-primary text-on-primary hover:bg-primary-hover cursor-pointer disabled:opacity-50">
                     {summarizing === d._id ? t("summarizing") : t("summarize")}
                   </button>
                 )}
@@ -201,12 +204,12 @@ export default function ReferenceDocumentsPanel({ projectId, docs, onRemove, onC
                   </button>
                 )}
                 {canExtract && !readOnly && !unreadable && ex?.status !== "approved" && (
-                  <button type="button" disabled={busy !== null} onClick={() => void askExtract(d._id)} className="px-2.5 py-1 rounded-full text-caption font-bold btn-gradient-primary text-white cursor-pointer disabled:opacity-50">
+                  <button type="button" disabled={busy !== null} onClick={() => void askExtract(d._id)} className="px-2.5 py-1 rounded-full text-caption font-bold bg-primary text-on-primary hover:bg-primary-hover cursor-pointer disabled:opacity-50">
                     {busy === d._id ? t("extracting") : ex ? t("reExtract") : t("extract")}
                   </button>
                 )}
                 {!readOnly && ex?.status !== "approved" && (
-                  <button type="button" disabled={busy !== null} onClick={() => void remove(d._id)} className="text-caption font-bold text-on-surface-muted underline cursor-pointer disabled:opacity-50">
+                  <button type="button" disabled={busy !== null} onClick={() => setConfirmDelete(d._id)} className="text-caption font-bold text-on-surface-muted underline cursor-pointer disabled:opacity-50">
                     {t("delete")}
                   </button>
                 )}
@@ -218,7 +221,7 @@ export default function ReferenceDocumentsPanel({ projectId, docs, onRemove, onC
                   <button type="button" onClick={() => setConfirming(null)} className="px-2.5 py-1 rounded-full text-caption font-bold bg-surface-container-lowest text-on-surface-variant cursor-pointer">
                     {t("cancel")}
                   </button>
-                  <button type="button" onClick={() => void runExtract(d._id)} className="px-2.5 py-1 rounded-full text-caption font-bold bg-primary text-white cursor-pointer">
+                  <button type="button" onClick={() => void runExtract(d._id)} className="px-2.5 py-1 rounded-full text-caption font-bold bg-primary text-on-primary cursor-pointer">
                     {t("run")}
                   </button>
                 </div>
@@ -230,8 +233,27 @@ export default function ReferenceDocumentsPanel({ projectId, docs, onRemove, onC
                   <button type="button" onClick={() => setConfirmSummarize(null)} className="px-2.5 py-1 rounded-full text-caption font-bold bg-surface-container-lowest text-on-surface-variant cursor-pointer">
                     {t("cancel")}
                   </button>
-                  <button type="button" onClick={() => void runSummarize(d._id)} className="px-2.5 py-1 rounded-full text-caption font-bold bg-primary text-white cursor-pointer">
+                  <button type="button" onClick={() => void runSummarize(d._id)} className="px-2.5 py-1 rounded-full text-caption font-bold bg-primary text-on-primary cursor-pointer">
                     {t("run")}
+                  </button>
+                </div>
+              )}
+              {confirmDelete === d._id && (
+                <div role="dialog" aria-label={t("confirmDeleteAria")} className="w-full flex flex-wrap items-center gap-2 rounded-inner bg-error-container px-3 py-2">
+                  <span className="flex-1 min-w-[180px] text-body text-on-error-container">{t("confirmDelete", { name: d.originalName })}</span>
+                  <button type="button" onClick={() => setConfirmDelete(null)} className="px-2.5 py-1 rounded-full text-caption font-bold bg-surface-container-lowest text-on-surface-variant cursor-pointer">
+                    {t("cancel")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => {
+                      setConfirmDelete(null);
+                      void remove(d._id);
+                    }}
+                    className="px-2.5 py-1 rounded-full text-caption font-bold bg-error text-on-error cursor-pointer disabled:opacity-50"
+                  >
+                    {t("delete")}
                   </button>
                 </div>
               )}

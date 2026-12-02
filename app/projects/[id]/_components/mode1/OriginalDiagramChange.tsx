@@ -96,7 +96,7 @@ export default function OriginalDiagramChange({ loc }: { loc: Pick<CrLocation, "
   const replaced = replacedDiagrams(loc);
   if (!replaced.length) return null;
   return (
-    <div className="rounded-[8px] bg-[#F2F1FB] px-2.5 py-1.5 text-body text-[#3F3894]" aria-label={t("aria")}>
+    <div className="rounded-inner bg-primary-soft px-2.5 py-1.5 text-body text-primary-hover" aria-label={t("aria")}>
       <p className="font-bold">{t("replace")}</p>
       <ul className="list-disc pl-5">
         {replaced.map((r, i) => (
@@ -106,7 +106,7 @@ export default function OriginalDiagramChange({ loc }: { loc: Pick<CrLocation, "
           </li>
         ))}
       </ul>
-      <p className="text-body text-[#6B6862]">{t("decline")}</p>
+      <p className="text-body text-on-surface-variant">{t("decline")}</p>
     </div>
   );
 }

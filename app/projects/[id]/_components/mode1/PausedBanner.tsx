@@ -11,6 +11,8 @@ interface PausedBannerProps {
   /** "Tiếp tục" gọi `…/resume` (import hoặc CR). */
   onResume: () => void;
   busy?: boolean;
+  /** Chỉ Lead nạp ví; `false` ⇒ bỏ link nạp, nhắc nhờ Lead. Mặc định `true`. */
+  canTopUp?: boolean;
   /** Việc đang dừng, vd "Trích field" / "Đề xuất sửa". */
   what: string;
   /**
@@ -24,16 +26,17 @@ interface PausedBannerProps {
  * Flow 4/5 (UC-61, UC-75): bước AI dừng vì hết credit hoặc lỗi AI sau 2 lần thử. Credit đã giữ được hoàn;
  * phần đã xong không chạy lại. Dùng chung cho import (I-4) và change request (C-2/C-4/C-5).
  */
-export default function PausedBanner({ paused, onResume, busy = false, what, interrupted }: PausedBannerProps) {
+export default function PausedBanner({ paused, onResume, busy = false, canTopUp = true, what, interrupted }: PausedBannerProps) {
   const t = useTranslations("mode1.paused");
+  const tc = useTranslations("app.common");
   const L = useMode1Labels();
   const credits = paused.reason === "credits";
   const custom = !credits && interrupted;
   return (
     <div
       role="alert"
-      className={`flex flex-wrap items-center gap-3 rounded-[12px] border px-4 py-3 text-body ${
-        credits ? "bg-[#FBF4E4] border-[#EFD9A6] text-[#8A6D1F]" : "bg-[#FDEDED] border-[#F2CACA] text-[#8A4141]"
+      className={`flex flex-wrap items-center gap-3 rounded-card px-4 py-3 text-body ${
+        credits ? "bg-accent-gold-soft text-accent-gold-text" : "bg-error-container text-on-error-container"
       }`}
     >
       <Icon name={credits ? "savings" : "cloud-off"} size={18} />
@@ -48,8 +51,9 @@ export default function PausedBanner({ paused, onResume, busy = false, what, int
           <span className="opacity-70">({L.formatDateTime(paused.at)})</span>
         </p>
       </div>
-      {credits && (
-        <Link href="/home/billing" className="px-3 py-1.5 rounded-[8px] border border-current font-bold hover:opacity-80">
+      {credits && !canTopUp && <p className="font-bold">{tc("askLeadTopUp")}</p>}
+      {credits && canTopUp && (
+        <Link href="/home/billing" className="px-3 py-1.5 rounded-inner underline font-bold hover:opacity-80">
           {t("topUp")}
         </Link>
       )}
@@ -57,7 +61,7 @@ export default function PausedBanner({ paused, onResume, busy = false, what, int
         type="button"
         onClick={onResume}
         disabled={busy}
-        className="px-3 py-1.5 rounded-[8px] bg-[#191817] text-white font-bold disabled:opacity-50 cursor-pointer"
+        className="px-3 py-1.5 rounded-inner btn-gradient-primary text-white font-bold disabled:opacity-50 cursor-pointer"
       >
         {busy ? t("running") : t("resume")}
       </button>

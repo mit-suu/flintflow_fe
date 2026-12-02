@@ -30,19 +30,21 @@ interface ProjectActionDialogsProps {
   onDone: () => void | Promise<void>;
   /** Hộp "Dịch tài liệu" (FLF-265) vừa trừ credit — trang tải lại số dư. */
   onCreditsSpent?: () => void;
+  /** Chỉ Lead nạp credit; truyền xuống hộp "Dịch tài liệu". Mặc định `true`. */
+  canTopUp?: boolean;
 }
 
 /** Icon của mỗi thao tác xác nhận; chữ lấy từ `app.projectDialogs.<action>.*`. */
 const CONFIRM_ICON: Record<Exclude<ProjectAction, "rename" | "documentLanguage" | "erdNotation" | "sequenceLevel" | "screenTheme">, IconName> = { archive: "archive", delete: "trash" };
 
 /** Dialog thao tác trên card: đổi tên, ngôn ngữ tài liệu (FLF-265), ký pháp ERD (FLF-324), mức Sequence Diagram (FLF-418), giao diện màn hình (FLF-410), lưu trữ, xoá. */
-export default function ProjectActionDialogs({ target, onClose, onDone, onCreditsSpent }: ProjectActionDialogsProps) {
+export default function ProjectActionDialogs({ target, onClose, onDone, onCreditsSpent, canTopUp }: ProjectActionDialogsProps) {
   // `key` theo dự án + thao tác ⇒ mỗi lần mở là form mới (tên điền sẵn, không còn lỗi cũ)
   if (!target) return null;
-  return <ActionDialog key={`${target.action}:${target.project._id}`} target={target} onClose={onClose} onDone={onDone} onCreditsSpent={onCreditsSpent} />;
+  return <ActionDialog key={`${target.action}:${target.project._id}`} target={target} onClose={onClose} onDone={onDone} onCreditsSpent={onCreditsSpent} canTopUp={canTopUp} />;
 }
 
-function ActionDialog({ target, onClose, onDone, onCreditsSpent }: ProjectActionDialogsProps & { target: ProjectActionTarget }) {
+function ActionDialog({ target, onClose, onDone, onCreditsSpent, canTopUp }: ProjectActionDialogsProps & { target: ProjectActionTarget }) {
   const t = useTranslations("app.projectDialogs");
   const tc = useTranslations("app.common");
   const { action, project } = target;
@@ -112,6 +114,7 @@ function ActionDialog({ target, onClose, onDone, onCreditsSpent }: ProjectAction
         projectId={project._id}
         open
         initialStatus={translateStatus}
+        canTopUp={canTopUp}
         onClose={onClose}
         onDone={({ creditsUsed }) => {
           if (creditsUsed > 0) onCreditsSpent?.();

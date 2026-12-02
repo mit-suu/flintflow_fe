@@ -57,10 +57,10 @@ function GoogleDrivePickButtonInner({ onPicked, disabled = false }: GoogleDriveP
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-3 text-caption text-[#8A867E]">
-        <span className="h-px flex-1 bg-[#E4E1DB]" />
+      <div className="flex items-center gap-3 text-caption text-on-surface-muted">
+        <span className="h-px flex-1 bg-outline" />
         {t("or")}
-        <span className="h-px flex-1 bg-[#E4E1DB]" />
+        <span className="h-px flex-1 bg-outline" />
       </div>
       <Button
         variant="secondary"
@@ -72,7 +72,7 @@ function GoogleDrivePickButtonInner({ onPicked, disabled = false }: GoogleDriveP
         <span className="mr-2 inline-flex">{GOOGLE_G_LOGO}</span>
         {busy ? t("pickerOpening") : t("pickFromDrive")}
       </Button>
-      {error && <p className="text-body text-[#B03030] text-center">{error}</p>}
+      {error && <p className="text-body text-error text-center">{error}</p>}
     </div>
   );
 }

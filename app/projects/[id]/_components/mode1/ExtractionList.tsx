@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import Icon from "@/components/ui/Icon";
 import { ApiClientError } from "@/lib/api/client";
 import { approveExtraction } from "@/lib/api/extraction";
 import { QUESTION_LABELS, type Extraction, type ExtractionDecision, type ExtractionItem, type SituationPoint } from "@/types/extraction";
@@ -29,12 +30,12 @@ interface ItemState {
 }
 
 const LABEL_TONE: Record<ExtractionItem["label"], string> = {
-  new: "bg-[#E9F7EE] text-[#1F7A45]",
-  modification: "bg-[#F2F1FB] text-[#554DB0]",
-  duplicate: "bg-[#F0EEEA] text-[#6B6862]",
-  contradiction: "bg-[#FDEDED] text-[#B03030]",
-  ambiguous: "bg-[#FBF4E4] text-[#8A6D1F]",
-  inferred: "bg-[#EAF3FB] text-[#2D6A9F]",
+  new: "bg-success-soft text-success",
+  modification: "bg-primary-soft text-primary-hover",
+  duplicate: "bg-surface-container-high text-on-surface-variant",
+  contradiction: "bg-error-container text-error",
+  ambiguous: "bg-accent-gold-soft text-accent-gold-text",
+  inferred: "bg-info-soft text-info",
 };
 
 /** `D1-P03` ⇒ 3 (chỉ để in "đoạn 3"); sai khuôn ⇒ null. */
@@ -116,7 +117,7 @@ export default function ExtractionList({ projectId, extraction, onApproved, read
         type="button"
         onClick={() => viewer.openDocument({ documentId: extraction.document_id, name: extraction.document_name, focusParaId: paraId })}
         aria-label={t("openParagraph", { source: label })}
-        className="not-italic underline decoration-dotted cursor-pointer hover:text-[#4B4842]"
+        className="not-italic underline decoration-dotted cursor-pointer hover:text-on-surface-medium"
       >
         {label}
       </button>
@@ -134,12 +135,12 @@ export default function ExtractionList({ projectId, extraction, onApproved, read
   const situationBlock = (title: string, points: SituationPoint[]) =>
     points.length > 0 && (
       <div className="flex flex-col gap-1">
-        <span className="text-caption font-bold text-[#4B4842]">{title}</span>
+        <span className="text-caption font-bold text-on-surface-medium">{title}</span>
         <ul className="flex flex-col gap-1">
           {points.map((p, i) => (
-            <li key={`${title}-${i}`} className="text-body text-[#191817]">
+            <li key={`${title}-${i}`} className="text-body text-on-surface">
               {p.text}
-              <span className="block text-caption text-[#8A867E] italic">
+              <span className="block text-caption text-on-surface-muted italic">
                 “{p.quote}” - {source(p.para_id)}
               </span>
             </li>
@@ -151,30 +152,30 @@ export default function ExtractionList({ projectId, extraction, onApproved, read
   return (
     <section className="flex flex-col gap-3" aria-label={t("aria", { name: extraction.document_name })}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-body font-extrabold text-[#191817]">{t("title", { name: extraction.document_name, count: extraction.items.length })}</h3>
-        <span className="text-caption text-[#8A867E]">{approved ? t("approvedAt") : t("creditsUsed", { credits: extraction.credits })}</span>
+        <h3 className="text-body font-extrabold text-on-surface">{t("title", { name: extraction.document_name, count: extraction.items.length })}</h3>
+        <span className="text-caption text-on-surface-muted">{approved ? t("approvedAt") : t("creditsUsed", { credits: extraction.credits })}</span>
       </div>
-      <p className="text-caption text-[#8A867E]">{t("intro")}</p>
+      <p className="text-caption text-on-surface-muted">{t("intro")}</p>
 
       {situation && (situation.current.length > 0 || situation.desired.length > 0) && (
-        <div role="group" aria-label={t("situationAria")} className="rounded-[12px] border border-[#ECEAE5] bg-[#F6F5F2] p-3 grid gap-3 sm:grid-cols-2">
+        <div role="group" aria-label={t("situationAria")} className="rounded-control bg-surface-container-low p-3 grid gap-3 sm:grid-cols-2">
           {situationBlock(t("current"), situation.current)}
           {situationBlock(t("desired"), situation.desired)}
         </div>
       )}
 
       {questions.length > 0 && !approved && (
-        <div className="rounded-[12px] border border-[#EFD9A6] bg-[#FBF4E4] p-3 flex flex-col gap-3" role="group" aria-label={t("questionsAria")}>
-          <p className="text-body font-bold text-[#8A6D1F]">{t("questionsTitle", { count: questions.length })}</p>
+        <div className="rounded-control bg-accent-gold-soft p-3 flex flex-col gap-3" role="group" aria-label={t("questionsAria")}>
+          <p className="text-body font-bold text-accent-gold-text">{t("questionsTitle", { count: questions.length })}</p>
           {questions.map((item) => (
             <div key={item.id} className="flex flex-col gap-1.5">
-              <p className="text-body text-[#191817]">
+              <p className="text-body text-on-surface">
                 <span className="font-bold">{item.id}</span> · {item.question}
               </p>
               {item.suggested_answers.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {item.suggested_answers.map((s) => (
-                    <button key={s} type="button" onClick={() => patch(item.id, { answer: s })} className={`px-2.5 py-1 rounded-full text-caption font-bold border ${state[item.id].answer === s ? "bg-[#191817] text-white border-[#191817]" : "bg-white border-[#ECEAE5] text-[#4B4842]"}`}>
+                    <button key={s} type="button" onClick={() => patch(item.id, { answer: s })} className={`px-2.5 py-1 rounded-full text-caption font-bold ${state[item.id].answer === s ? "bg-on-surface text-on-primary" : "bg-surface-container-high text-on-surface-medium"}`}>
                       {s}
                     </button>
                   ))}
@@ -185,7 +186,7 @@ export default function ExtractionList({ projectId, extraction, onApproved, read
                 value={state[item.id].answer}
                 onChange={(e) => patch(item.id, { answer: e.target.value })}
                 placeholder={t("answerPlaceholder")}
-                className={`w-full px-3 py-1.5 rounded-[8px] bg-white border text-body outline-none ${badIds.has(item.id) ? "border-[#B03030]" : "border-[#ECEAE5]"}`}
+                className={`w-full px-3 py-1.5 rounded-control text-body outline-none ${badIds.has(item.id) ? "bg-error-container" : "bg-surface-container-lowest"}`}
               />
             </div>
           ))}
@@ -197,33 +198,33 @@ export default function ExtractionList({ projectId, extraction, onApproved, read
           const s = state[item.id];
           const sides = item.sides ?? [];
           return (
-            <li key={item.id} className={`bg-white border rounded-[12px] px-3 py-2.5 flex flex-col gap-1.5 ${badIds.has(item.id) ? "border-[#B03030]" : "border-[#ECEAE5]"}`}>
+            <li key={item.id} className={`rounded-control px-3 py-2.5 flex flex-col gap-1.5 ${badIds.has(item.id) ? "bg-error-container" : "bg-surface-container-low"}`}>
               <div className="flex items-start gap-2">
                 {editable ? (
                   <input type="checkbox" aria-label={t("includeAria", { id: item.id })} checked={s.include} onChange={(e) => patch(item.id, { include: e.target.checked })} className="mt-1" />
                 ) : (
-                  <span className="mt-0.5 text-caption font-bold text-[#8A867E]">{item.include === false ? "✕" : "✓"}</span>
+                  <span className="mt-0.5 text-caption font-bold text-on-surface-muted"><Icon name={item.include === false ? "close" : "check"} size={14} /></span>
                 )}
                 <div className="flex-1 min-w-0 flex flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <code className="text-caption font-bold text-[#6A62C4]">{item.id}</code>
+                    <code className="text-caption font-bold text-primary">{item.id}</code>
                     <span className={`px-2 py-0.5 rounded-full text-caption font-bold ${LABEL_TONE[item.label]}`}>{t(`labels.${item.label}`)}</span>
-                    {item.feedback && <span className="px-2 py-0.5 rounded-full text-caption font-bold bg-[#FBEFD5] text-[#8A6D1F]">{t(`feedback.${item.feedback.verdict}`)}</span>}
-                    <span className="text-caption text-[#8A867E]">{t("group")}</span>
+                    {item.feedback && <span className="px-2 py-0.5 rounded-full text-caption font-bold bg-accent-gold-soft text-accent-gold-text">{t(`feedback.${item.feedback.verdict}`)}</span>}
+                    <span className="text-caption text-on-surface-muted">{t("group")}</span>
                     {editable && item.label !== "duplicate" ? (
-                      <input aria-label={t("groupAria", { id: item.id })} value={s.group} onChange={(e) => patch(item.id, { group: e.target.value })} className="w-16 px-1.5 py-0.5 rounded bg-[#F6F5F2] text-caption font-bold text-[#4B4842] outline-none" />
+                      <input aria-label={t("groupAria", { id: item.id })} value={s.group} onChange={(e) => patch(item.id, { group: e.target.value })} className="w-16 px-1.5 py-0.5 rounded bg-surface-container-low text-caption font-bold text-on-surface-medium outline-none" />
                     ) : (
-                      <span className="text-caption font-bold text-[#4B4842]">{s.group}</span>
+                      <span className="text-caption font-bold text-on-surface-medium">{s.group}</span>
                     )}
                     {item.cr_id && (
-                      <Link href={crHref(projectId, item.cr_id)} scroll={false} className="ml-auto px-1.5 py-0.5 rounded bg-[#F0EEEA] text-caption font-bold text-[#4B4842] hover:bg-[#E4E1DC]">
+                      <Link href={crHref(projectId, item.cr_id)} scroll={false} className="ml-auto px-1.5 py-0.5 rounded bg-surface-container-high text-caption font-bold text-on-surface-medium hover:bg-outline">
                         {item.cr_id}
                       </Link>
                     )}
                   </div>
-                  <p className="text-body text-[#191817]">{L.humanizeText(item.text)}</p>
-                  {item.speaker && <p className="text-caption text-[#4B4842]">{t("speaker", { name: item.speaker })}</p>}
-                  {item.feedback?.kpi && <p className="text-caption text-[#8A6D1F]">{t("feedback.kpi", { kpi: item.feedback.kpi })}</p>}
+                  <p className="text-body text-on-surface">{L.humanizeText(item.text)}</p>
+                  {item.speaker && <p className="text-caption text-on-surface-medium">{t("speaker", { name: item.speaker })}</p>}
+                  {item.feedback?.kpi && <p className="text-caption text-accent-gold-text">{t("feedback.kpi", { kpi: item.feedback.kpi })}</p>}
                   {item.label === "inferred" && item.inference ? (
                     <ExtractionInferenceCard
                       itemId={item.id}
@@ -234,35 +235,35 @@ export default function ExtractionList({ projectId, extraction, onApproved, read
                       source={source(item.inference.symptom_para_id ?? item.para_id)}
                     />
                   ) : (
-                    <p className="text-caption text-[#8A867E] italic">
+                    <p className="text-caption text-on-surface-muted italic">
                       “{item.quote}” - {source(item.para_id)}
                     </p>
                   )}
                   {item.label === "contradiction" && sides.length > 0 && (
                     <div className="flex flex-col gap-0.5">
-                      <span className="text-caption font-bold text-[#B03030]">{t("sidesTitle")}</span>
+                      <span className="text-caption font-bold text-error">{t("sidesTitle")}</span>
                       <ul className="flex flex-col gap-0.5">
                         {sides.map((side, i) => (
-                          <li key={`${item.id}-side-${i}`} className="text-caption text-[#4B4842]">
+                          <li key={`${item.id}-side-${i}`} className="text-caption text-on-surface-medium">
                             <span className="font-bold">{side.speaker ?? t("unknownSpeaker")}</span>: <span className="italic">“{side.quote}”</span> - {source(side.para_id)}
                           </li>
                         ))}
                       </ul>
                     </div>
                   )}
-                  {item.entity_paths.length > 0 && <p className="text-caption text-[#8A867E]">{t("touches", { paths: item.entity_paths.map((p, i) => elementText(p, item.entity_names?.[i] || undefined)).join(", ") })}</p>}
-                  {editable && item.label === "inferred" && s.include && s.option === null && <p className="text-caption text-[#8A6D1F]">{t("inference.pickHint")}</p>}
+                  {item.entity_paths.length > 0 && <p className="text-caption text-on-surface-muted">{t("touches", { paths: item.entity_paths.map((p, i) => elementText(p, item.entity_names?.[i] || undefined)).join(", ") })}</p>}
+                  {editable && item.label === "inferred" && s.include && s.option === null && <p className="text-caption text-accent-gold-text">{t("inference.pickHint")}</p>}
                   {!s.include && editable && (
                     <input
                       aria-label={t("dropReasonAria", { id: item.id })}
                       value={s.dropReason}
                       onChange={(e) => patch(item.id, { dropReason: e.target.value })}
                       placeholder={t("dropReasonPlaceholder")}
-                      className="w-full px-3 py-1.5 rounded-[8px] bg-[#F6F5F2] border border-[#ECEAE5] text-body outline-none"
+                      className="w-full px-3 py-1.5 rounded-control bg-surface-container-high text-body outline-none"
                     />
                   )}
-                  {approved && item.drop_reason && <p className="text-caption text-[#8A867E]">{t("dropped", { reason: item.drop_reason })}</p>}
-                  {approved && item.answer && <p className="text-caption text-[#8A867E]">{t("answered", { answer: item.answer })}</p>}
+                  {approved && item.drop_reason && <p className="text-caption text-on-surface-muted">{t("dropped", { reason: item.drop_reason })}</p>}
+                  {approved && item.answer && <p className="text-caption text-on-surface-muted">{t("answered", { answer: item.answer })}</p>}
                 </div>
               </div>
             </li>
@@ -271,21 +272,21 @@ export default function ExtractionList({ projectId, extraction, onApproved, read
       </ul>
 
       {error && (
-        <p role="alert" className="text-body text-[#B03030] bg-[#FDEDED] border border-[#F2CACA] rounded-[10px] px-3 py-2">
+        <p role="alert" className="text-body text-error bg-error-container rounded-control px-3 py-2">
           {error}
         </p>
       )}
 
       {editable && (
-        <div className="flex flex-wrap items-end gap-3 border-t border-[#ECEAE5] pt-3">
+        <div className="flex flex-wrap items-end gap-3 pt-3">
           <label className="flex flex-col gap-1 flex-1 min-w-[200px]">
-            <span className="text-caption font-bold text-[#4B4842]">{t("requester")}</span>
-            <input value={requester} onChange={(e) => setRequester(e.target.value)} placeholder={t("requesterPlaceholder")} className="px-3 py-1.5 rounded-[8px] bg-white border border-[#ECEAE5] text-body outline-none" />
+            <span className="text-caption font-bold text-on-surface-medium">{t("requester")}</span>
+            <input value={requester} onChange={(e) => setRequester(e.target.value)} placeholder={t("requesterPlaceholder")} className="px-3 py-1.5 rounded-control bg-surface-container-high text-body outline-none" />
           </label>
-          <button type="button" disabled={!canSubmit} onClick={() => void submit()} className="px-4 py-2 rounded-full btn-gradient-primary text-white text-body font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed" title={problems.length ? t("problems", { count: problems.length }) : undefined}>
+          <button type="button" disabled={!canSubmit} onClick={() => void submit()} className="px-4 py-2 rounded-control bg-primary text-on-primary hover:bg-primary-hover text-body font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed" title={problems.length ? t("problems", { count: problems.length }) : undefined}>
             {busy ? t("creating") : t("create", { count: crCount })}
           </button>
-          {problems.length > 0 && <p className="w-full text-caption text-[#8A6D1F]">{t("problems", { count: problems.length })}</p>}
+          {problems.length > 0 && <p className="w-full text-caption text-accent-gold-text">{t("problems", { count: problems.length })}</p>}
         </div>
       )}
     </section>

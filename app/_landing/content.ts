@@ -1,4 +1,11 @@
-import { FREE_PLAN_CREDITS, PRO_PLAN_CREDITS } from "@/lib/constants/plans";
+import {
+  FREE_PLAN_CREDITS,
+  FREE_PLAN_MAX_MEMBERS,
+  FREE_PLAN_MAX_PROJECTS,
+  PRO_PLAN_CREDITS,
+  PRO_PLAN_MAX_MEMBERS,
+  PRO_PLAN_MAX_PROJECTS,
+} from "@/lib/constants/plans";
 import type { PhaseId } from "@/lib/constants/step-registry";
 
 /*
@@ -48,7 +55,7 @@ export const PHASE_GROUPS = [
   { key: "verify", phases: ["S-9"], tone: "amber" },
 ] as const satisfies readonly { key: string; phases: readonly PhaseId[]; tone: GroupTone }[];
 
-/** Ba cách bắt đầu dự án; `tone` cùng màu thẻ với bước chọn chế độ khi tạo dự án (`SourceModePicker`). */
+/** Các cách bắt đầu dự án; hệ thống tự nhận chế độ từ file người dùng thả vào, nên đây chỉ là bốn kiểu xuất phát để giới thiệu. */
 export const MODES = [
   {
     key: "fpt",
@@ -59,6 +66,11 @@ export const MODES = [
     key: "client",
     tone: "amber",
     tags: ["items.client.tags.sections", "items.client.tags.inPlace"],
+  },
+  {
+    key: "unfinished",
+    tone: "green",
+    tags: ["items.unfinished.tags.missing", "items.unfinished.tags.keepStyle"],
   },
   {
     key: "existing",
@@ -74,20 +86,26 @@ export const PLANS = [
     priceK: 0,
     /** Số credit mỗi tháng — format theo locale trong chính chuỗi `…features.credits`. */
     credits: FREE_PLAN_CREDITS,
-    features: ["plans.free.features.credits", "plans.free.features.modes", "plans.free.features.export"],
+    maxProjects: FREE_PLAN_MAX_PROJECTS,
+    maxMembers: FREE_PLAN_MAX_MEMBERS,
+    features: ["plans.free.features.credits", "plans.free.features.limits", "plans.free.features.modes", "plans.free.features.export"],
     recommended: false,
   },
   {
     id: "pro",
     priceK: 199,
     credits: PRO_PLAN_CREDITS,
-    features: ["plans.pro.features.credits", "plans.pro.features.everything", "plans.pro.features.upgrade"],
+    maxProjects: PRO_PLAN_MAX_PROJECTS,
+    maxMembers: PRO_PLAN_MAX_MEMBERS,
+    features: ["plans.pro.features.credits", "plans.pro.features.limits", "plans.pro.features.everything", "plans.pro.features.upgrade"],
     recommended: true,
   },
 ] as const satisfies readonly {
   id: string;
   priceK: number;
   credits: number;
+  maxProjects: number;
+  maxMembers: number;
   features: readonly string[];
   recommended: boolean;
 }[];

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import TopBar from "@/components/layout/TopBar";
 import { ACCOUNT_PAGE_SCROLL_CLASS } from "@/components/page-shells/AccountPagesShell";
-import PasswordInput from "../../../components/PasswordInput";
+import { PasswordField } from "@/app/(auth)/_components/auth-ui";
 import PasswordStrengthMeter from "@/components/PasswordStrengthMeter";
 import GoogleConnectCard from "@/components/integrations/GoogleConnectCard";
 import { checkPassword, PASSWORD_MIN_LENGTH } from "@/lib/password-policy";
@@ -288,7 +288,7 @@ function ChangePasswordCard({ user }: { user: User }) {
       )}
 
       <form className="flex flex-col gap-3.5 max-w-[420px]" onSubmit={handleSubmit}>
-        <PasswordInput
+        <PasswordField
           id="currentPassword"
           label={t("currentPassword")}
           autoComplete="current-password"
@@ -300,7 +300,7 @@ function ChangePasswordCard({ user }: { user: User }) {
           error={currentPasswordError}
         />
 
-        <PasswordInput
+        <PasswordField
           id="newPassword"
           label={t("newPassword")}
           autoComplete="new-password"
@@ -310,9 +310,9 @@ function ChangePasswordCard({ user }: { user: User }) {
           error={sameAsCurrent ? t("sameAsCurrent") : null}
         >
           <PasswordStrengthMeter password={newPassword} />
-        </PasswordInput>
+        </PasswordField>
 
-        <PasswordInput
+        <PasswordField
           id="confirmNewPassword"
           label={t("confirmNewPassword")}
           autoComplete="new-password"
@@ -553,24 +553,27 @@ export default function ProfilePage() {
       {hasOrg ? <TopBar trail={[tc("account"), t("breadcrumb")]} /> : null}
 
       <div className={ACCOUNT_PAGE_SCROLL_CLASS}>
-        <h1 className="text-title font-bold text-on-surface tracking-tight">{t("title")}</h1>
+        {/* Cột form hẹp (760px) căn giữa vùng nội dung, tiêu đề cùng cột để không lệch trái so với các thẻ */}
+        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6">
+          <h1 className="text-title font-bold text-on-surface tracking-tight">{t("title")}</h1>
 
-        {loading ? (
-          <PageSkeleton variant="form" label={t("loading")} />
-        ) : error || !user ? (
-          <div className="bg-error-container text-on-error-container px-4 py-3 rounded-control text-body font-medium">
-            {error || t("loadFailed")}
-          </div>
-        ) : (
-          <div className="flex flex-col gap-6 max-w-[760px]">
-            <ProfileInfoCard user={user} onUpdated={setUser} hasOrg={hasOrg} />
-            <ChangePasswordCard user={user} />
-            <ApprovalEmailsCard user={user} onUpdated={setUser} />
-            <ExplanationStyleCard user={user} onUpdated={setUser} />
-            <GoogleConnectCard className={cardClass} />
-            <LogoutAllCard />
-          </div>
-        )}
+          {loading ? (
+            <PageSkeleton variant="form" label={t("loading")} />
+          ) : error || !user ? (
+            <div className="bg-error-container text-on-error-container px-4 py-3 rounded-control text-body font-medium">
+              {error || t("loadFailed")}
+            </div>
+          ) : (
+            <>
+              <ProfileInfoCard user={user} onUpdated={setUser} hasOrg={hasOrg} />
+              <ChangePasswordCard user={user} />
+              <ApprovalEmailsCard user={user} onUpdated={setUser} />
+              <ExplanationStyleCard user={user} onUpdated={setUser} />
+              <GoogleConnectCard className={cardClass} />
+              <LogoutAllCard />
+            </>
+          )}
+        </div>
       </div>
     </>
   );

@@ -78,7 +78,7 @@ function DecisionButtons({ loc, decide }: { loc: CrLocation; decide: CrDocDecide
   const btn = "h-7 px-3 rounded-control text-caption font-bold disabled:opacity-50 cursor-pointer";
   return (
     <>
-      <button type="button" disabled={decide.busy} onClick={() => decide.onAccept(loc)} aria-label={t("acceptRow", { title })} className={`${btn} bg-success text-white`}>
+      <button type="button" disabled={decide.busy} onClick={() => decide.onAccept(loc)} aria-label={t("acceptRow", { title })} className={`${btn} bg-success text-on-primary`}>
         {tLoc("accept")}
       </button>
       <button type="button" disabled={decide.busy} onClick={() => decide.onReject(loc)} aria-label={t("rejectRow", { title })} className={`${btn} bg-error-container text-error`}>

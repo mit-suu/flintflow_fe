@@ -95,6 +95,10 @@ describe("ScreenThemeDialog (FLF-410)", () => {
     renderWithIntl(<ScreenThemeDialog project={{ ...base, mode: "import" }} onClose={() => {}} onDone={() => {}} />);
     expect(await screen.findByText("Màn có ảnh gốc: 20 · đang dùng mockup: 3")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Dùng ảnh gốc cho tất cả" }));
+    // Việc không hoàn lại được bằng một cú bấm ⇒ hỏi lại, chưa gọi BE
+    expect(disableScreenMockups).not.toHaveBeenCalled();
+    expect(screen.getByText("Dùng ảnh gốc cho 3 màn?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Dùng ảnh gốc" }));
     expect(await screen.findByText("Đã chuyển mọi màn về ảnh gốc.")).toBeInTheDocument();
     expect(disableScreenMockups).toHaveBeenCalledWith("p1", "all");
     expect(screen.getByText("Màn có ảnh gốc: 20 · đang dùng mockup: 0")).toBeInTheDocument();
