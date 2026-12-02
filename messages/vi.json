@@ -5310,7 +5310,8 @@
       "createCr": "Tạo CR",
       "yellowNote": "{count} cờ vàng - không chặn release, xem ở gap report.",
       "emptyTemplateAria": "Mục của mẫu còn trống",
-      "emptyTemplateTitle": "Mục của mẫu còn trống ({count})"
+      "emptyTemplateTitle": "Mục của mẫu còn trống ({count})",
+      "locate": "Xem mục này trong tài liệu"
     },
     "popup": {
       "loadingVersions": "Đang tải danh sách version…",

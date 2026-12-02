@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { Flag } from "@/types/spine";
@@ -20,6 +20,8 @@ interface Mode1FlagsPanelProps {
    * dựng hình theo dữ liệu đã duyệt ⇒ không cần CR. Không truyền ⇒ cờ sơ đồ chỉ có "Tạo CR".
    */
   onRedraw?: (flags: Flag[]) => Promise<RedrawReport | void>;
+  /** FLF-514: bấm thẻ cờ ⇒ cuộn tài liệu tới mục của cờ. Không truyền ⇒ thẻ chỉ để đọc. */
+  onShowSection?: (sectionId: string) => void;
 }
 
 /**
@@ -27,7 +29,7 @@ interface Mode1FlagsPanelProps {
  * waive — cờ đỏ chỉ đóng bằng change request, và chặn release (6.1). Mỗi cờ đỏ có nút mở **form 3.1** điền sẵn nguồn
  * gap report; CR đi đủ 3.2 → 3.14 (mục trống ⇒ C-3 dựng vị trí thêm mới).
  */
-export default function Mode1FlagsPanel({ projectId, flags, readOnly = false, onRedraw }: Mode1FlagsPanelProps) {
+export default function Mode1FlagsPanel({ projectId, flags, readOnly = false, onRedraw, onShowSection }: Mode1FlagsPanelProps) {
   const t = useTranslations("mode1.flagsPanel");
   const tf = useTranslations("workspace.flags");
   const L = useMode1Labels();
@@ -82,6 +84,26 @@ export default function Mode1FlagsPanel({ projectId, flags, readOnly = false, on
         {t("createCr")}
       </Link>
     );
+  /** FLF-514: thẻ cờ có mục ⇒ bấm câu cờ hoặc chỗ trống của thẻ để cuộn tài liệu tới mục đó; nút / link trong thẻ giữ hành động riêng. */
+  const locatable = (f: Flag): boolean => !!onShowSection && !!f.section_id;
+  const cardProps = (f: Flag, base: string) =>
+    locatable(f)
+      ? {
+          className: `${base} cursor-pointer hover:brightness-[0.97] transition-[filter]`,
+          onClick: (e: MouseEvent<HTMLLIElement>) => {
+            if ((e.target as Element).closest("a, button")) return;
+            onShowSection!(f.section_id!);
+          },
+        }
+      : { className: base };
+  const message = (f: Flag) =>
+    locatable(f) ? (
+      <button type="button" title={t("locate")} onClick={() => onShowSection!(f.section_id!)} className="text-left text-body text-on-surface-dark cursor-pointer hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm">
+        {L.humanizeText(f.message)}
+      </button>
+    ) : (
+      <span className="text-body text-on-surface-dark">{L.humanizeText(f.message)}</span>
+    );
 
   return (
     <div className="flex flex-col gap-3">
@@ -106,8 +128,8 @@ export default function Mode1FlagsPanel({ projectId, flags, readOnly = false, on
         ) : (
           <ul className="flex flex-col gap-1.5">
             {red.map((f) => (
-              <li key={f.id} className="flex flex-col gap-1 bg-[#FDEDED] border border-[#F2CACA] rounded-[10px] px-2.5 py-1.5">
-                <span className="text-body text-[#33312D]">{L.humanizeText(f.message)}</span>
+              <li key={f.id} {...cardProps(f, "flex flex-col gap-1 bg-[#FDEDED] border border-[#F2CACA] rounded-[10px] px-2.5 py-1.5")}>
+                {message(f)}
                 <span className="flex items-center gap-2">
                   <span className="text-caption text-[#8A4141]" title={f.rule_id}>
                     {L.ruleLabel(f.rule_id)}
@@ -133,8 +155,8 @@ export default function Mode1FlagsPanel({ projectId, flags, readOnly = false, on
           <h4 className="text-body font-extrabold text-[#191817]">{t("emptyTemplateTitle", { count: emptyTemplate.length })}</h4>
           <ul className="flex flex-col gap-1.5">
             {emptyTemplate.map((f) => (
-              <li key={f.id} className="flex flex-col gap-1 bg-accent-gold-soft border border-accent-gold-border rounded-[10px] px-2.5 py-1.5">
-                <span className="text-body text-[#33312D]">{L.humanizeText(f.message)}</span>
+              <li key={f.id} {...cardProps(f, "flex flex-col gap-1 bg-accent-gold-soft border border-accent-gold-border rounded-[10px] px-2.5 py-1.5")}>
+                {message(f)}
                 <span className="flex items-center gap-2">
                   <span className="text-caption text-accent-gold-text" title={f.rule_id}>
                     {L.ruleLabel(f.rule_id)}
