@@ -1,4 +1,4 @@
-import type { DocumentUploadChoice, DocxPrecheck, ProjectDocument, ReferenceDocumentText } from "@/types/document";
+import type { DocumentUploadChoice, DocxPrecheck, ProjectDocument, ProjectDocumentKind, ReferenceDocumentText } from "@/types/document";
 import { apiCall } from "./client";
 import { fetchFile } from "./files";
 
@@ -28,9 +28,27 @@ export const precheckDocx = (file: File) => {
   return apiCall<DocxPrecheck>("/projects/precheck-docx", { method: "POST", body: formData });
 };
 
+/** FLF-509 (BF §3.6): đổi loại tài liệu — tham khảo hay Phản hồi. Lượt rút yêu cầu sau đọc theo loại mới. */
+export const setProjectDocumentKind = (projectId: string, documentId: string, kind: ProjectDocumentKind) =>
+  apiCall<{ _id: string; kind: ProjectDocumentKind }>(`/projects/${projectId}/documents/${documentId}/kind`, {
+    method: "PATCH",
+    body: JSON.stringify({ kind }),
+  });
+
 export const deleteProjectDocument = (projectId: string, documentId: string) =>
   apiCall<{ deleted: boolean }>(`/projects/${projectId}/documents/${documentId}`, {
     method: "DELETE",
+  });
+
+/**
+ * FLF-458 (business-flow §3.6 "Đọc một lần dùng lại nhiều lần"): AI đọc các tài liệu tham khảo đang chờ
+ * (`summaryStatus: "pending"`) sau khi người dùng xác nhận credit — upload chỉ trích chữ, không gọi AI. `documentIds`
+ * rỗng / bỏ trống ⇒ đọc hết tài liệu đang chờ của dự án.
+ */
+export const summarizeProjectDocuments = (projectId: string, documentIds: string[] = []) =>
+  apiCall<ProjectDocument[]>(`/projects/${projectId}/documents/summarize`, {
+    method: "POST",
+    body: JSON.stringify({ document_ids: documentIds }),
   });
 
 /** Chữ của tài liệu tham khảo, chia đoạn theo `para_id` (Lead / Analyst). `404 DOCUMENT_NOT_FOUND` khi tài liệu không thuộc dự án. */

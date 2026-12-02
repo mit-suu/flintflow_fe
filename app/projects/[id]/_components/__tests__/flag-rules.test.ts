@@ -28,6 +28,10 @@ describe("flag-rules", () => {
     expect(flagGroupTitle("luat_moi_cua_be", t)).toBeNull();
     expect(flagGroupTitle("section_empty", t)).toBe("Mục còn trống");
     expect(flagGroupTitle("goal_not_covered", t)).toBe("Mục tiêu chưa được đáp ứng");
+    // FLF-509: S-9.3 phân tích kiểu BA
+    expect(flagGroupTitle("feature_no_goal", t)).toBe("Tính năng không phục vụ mục tiêu nào");
+    expect(flagGroupTitle("goal_no_kpi", t)).toBe("Mục tiêu chưa có chỉ số đo");
+    expect(flagGroupTitle("domain_gap", t)).toBe("Thiếu chức năng thường có của domain");
     // FLF-278 trên FLF-335/336 — chế độ 3 (mẫu bắt buộc)
     expect(flagGroupTitle("template_section_absent", t)).toBe("Mẫu bắt buộc không có mục này");
     expect(flagGroupTitle("template_section_empty", t)).toBe("Mục của mẫu chưa có nội dung");
@@ -54,7 +58,7 @@ describe("flag-rules", () => {
       ],
       2
     );
-    expect(counts).toEqual({ blocking: 1 + 3, suggestions: 1, later: 1 });
+    expect(counts).toEqual({ blocking: 2, suggestions: 1 + 2, later: 1 }); // 2 mục cần viết lại là cờ vàng (BE), tính vào gợi ý
   });
 
   it("FLF-248: cờ 'rỗng' của bước đã chốt chuyển sang 'fill' và tính là chặn", () => {

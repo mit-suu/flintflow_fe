@@ -32,12 +32,6 @@ interface Props {
   onMoveToFolder?: (p: Project) => void;
   /** Có ⇒ menu thêm "Ngôn ngữ tài liệu" (FLF-265) — trừ dự án mode `import` (ngôn ngữ theo file). */
   onChangeDocumentLanguage?: (p: Project) => void;
-  /** Có ⇒ menu thêm "Ký pháp ERD" (FLF-324) — mọi mode đều đổi được. */
-  onChangeErdNotation?: (p: Project) => void;
-  /** FLF-418: mức vẽ Sequence Diagram. */
-  onChangeSequenceLevel?: (p: Project) => void;
-  /** Có ⇒ menu thêm "Giao diện màn hình" (FLF-410): theme mockup + vẽ lại ảnh gốc (dự án import). */
-  onChangeScreenTheme?: (p: Project) => void;
   /** Tên thư mục chứa dự án — hiện chip ở tab "Dự án" (nơi hiện cả dự án trong thư mục). */
   folderName?: string | null;
   /** Cho kéo card thả vào thẻ thư mục. */
@@ -48,6 +42,11 @@ interface Props {
   onToggleSelect?: (p: Project) => void;
   /** Viewer: không có menu ⋮ (đổi tên, chuyển thư mục, lưu trữ, xoá) — chỉ mở dự án để xem. */
   readOnly?: boolean;
+  /**
+   * FLF-480 (ChoViet #16): "Lưu trữ" và "Xoá vĩnh viễn" cả hai chỉ Lead làm được (`DELETE /projects/:id`,
+   * `requireRole("lead")` ở BE) — Analyst bấm vào thì 403. Mặc định `true` (giữ hành vi cũ ở nơi chưa truyền).
+   */
+  canDelete?: boolean;
 }
 
 /** Kiểu dữ liệu kéo thả: id dự án — thẻ thư mục chỉ nhận đúng kiểu này. */
@@ -218,15 +217,13 @@ export default function ProjectCard({
   onHardDelete,
   onMoveToFolder,
   onChangeDocumentLanguage,
-  onChangeErdNotation,
-  onChangeSequenceLevel,
-  onChangeScreenTheme,
   folderName,
   draggable = false,
   selectable = false,
   selected = false,
   onToggleSelect,
-  readOnly = false
+  readOnly = false,
+  canDelete = true
 }: Props) {
   const t = useTranslations("app.projectCard");
   const tTime = useTranslations("app.time");
@@ -263,49 +260,27 @@ export default function ProjectCard({
           } as const
         ]
       : []),
-    ...(onChangeErdNotation
+    // FLF-480 (ChoViet #16): BE chỉ Lead làm được (archive lẫn xoá vĩnh viễn) — Analyst không thấy hai mục này,
+    // không phải bấm xong mới nhận 403. Dự án đã lưu trữ không lưu trữ lại được.
+    ...(canDelete && !archived
       ? [
-          {
-            label: t("menu.erdNotation"),
-            icon: "layers",
-            onSelect: () => onChangeErdNotation(project)
-          } as const
-        ]
-      : []),
-    ...(onChangeSequenceLevel
-      ? [
-          {
-            label: t("menu.sequenceLevel"),
-            icon: "layers",
-            onSelect: () => onChangeSequenceLevel(project)
-          } as const
-        ]
-      : []),
-    ...(onChangeScreenTheme
-      ? [
-          {
-            label: t("menu.screenTheme"),
-            icon: "eye",
-            onSelect: () => onChangeScreenTheme(project)
-          } as const
-        ]
-      : []),
-    // Dự án đã lưu trữ không lưu trữ lại được
-    ...(archived
-      ? []
-      : [
           {
             label: t("menu.archive"),
             icon: "archive",
             onSelect: () => onDelete(project)
           } as const
-        ]),
-    {
-      label: t("menu.hardDelete"),
-      icon: "trash",
-      tone: "danger",
-      onSelect: () => onHardDelete(project)
-    }
+        ]
+      : []),
+    ...(canDelete
+      ? [
+          {
+            label: t("menu.hardDelete"),
+            icon: "trash",
+            tone: "danger",
+            onSelect: () => onHardDelete(project)
+          } as const
+        ]
+      : [])
   ];
 
   return (

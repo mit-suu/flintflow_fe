@@ -20,9 +20,6 @@ interface ProjectGridProps {
   /** Có ⇒ menu card thêm "Ngôn ngữ tài liệu" (FLF-265). */
   onChangeDocumentLanguage?: (p: Project) => void;
   /** Có ⇒ menu thêm "Ký pháp ERD" (FLF-324) — mọi mode đều đổi được. */
-  onChangeErdNotation?: (p: Project) => void;
-  onChangeSequenceLevel?: (p: Project) => void;
-  onChangeScreenTheme?: (p: Project) => void;
   /** Card kéo được vào thẻ thư mục. */
   draggable?: boolean;
   /** Tên thư mục của dự án (chip trên card) — chỉ truyền ở nơi hiện cả dự án trong thư mục. */
@@ -33,6 +30,8 @@ interface ProjectGridProps {
   onToggleSelect?: (p: Project) => void;
   /** Viewer: card không có menu thao tác. */
   readOnly?: boolean;
+  /** FLF-480 (ChoViet #16): chỉ Lead lưu trữ / xoá vĩnh viễn được — mặc định `true` ở nơi chưa truyền. */
+  canDelete?: boolean;
 }
 
 /** Lưới card dự án responsive 1/2/3/4 cột (4 cột từ màn desktop xl). */
@@ -45,15 +44,13 @@ export default function ProjectGrid({
   onHardDelete,
   onMoveToFolder,
   onChangeDocumentLanguage,
-  onChangeErdNotation,
-  onChangeSequenceLevel,
-  onChangeScreenTheme,
   draggable,
   folderNameOf,
   selectable,
   selectedIds,
   onToggleSelect,
   readOnly,
+  canDelete,
 }: ProjectGridProps) {
   return (
     <div className={CARD_GRID}>
@@ -68,15 +65,13 @@ export default function ProjectGrid({
           onHardDelete={onHardDelete}
           onMoveToFolder={onMoveToFolder}
           onChangeDocumentLanguage={onChangeDocumentLanguage}
-          onChangeErdNotation={onChangeErdNotation}
-          onChangeSequenceLevel={onChangeSequenceLevel}
-          onChangeScreenTheme={onChangeScreenTheme}
           draggable={draggable}
           folderName={folderNameOf?.(p)}
           selectable={selectable}
           selected={selectedIds?.has(p._id)}
           onToggleSelect={onToggleSelect}
           readOnly={readOnly}
+          canDelete={canDelete}
         />
       ))}
     </div>

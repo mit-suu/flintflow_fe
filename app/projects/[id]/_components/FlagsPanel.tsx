@@ -2,11 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { parseReviewProposal, type ReviewOptionKey } from "./review-proposal";
+import { GUIDANCE_TARGET_PREFIX } from "./resolve-queue/resolve-queue-actions";
 import Tabs from "@/components/ui/Tabs";
 import { workspaceStepLabel } from "./phase-labels";
 import { isFlagWaivable, isOpenFlag } from "@/types/flags";
 import type { Flag } from "@/types/flags";
 import Icon from "@/components/ui/Icon";
+import { ShimmerText } from "@/components/ui/ai-activity";
 import { useMode1Labels } from "./mode1/i18n";
 import { WAIVE_REASON_MIN_LENGTH, flagGroupTitle, groupByAction, isRedrawable, isSectionLevelRule, issueCounts, readableMessage, type ActionGroup, type RedrawReport } from "./flag-rules";
 import { userErrorMessage } from "@/lib/api/error-messages";
@@ -122,6 +125,11 @@ interface FlagsPanelProps {
    * từ câu này để model sửa đúng field và báo lại nếu cờ chưa đóng).
    */
   onEditSection?: (sectionLabel: string, issue?: string) => void;
+  /**
+   * FLF-453: "Chấp nhận" / "Chọn phương án" trên phát hiện của vòng rà soát — gửi đúng đề xuất vào đường sửa qua chat
+   * (thẻ xem trước rồi xác nhận), không ghi thẳng tài liệu.
+   */
+  onAcceptProposal?: (sectionLabel: string, issue: string, proposal: string, option?: ReviewOptionKey) => void;
   /** FLF-278: "Nhờ AI soạn" trên cờ mục của mẫu còn trống — điền sẵn lệnh soạn nháp vào ô chat. */
   onDraftSection?: (sectionLabel: string) => void;
   /** Bước đã chốt: cờ "rỗng" của bước đã chốt là vấn đề cần xử lý, không phải "sẽ điền ở bước sau" (FLF-248). */
@@ -174,6 +182,7 @@ export default function FlagsPanel({
   onRewriteOutdated,
   rewriting = false,
   onEditSection,
+  onAcceptProposal,
   onDraftSection,
   acceptedSteps,
 }: FlagsPanelProps) {
@@ -192,7 +201,7 @@ export default function FlagsPanel({
   const [showAll, setShowAll] = useState<Record<string, boolean>>({});
   // Mở sẵn tab có việc: chỉ sang "Nên xem" khi không còn gì phải xử lý mà vẫn có gợi ý
   const [tab, setTab] = useState<IssueTab>(() =>
-    !flags.some((f) => isOpen(f) && f.level === "red") && outdatedCount === 0 && flags.some((f) => isOpen(f) && f.level === "yellow")
+    !flags.some((f) => isOpen(f) && f.level === "red") && (outdatedCount > 0 || flags.some((f) => isOpen(f) && f.level === "yellow"))
       ? "suggestions"
       : "blocking"
   );
@@ -213,6 +222,30 @@ export default function FlagsPanel({
   // Tài liệu chưa tải xong ⇒ tên mục theo mẫu FPT, không hiện mã `fixed:3.1.2` (FLF-247)
   const sectionName = (id: string) => sectionLabelOf?.(id) ?? (fptSectionName(id) || id);
   const counts = issueCounts(openFlags, showOutdated ? outdatedCount : 0, acceptedSteps);
+
+  /** Khối "Viết lại cho khớp": hiện ở đầu CẢ HAI tab (FLF-493 #29: tab mở sẵn là "Cần xử lý" khi còn cờ đỏ, người dùng không thấy nút ở tab kia). */
+  const rewriteBlock = showOutdated && (
+    <section className="rounded-card bg-surface-container-lowest px-3.5 py-3 flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h5 className="text-body font-bold text-on-surface">
+          {t("rewriteTitle")} <span className="font-semibold text-on-surface-muted tabular-nums">({outdatedCount})</span>
+        </h5>
+        <p className="text-body text-on-surface-muted leading-relaxed">
+          {t("rewriteHint")}
+        </p>
+      </div>
+      <button type="button" onClick={onRewriteOutdated} disabled={rewriting} className={`${pillButton} bg-primary text-on-primary hover:bg-primary-hover`}>
+        {rewriting ? (
+          <span className="inline-flex items-center gap-1.5">
+            <Icon name="spinner" size={12} className="animate-spin motion-reduce:animate-none" />
+            <ShimmerText className="[--ff-shimmer-base:rgb(255_255_255/0.6)] [--ff-shimmer-peak:#fff]">{t("rewriteChecking")}</ShimmerText>
+          </span>
+        ) : (
+          t("rewrite")
+        )}
+      </button>
+    </section>
+  );
 
   const closeWaiveModal = () => {
     setWaiveError(null);
@@ -323,9 +356,11 @@ export default function FlagsPanel({
    */
   // FLF-428: là nút mở hộp ghi lý do, không phải trạng thái — chữ dạng mệnh lệnh + gạch chân chấm để không đọc nhầm thành
   // "đang giữ nguyên"
+  // Cờ đoạn nghi chữ hướng dẫn của mẫu: quyết bằng Xoá đoạn này / Giữ nguyên ở hàng việc chờ quyết, không bỏ qua kèm lý do
   const waiveLink = (flag: Flag) =>
     (flag.level === "red" ? onKeep : onWaive) &&
-    isFlagWaivable(flag.rule_id) && (
+    isFlagWaivable(flag.rule_id) &&
+    !flag.target_id?.startsWith(GUIDANCE_TARGET_PREFIX) && (
       <button
         type="button"
         disabled={busy}
@@ -411,6 +446,24 @@ export default function FlagsPanel({
               <span className="text-body text-on-surface leading-relaxed">{message}</span>
               <span className="text-caption text-on-surface-muted flex flex-wrap items-center gap-x-2.5" onClick={(e) => e.stopPropagation()}>
                 {sectionLink(flag)}
+                {onAcceptProposal &&
+                  (() => {
+                    const found = parseReviewProposal(flag.rule_id, flag.message);
+                    if (!found) return null;
+                    const label = sectionName(flag.section_id);
+                    const pill = `${pillButton} h-6 px-2 bg-primary text-on-primary hover:opacity-90`;
+                    return found.kind === "fix" ? (
+                      <button type="button" disabled={busy} onClick={() => onAcceptProposal(label, flag.message, found.proposal)} className={pill} title={t("acceptTitle")}>
+                        {t("accept")}
+                      </button>
+                    ) : (
+                      found.options.map((o) => (
+                        <button key={o.key} type="button" disabled={busy} onClick={() => onAcceptProposal(label, flag.message, o.text, o.key)} className={pill} title={t("pickOptionTitle", { key: o.key })}>
+                          {t("pickOption", { key: o.key })}
+                        </button>
+                      ))
+                    );
+                  })()}
                 {onEditSection && (
                   <button
                     type="button"
@@ -547,30 +600,19 @@ export default function FlagsPanel({
       <div role="tabpanel" id="doc-issues-panel" aria-labelledby={`doc-issues-tab-${tab}`} className="flex flex-col gap-2.5">
         {tab === "blocking" && (
           <>
-            {showOutdated && (
-              <section className="rounded-card bg-surface-container-lowest px-3.5 py-3 flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h5 className="text-body font-bold text-on-surface">
-                    {t("rewriteTitle")} <span className="font-semibold text-on-surface-muted tabular-nums">({outdatedCount})</span>
-                  </h5>
-                  <p className="text-body text-on-surface-muted leading-relaxed">
-                    {t("rewriteHint")}
-                  </p>
-                </div>
-                <button type="button" onClick={onRewriteOutdated} disabled={rewriting} className={`${pillButton} bg-primary text-on-primary hover:bg-primary-hover`}>
-                  {rewriting ? t("rewriteChecking") : t("rewrite")}
-                </button>
-              </section>
-            )}
+            {rewriteBlock}
             {redGroups.map((group) => renderGroup(group, `red:${group.action}`))}
-            {redGroups.length === 0 &&
-              !showOutdated &&
-              emptyNote(t("noBlocking"))}
+            {redGroups.length === 0 && emptyNote(t("noBlocking"))}
           </>
         )}
 
-        {tab === "suggestions" &&
-          (yellowGroups.length > 0 ? yellowGroups.map((group) => renderGroup(group, `yellow:${group.action}`)) : emptyNote(t("noSuggestions")))}
+        {tab === "suggestions" && (
+          <>
+            {rewriteBlock}
+            {yellowGroups.map((group) => renderGroup(group, `yellow:${group.action}`))}
+            {yellowGroups.length === 0 && !showOutdated && emptyNote(t("noSuggestions"))}
+          </>
+        )}
 
         {tab === "waived" &&
           (waivedFlags.length > 0 ? (

@@ -9,6 +9,7 @@ import * as mode1State from "@/mocks/mode1/state";
 import { importToGapReview } from "@/mocks/mode1/flows";
 import { useCrChat } from "../../hooks/mode1/useCrChat";
 import Mode1CrThread from "./Mode1CrThread";
+import { CrDocumentViewContext } from "./cr-document-view-context";
 
 /** Mode 1 v3 phase 8 — change request chạy trong khung chat: mở CR, làm rõ, phần liên quan, đề xuất, gửi Lead. */
 const P = MODE1_PROJECT_ID;
@@ -79,11 +80,14 @@ describe("Mode1CrThread - CR trong khung chat", () => {
     fireEvent.click(within(q).getByRole("button", { name: "Gửi câu trả lời" }));
 
     // 3.4 tự chạy ⇒ danh sách phần liên quan; P08 (CR #6): vừa trả lời câu làm rõ ⇒ 3.6 chạy tiếp luôn, không bấm "Tiếp tục"
-    const related = await screen.findByLabelText("Phần liên quan");
-    expect(within(related).getAllByRole("listitem").length).toBeGreaterThan(0);
+    const proposals = await screen.findByLabelText("Đề xuất sửa");
+    // Đã có đề xuất ⇒ phần liên quan thu về một dòng (danh sách chỉ lặp lại đề xuất bên dưới), bấm mới mở
+    const relatedToggle = within(screen.getByLabelText("Phần liên quan")).getByRole("button", { expanded: false });
+    expect(within(screen.getByLabelText("Phần liên quan")).queryAllByRole("listitem")).toHaveLength(0);
+    fireEvent.click(relatedToggle);
+    expect(within(screen.getByLabelText("Phần liên quan")).getAllByRole("listitem").length).toBeGreaterThan(0);
 
     // 3.6 ⇒ đồng ý đề xuất sửa (FLF-375: một nút cho cả danh sách) ⇒ 3.7 tự chạy ⇒ sẵn sàng
-    const proposals = await screen.findByLabelText("Đề xuất sửa");
     fireEvent.click(within(proposals).getByRole("button", { name: /^Đồng ý tất cả/ }));
     await click("Xác nhận & ghi vào bản nháp");
 
@@ -146,7 +150,7 @@ describe("Mode1CrThread - CR trong khung chat", () => {
     // đề xuất đã đổi ⇒ vẫn còn nút Đồng ý tất cả (chưa ai đồng ý bản mới)
     expect(within(await screen.findByLabelText("Đề xuất sửa")).getByRole("button", { name: /^Đồng ý tất cả/ })).toBeInTheDocument();
 
-    fireEvent.click(within(screen.getByLabelText("Đề xuất sửa")).getAllByRole("button", { name: "Bỏ" })[0]);
+    fireEvent.click(within(screen.getByLabelText("Đề xuất sửa")).getAllByRole("button", { name: /^Bỏ / })[0]);
     await waitFor(() => expect(S().crs.get("CR-001")!.locations.every((l) => l.conclusion === "not_related")).toBe(true));
   });
 
@@ -289,6 +293,25 @@ describe("Mode1CrThread - bước đề xuất gom một danh sách (FLF-375)", 
     expect(S().crs.get("CR-001")!.locations[0].reason).toBe("Bỏ vì mục đã được Minh sửa");
   });
 
+  it("FLF-480 (B18): bảng nhiều hàng ở thẻ xung đột ⇒ giữ từng hàng, chỗ đổi tô màu", async () => {
+    const d = await proposalsOf(1);
+    const loc = d.locations[0];
+    loc.conflict = {
+      at_proposal: "Mã | Nội dung\nM1 | Chào\nM2 | Tạm biệt",
+      current: "Mã | Nội dung\nM1 | Xin chào\nM2 | Tạm biệt",
+      proposal: "Mã | Nội dung\nM1 | Chào\nM2 | Hẹn gặp lại",
+      changed_by: "Minh",
+      changed_at: null,
+      proposed_at: null
+    };
+    d.change_request.status = "manual_fix";
+    renderWithIntl(<Harness />);
+    const card = within(await screen.findByLabelText("Chỗ bị người khác sửa trong lúc chờ")).getByRole("article");
+    expect(card.textContent).not.toContain("|");
+    expect(within(card).getAllByRole("insertion").map((e) => e.textContent)).toEqual(expect.arrayContaining(["Xin"]));
+    expect(within(card).getAllByText("M2").length).toBeGreaterThanOrEqual(3);
+  });
+
   it("yêu cầu gốc đụng thẳng phần vừa sửa ⇒ AI hỏi lại trong chat với gợi ý; chọn gợi ý ⇒ AI soạn lại theo câu trả lời", async () => {
     const d = await proposalsOf(1);
     const loc = d.locations[0];
@@ -331,6 +354,28 @@ describe("Mode1CrThread - bước đề xuất gom một danh sách (FLF-375)", 
     expect(S().crs.get("CR-001")!.change_request.amendments).toHaveLength(0);
   });
 
+  it("FLF-483: CR sẵn sàng gửi có xoá nội dung ⇒ nói rõ xoá gì, không in mã; CR không xoá ⇒ không hiện khối", async () => {
+    const d = await proposalsOf(1);
+    d.change_request.status = "ready_to_submit";
+    d.locations[0].proposal = {
+      old_text: JSON.stringify({ validations: [{ id: "V1", condition: "Email hợp lệ" }, { id: "V2", condition: "Mật khẩu từ 8 ký tự" }] }),
+      new_text: JSON.stringify({ validations: [{ id: "V1", condition: "Email hợp lệ" }] }),
+      comment_text: null,
+      spine_ops: [{ op: "set" }],
+      assumptions: [],
+    };
+    const first = renderWithIntl(<Harness />);
+    const note = await screen.findByRole("note");
+    expect(note).toHaveTextContent("Thay đổi này xoá nội dung: Mật khẩu từ 8 ký tự.");
+    expect(note).not.toHaveTextContent("V2");
+    first.unmount();
+
+    d.locations[0].proposal = { ...d.locations[0].proposal!, new_text: d.locations[0].proposal!.old_text };
+    renderWithIntl(<Harness />);
+    await screen.findByRole("button", { name: "Xác nhận & ghi vào bản nháp" });
+    expect(screen.queryByText(/Thay đổi này xoá nội dung/)).not.toBeInTheDocument();
+  });
+
   it("UC-46 / AC-43.3: gói đang chờ Lead duyệt ⇒ ô chat báo bản nháp khoá, lệnh sửa không mở CR mới", async () => {
     S().submission = { status: "pending", submitted_by: "user-lan", submitted_at: new Date().toISOString(), spine_version: 1, decided_by: null, decided_at: null, reason: null, rejection_comment_ids: [] };
     renderWithIntl(<Harness />);
@@ -348,7 +393,10 @@ describe("Mode1CrThread - bước đề xuất gom một danh sách (FLF-375)", 
     const proposals = await screen.findByLabelText("Đề xuất sửa");
     expect(within(proposals).getAllByRole("button", { name: /^Mở chi tiết/ })).toHaveLength(5);
     expect(within(proposals).queryByRole("article")).not.toBeInTheDocument();
-    expect(within(proposals).queryByRole("button", { name: "Đồng ý" })).not.toBeInTheDocument();
+    // FLF-495: mỗi dòng có Đồng ý / Bỏ riêng, không in diff chữ gạch đỏ trong chat (xem trên tài liệu)
+    expect(within(proposals).getAllByRole("button", { name: /^Đồng ý (?!tất cả)/ })).toHaveLength(5);
+    expect(within(proposals).getAllByRole("button", { name: /^Bỏ / })).toHaveLength(5);
+    expect(proposals.querySelector("del, ins")).toBeNull();
     expect(screen.getByText(/đã chốt 0\/5/)).toBeInTheDocument();
 
     fireEvent.click(within(proposals).getByRole("button", { name: "Đồng ý tất cả (5)" }));
@@ -356,7 +404,42 @@ describe("Mode1CrThread - bước đề xuất gom một danh sách (FLF-375)", 
     expect(cr().status).toBe("ready_to_submit");
   });
 
-  it("phần chưa đề xuất / sơ đồ gốc / có lưu ý AI vẫn là thẻ riêng - Đồng ý tất cả chỉ duyệt phần còn lại", async () => {
+  it("FLF-495: Đồng ý ngay trên dòng ⇒ chỉ dòng đó đã chốt, các dòng khác vẫn chờ", async () => {
+    await proposalsOf(3);
+    renderWithIntl(<Harness />);
+    const proposals = await screen.findByLabelText("Đề xuất sửa");
+    fireEvent.click(within(proposals).getAllByRole("button", { name: /^Đồng ý (?!tất cả)/ })[0]);
+    await waitFor(() => expect(screen.getByText("đã chốt 1/3", { exact: false })).toBeInTheDocument());
+    expect(within(proposals).getAllByRole("button", { name: /^Đồng ý (?!tất cả)/ })).toHaveLength(2);
+    expect(within(proposals).getAllByText("✓ Đã đồng ý")).toHaveLength(1);
+  });
+
+  it("FLF-495: có pane tài liệu ⇒ mỗi dòng có \"Xem trên tài liệu\" gọi đúng vị trí, \"Xem các thay đổi\" gọi null; không có pane ⇒ không có nút", async () => {
+    await proposalsOf(2);
+    const view = vi.fn();
+    const first = renderWithIntl(
+      <CrDocumentViewContext.Provider value={view}>
+        <Harness />
+      </CrDocumentViewContext.Provider>,
+    );
+    const proposals = await screen.findByLabelText("Đề xuất sửa");
+    const links = within(proposals).getAllByRole("button", { name: "Xem trên tài liệu" });
+    expect(links).toHaveLength(2);
+    fireEvent.click(links[1]);
+    expect(view).toHaveBeenLastCalledWith("L101");
+    fireEvent.click(within(proposals).getByRole("button", { name: "Xem các thay đổi trên tài liệu" }));
+    expect(view).toHaveBeenLastCalledWith(null);
+    // Bấm xem không đổi trạng thái đề xuất (chỉ đọc)
+    expect(within(proposals).getByRole("button", { name: "Đồng ý tất cả (2)" })).toBeInTheDocument();
+    first.unmount();
+
+    renderWithIntl(<Harness />);
+    const plain = await screen.findByLabelText("Đề xuất sửa");
+    expect(within(plain).queryByRole("button", { name: "Xem trên tài liệu" })).not.toBeInTheDocument();
+    expect(within(plain).queryByRole("button", { name: "Xem các thay đổi trên tài liệu" })).not.toBeInTheDocument();
+  });
+
+  it("phần chưa đề xuất / có lưu ý AI là thẻ riêng, hình gốc là khối riêng - Đồng ý tất cả chỉ duyệt phần còn lại", async () => {
     const d = await proposalsOf(5);
     const [, missing, diagram, flagged] = d.locations;
     Object.assign(missing, { conclusion: null, proposal: null });
@@ -367,24 +450,35 @@ describe("Mode1CrThread - bước đề xuất gom một danh sách (FLF-375)", 
 
     renderWithIntl(<Harness />);
     const own = await screen.findByLabelText("Cần bạn xem riêng");
-    expect(own).toHaveTextContent("⚠ Cần bạn xem riêng (3)");
-    for (const l of [missing, diagram, flagged]) expect(within(own).getByRole("article", { name: `Đề xuất ${l.location_id}` })).toBeInTheDocument();
+    expect(own).toHaveTextContent("⚠ Cần bạn xem riêng (2)");
+    for (const l of [missing, flagged]) expect(within(own).getByRole("article", { name: `Đề xuất ${l.location_id}` })).toBeInTheDocument();
+    // Hình gốc sẽ bị thay: gộp một khối có nút Thay / Giữ, không nằm trong thẻ riêng
+    const diagrams = screen.getByLabelText("Hình gốc sẽ đổi");
+    expect(within(own).queryByRole("article", { name: `Đề xuất ${diagram.location_id}` })).not.toBeInTheDocument();
+    expect(within(diagrams).getByRole("button", { name: "Giữ hình gốc" })).toBeInTheDocument();
     expect(within(screen.getByLabelText("Danh sách đề xuất")).getAllByRole("listitem")).toHaveLength(2);
 
     fireEvent.click(screen.getByRole("button", { name: "Đồng ý tất cả (2)" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Đồng ý tất cả/ })).not.toBeInTheDocument());
     expect(screen.getByText(/đã chốt 2\/5/)).toBeInTheDocument();
     expect(within(screen.getByRole("article", { name: `Đề xuất ${flagged.location_id}` })).getByRole("button", { name: "Đồng ý" })).toBeInTheDocument();
-    expect(within(screen.getByRole("article", { name: `Đề xuất ${diagram.location_id}` })).getByRole("button", { name: "Giữ hình gốc" })).toBeInTheDocument();
+    expect(within(screen.getByLabelText("Hình gốc sẽ đổi")).getByRole("button", { name: "Thay hình" })).toBeInTheDocument();
     expect(cr().status).not.toBe("ready_to_submit");
   });
 
-  it("Bỏ một phần từ chi tiết của dòng ⇒ chỉ phần đó thành không liên quan", async () => {
+  it("Giữ hình gốc ở khối hình gốc ⇒ vị trí đó thành không liên quan (giữ ảnh của tài liệu)", async () => {
+    const d = await proposalsOf(2);
+    d.locations[1].found_by = ["diagram"];
+    renderWithIntl(<Harness />);
+    fireEvent.click(within(await screen.findByLabelText("Hình gốc sẽ đổi")).getByRole("button", { name: "Giữ hình gốc" }));
+    await waitFor(() => expect(S().crs.get("CR-001")!.locations.map((l) => l.conclusion)).toEqual(["edit", "not_related"]));
+  });
+
+  it("Bỏ ngay trên dòng ⇒ chỉ phần đó thành không liên quan", async () => {
     await proposalsOf(3);
     renderWithIntl(<Harness />);
     const proposals = await screen.findByLabelText("Đề xuất sửa");
-    fireEvent.click(within(proposals).getAllByRole("button", { name: /^Mở chi tiết/ })[1]);
-    fireEvent.click(within(screen.getByLabelText("Chi tiết đề xuất L101")).getByRole("button", { name: "Bỏ" }));
+    fireEvent.click(within(proposals).getAllByRole("button", { name: /^Bỏ / })[1]);
     await waitFor(() => expect(S().crs.get("CR-001")!.locations.map((l) => l.conclusion)).toEqual(["edit", "not_related", "edit"]));
     expect(await screen.findByRole("button", { name: "Đồng ý tất cả (2)" })).toBeInTheDocument();
   });

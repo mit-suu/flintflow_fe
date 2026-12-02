@@ -44,6 +44,25 @@ describe("StructurePreview - màn đọc khung (business-flow §3.1.2)", () => {
     expect(h.onPickAnother).toHaveBeenCalled();
   });
 
+  it("FLF-455: có mục Ngoài phạm vi ⇒ khối riêng nêu tên mục và nói rõ giữ nguyên; không có mục nào ⇒ không hiện khối", () => {
+    const { container, unmount } = renderWithIntl(<StructurePreview fileName="SRS.docx" preview={preview} estimate={null} credits={10} {...handlers()} />);
+    const note = screen.getByRole("region", { name: "Ngoài phạm vi" });
+    expect(note).toHaveTextContent("ISO/IEC/IEEE 29148");
+    expect(note).toHaveTextContent("giữ nguyên chữ, không soạn, không kiểm tra");
+    expect(screen.getByRole("list", { name: "Các mục ngoài phạm vi" })).toHaveTextContent("Budget");
+    expect(container.textContent).not.toMatch(/FPT|—/);
+    unmount();
+    const none: Preview = { ...preview, summary: { ...preview.summary, out_of_scope: 0 }, sections: preview.sections.filter((s) => s.status !== "out_of_scope") };
+    renderWithIntl(<StructurePreview fileName="SRS.docx" preview={none} estimate={null} credits={10} {...handlers()} />);
+    expect(screen.queryByRole("region", { name: "Ngoài phạm vi" })).not.toBeInTheDocument();
+  });
+
+  it("FLF-455: khối Ngoài phạm vi bản tiếng Anh không lẫn chữ Việt", () => {
+    const en = renderWithIntl(<StructurePreview fileName="SRS.docx" preview={preview} estimate={null} credits={10} {...handlers()} />, "en");
+    expect(screen.getByRole("region", { name: "Out of scope" })).toHaveTextContent("ISO/IEC/IEEE 29148");
+    expect(vietnameseLeftovers(en.container)).toEqual([]);
+  });
+
   it("P09 (#15): mục có trích đoạn ⇒ hiện chữ FlintFlow đọc được (không phải thanh xám); mục còn trống không có chữ", () => {
     const withExcerpt: Preview = {
       ...preview,
@@ -85,7 +104,16 @@ describe("StructurePreview - màn đọc khung (business-flow §3.1.2)", () => {
     expect(screen.getByText(/File là khung mẫu, chưa có nội dung để đọc/)).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/đọc phần đã có|bản gốc 0\.1/);
     expect(container.textContent).not.toContain("custom:CS02");
-    expect(screen.getByText("Mục riêng")).toBeInTheDocument();
+    // Tên chung "Mục riêng" ở bản đồ mục và ở khối Ngoài phạm vi (FLF-455), không in mã nội bộ
+    expect(screen.getAllByText("Mục riêng")).toHaveLength(2);
+  });
+
+  it("FLF-463: nhãn Khung mẫu mà còn mục đã viết ⇒ vẫn nói đọc phần đã có rồi soạn mục còn thiếu, không nói \"chưa có nội dung để đọc\"", () => {
+    const partial: Preview = { ...preview, summary: { present: 1, missing: 5, out_of_scope: 0, kind: "template" }, resolved_mode: 3 };
+    const { container } = renderWithIntl(<StructurePreview fileName="Mau_SRS_SoXD.docx" preview={partial} estimate={null} credits={5} {...handlers()} />);
+    expect(screen.getByRole("heading", { name: /Khung mẫu · 1\/6/ })).toBeInTheDocument();
+    expect(container.textContent).toContain("Còn 5 mục trống. FlintFlow đọc phần đã có");
+    expect(container.textContent).not.toMatch(/chưa có nội dung để đọc/);
   });
 
   it("chữ trên màn không còn thuật ngữ nội bộ; bản tiếng Anh không sót tiếng Việt", () => {
@@ -140,6 +168,33 @@ describe("ImportProgress - tiến trình đọc file", () => {
     expect(screen.queryByRole("button", { name: /Dừng đọc/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Tiếp tục/ }));
+    expect(onResume).toHaveBeenCalled();
+  });
+
+  it("FLF-454: kiểm tra AI đang chạy ⇒ nút Dừng gọi onPause; Dừng ở bước kiểm tra ⇒ thẻ Đã dừng + Tiếp tục", () => {
+    const onPause = vi.fn();
+    const onResume = vi.fn();
+    const { unmount } = renderWithIntl(<ImportProgress doc={doc({ status: "checking" })} sections={[]} onResume={onResume} onPause={onPause} />);
+    fireEvent.click(screen.getByRole("button", { name: /Dừng đọc/ }));
+    expect(onPause).toHaveBeenCalled();
+    unmount();
+
+    renderWithIntl(<ImportProgress doc={doc({ status: "checking", paused: { reason: "user", at: "2026-11-08T00:00:00.000Z" } })} sections={[]} onResume={onResume} onPause={onPause} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Đã dừng bước kiểm tra AI");
+    expect(screen.queryByRole("button", { name: /Dừng đọc/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
+    expect(onResume).toHaveBeenCalled();
+  });
+
+  it("FLF-454: checking dừng để báo lại credit 1.9 ⇒ thẻ có số credit mới + nút Xác nhận và tiếp tục (không phải thẻ người dùng tự Dừng)", () => {
+    const onResume = vi.fn();
+    const estimate = { text_batches: 0, diagram_images: 0, ai_calls: 3, credits: 14, available_credits: 100 };
+    renderWithIntl(<ImportProgress doc={doc({ status: "checking", paused: { reason: "credit_notice", at: "2026-11-08T00:00:00.000Z" } })} sections={[]} creditEstimate={estimate} onResume={onResume} onPause={() => {}} />);
+    const card = screen.getByRole("status");
+    expect(card).toHaveTextContent("tốn 14 credit");
+    expect(card).not.toHaveTextContent("Đã dừng");
+    expect(screen.queryByRole("button", { name: /Dừng đọc/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận và tiếp tục" }));
     expect(onResume).toHaveBeenCalled();
   });
 

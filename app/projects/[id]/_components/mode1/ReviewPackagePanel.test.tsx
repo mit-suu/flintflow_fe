@@ -1,10 +1,11 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test/intl";
 import { API_BASE_URL } from "@/lib/api/client";
 import { mockServer } from "@/mocks/server";
 import type { ReviewPackage } from "@/types/doc-version";
+import type { Flag } from "@/types/spine";
 import ReviewPackagePanel from "./ReviewPackagePanel";
 
 const P = "650000000000000000000002";
@@ -20,12 +21,13 @@ const pkg = (over: Partial<ReviewPackage> = {}): ReviewPackage => ({
   next_version: "1.0",
   draft_label: "v0 · 2 thay đổi chưa duyệt",
   change_requests: [
-    { cr_id: "CR-001", title: "Nhanh hơn", requester: "PM Lan", source: { kind: "verbal", ref: null }, result_doc_version: "0.2", written_at: "2026-10-26T01:00:00.000Z" },
-    { cr_id: "CR-002", title: "Thêm bảng phân quyền", requester: "PM Lan", source: { kind: "meeting_minutes", ref: "BB 12/09" }, result_doc_version: "0.3", written_at: "2026-10-26T02:00:00.000Z" },
+    { cr_id: "CR-001", title: "Nhanh hơn", requester: "PM Lan", created_by_name: "Lan", created_by_email: "lan@acme.vn", source: { kind: "verbal", ref: null }, result_doc_version: "0.2", written_at: "2026-10-26T01:00:00.000Z" },
+    { cr_id: "CR-002", title: "Thêm bảng phân quyền", requester: "PM Lan", created_by_name: null, created_by_email: null, source: { kind: "meeting_minutes", ref: "BB 12/09" }, result_doc_version: "0.3", written_at: "2026-10-26T02:00:00.000Z" },
   ],
   red_open: 0,
   submission: null,
   spine_version: 7,
+  rounds: [],
   ...over,
 });
 
@@ -58,6 +60,46 @@ const serve = (initial: ReviewPackage) => {
 };
 
 describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () => {
+  it("báo trước bản phát hành sẽ không có Track Changes khi gói có đổi mẫu kèm dịch", async () => {
+    serve(pkg({ tracked_unavailable_reason: "template_translated" }));
+    renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} />);
+    expect(await screen.findByText(/sẽ không có bản Track Changes vì gói có đổi mẫu kèm dịch/)).toBeInTheDocument();
+  });
+
+  it("không có lý do ⇒ không hiện ghi chú", async () => {
+    serve(pkg());
+    renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} />);
+    await screen.findByText("CR-001");
+    expect(screen.queryByText(/Track Changes/)).not.toBeInTheDocument();
+  });
+
+  it("dòng CR hiện người tạo bằng tên + email; tài khoản không còn ⇒ người yêu cầu", async () => {
+    serve(pkg());
+    renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} />);
+    expect(await screen.findByText("Change request · 2")).toBeInTheDocument();
+    expect(screen.getByTitle("Lan (lan@acme.vn)")).toBeInTheDocument();
+    expect(screen.getByTitle("PM Lan")).toBeInTheDocument();
+  });
+
+  it("FLF-466: nhóm Thay đổi hệ thống dưới danh sách CR; gói chỉ có thay đổi hệ thống vẫn gửi được", async () => {
+    serve(
+      pkg({
+        change_requests: [],
+        draft_label: "v0 · 1 thay đổi chưa duyệt",
+        system_changes: [{ version: "0.2", type: "template_migration", ref: "mig-1", summary: "Đổi mẫu sang Sở XD v3", created_by: "6b0eaeacacf2b6d144ea0001", created_by_name: "Lan", created_by_email: "lan@acme.vn", created_at: "2026-10-26T01:00:00.000Z" }],
+      })
+    );
+    renderWithIntl(<ReviewPackagePanel projectId={P} role="analyst" onChanged={vi.fn()} />);
+
+    expect(await screen.findByText("Thay đổi hệ thống · 1")).toBeInTheDocument();
+    expect(screen.getByText("Đổi mẫu sang Sở XD v3")).toBeInTheDocument();
+    // Người ghi là tên + email, không phải mã tài khoản thô
+    expect(screen.getByTitle("Lan (lan@acme.vn)")).toBeInTheDocument();
+    expect(screen.queryByText(/6b0eaeacacf2b6d144ea0001/)).toBeNull();
+    expect(screen.getByText("Đổi mẫu")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Gửi Lead duyệt cả gói" })).toBeEnabled();
+  });
+
   it("Analyst: thấy nhãn bản nháp + danh sách CR; Gửi Lead duyệt ⇒ pending, bản nháp khoá, không có nút của Lead", async () => {
     const calls = serve(pkg());
     const onChanged = vi.fn();
@@ -83,6 +125,42 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
     const send = await screen.findByRole("button", { name: "Gửi Lead duyệt cả gói" });
     expect(send).toBeDisabled();
     expect(screen.getByText(/Còn 1 cờ đỏ/)).toBeInTheDocument();
+  });
+
+  it("FLF-507: Lead còn cờ đỏ ⇒ thẻ lý do đặt trên nút, liệt kê từng cờ kèm Tạo CR (điền sẵn chat); quá 5 cờ ⇒ báo số còn lại", async () => {
+    serve(pkg({ red_open: 7 }));
+    const redFlags = Array.from({ length: 7 }, (_, i) => ({
+      id: `F${i}`,
+      level: "red",
+      rule_id: "vague_wording",
+      section_id: null,
+      target_id: `FR-${i}`,
+      message: `Yêu cầu chức năng "Chức năng ${i}" dùng từ chưa rõ nghĩa`,
+      resolved_at: null,
+    })) as unknown as Flag[];
+    renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} redFlags={redFlags} />);
+
+    const card = await screen.findByRole("status");
+    expect(card).toHaveTextContent("Chưa gửi duyệt / phát hành được");
+    expect(card).toHaveTextContent(/Còn 7 cờ đỏ/);
+    const list = within(card).getByRole("list", { name: "Cờ đỏ đang chặn" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(list).getAllByRole("link", { name: "Tạo CR" })[0].getAttribute("href")).toContain("crdraft=1");
+    expect(card).toHaveTextContent("+2 cờ đỏ khác");
+    // thẻ nằm trước nút trong DOM
+    const release = screen.getByRole("button", { name: "Phát hành thẳng (Lead)" });
+    expect(release).toBeDisabled();
+    expect(card.compareDocumentPosition(release) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("FLF-507: không bị chặn ⇒ không có thẻ lý do; người ghi hiện đủ dưới tiêu đề CR", async () => {
+    serve(pkg());
+    renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} redFlags={[]} />);
+    await screen.findByText("CR-001");
+    expect(screen.queryByText("Chưa gửi duyệt / phát hành được")).toBeNull();
+    expect(screen.getByText("lan@acme.vn")).toBeInTheDocument();
+    expect(screen.getByText("PM Lan")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Phát hành thẳng (Lead)" })).toBeEnabled();
   });
 
   it("Lead khi gói chờ: Yêu cầu sửa cần lý do ≥ 10 ký tự ⇒ changes_requested kèm lý do; Duyệt cả gói ⇒ gọi release, gói về trống", async () => {
@@ -119,17 +197,33 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
     await waitFor(() => expect(calls.map((c) => c.path)).toEqual(["release"]));
   });
 
-  it("đang sửa một CR ở khung chat (chưa ghi bản nháp) ⇒ khoá \"Gửi Lead duyệt cả gói\" và \"Phát hành thẳng\", nói rõ lý do", async () => {
+  it("FLF-492: ô \"AI viết gọn\" mặc định tắt, hiện credit ước tính; bật ⇒ release kèm concise_record, tắt ⇒ như cũ", async () => {
+    const calls = serve(pkg({ concise_record_credits: 2 }));
+    renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Phát hành thẳng (Lead)" }));
+    const box = screen.getByRole("checkbox", { name: /AI viết gọn mô tả/ });
+    expect(box).not.toBeChecked();
+    expect(screen.getByText(/Tốn khoảng 2 credit/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận phát hành" }));
+    await waitFor(() => expect(calls).toEqual([{ path: "release", body: { base_version: 7 } }]));
+  });
+
+  it("FLF-492: bật ô \"AI viết gọn\" rồi xác nhận ⇒ release gửi concise_record: true", async () => {
+    const calls = serve(pkg({ concise_record_credits: 1 }));
+    renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Phát hành thẳng (Lead)" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /AI viết gọn mô tả/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận phát hành" }));
+    await waitFor(() => expect(calls).toEqual([{ path: "release", body: { base_version: 7, concise_record: true } }]));
+  });
+
+  it("CR đang soạn ở khung chat không chặn: còn CR chưa ghi bản nháp vẫn gửi Lead duyệt được (chỉ cờ đỏ chặn)", async () => {
     const calls = serve(pkg());
-    const { unmount } = renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} crInProgress="CR-003" />);
-    expect(await screen.findByRole("button", { name: "Phát hành thẳng (Lead)" })).toBeDisabled();
-    expect(screen.getByText(/Đang sửa CR-003 ở khung chat/)).toBeInTheDocument();
-    unmount();
-    renderWithIntl(<ReviewPackagePanel projectId={P} role="analyst" onChanged={vi.fn()} crInProgress="" />);
-    expect(await screen.findByRole("button", { name: "Gửi Lead duyệt cả gói" })).toBeDisabled();
-    expect(screen.getByText(/Đang soạn change request ở khung chat/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Gửi Lead duyệt cả gói" }));
-    expect(calls).toEqual([]);
+    renderWithIntl(<ReviewPackagePanel projectId={P} role="analyst" onChanged={vi.fn()} />);
+    const submit = await screen.findByRole("button", { name: "Gửi Lead duyệt cả gói" });
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+    await waitFor(() => expect(calls.map((c) => c.path)).toEqual(["submit"]));
   });
 
   it("Viewer chỉ xem nhãn bản nháp và danh sách, không có nút nào", async () => {
@@ -152,5 +246,25 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
     renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={() => {}} migrationMissing={1} />);
     expect(await screen.findByRole("button", { name: "Duyệt cả gói & phát hành" })).toBeDisabled();
     expect(screen.getByText(/Còn 1 mục của mẫu mới chưa viết/)).toBeInTheDocument();
+  });
+
+  it("FLF-480 (B13): còn lý do vòng Yêu cầu sửa trước ⇒ hiện danh sách thu gọn, không mất khi gửi lại", async () => {
+    serve(
+      pkg({
+        status: "pending",
+        submission: { status: "pending", submitted_by: "u1", submitted_at: "2026-10-26T03:00:00.000Z", spine_version: 7, decided_by: null, decided_at: null, reason: null, rejection_comment_ids: [] },
+        rounds: [{ decided_by: "u-lead", decided_at: "2026-10-25T00:00:00.000Z", reason: "Thiếu bước xác nhận email" }],
+      })
+    );
+    renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} />);
+    expect(await screen.findByText("1 lần yêu cầu sửa trước")).toBeInTheDocument();
+    expect(screen.getByText("“Thiếu bước xác nhận email”")).toBeInTheDocument();
+  });
+
+  it("chưa từng bị yêu cầu sửa ⇒ không hiện mục vòng trước", async () => {
+    serve(pkg());
+    renderWithIntl(<ReviewPackagePanel projectId={P} role="analyst" onChanged={vi.fn()} />);
+    await screen.findByText("v0 · 2 thay đổi chưa duyệt");
+    expect(screen.queryByText(/lần yêu cầu sửa trước/)).not.toBeInTheDocument();
   });
 });

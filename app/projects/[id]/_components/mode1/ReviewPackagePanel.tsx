@@ -1,16 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { AlertTriangle, Lock } from "lucide-react";
 import { ApiClientError } from "@/lib/api/client";
 import { getSpine } from "@/lib/api/spine";
 import { getReviewPackage, releaseDocument, requestPackageChanges, submitReviewPackage } from "@/lib/api/versions";
 import type { ReviewPackage } from "@/types/doc-version";
+import PersonName from "@/components/ui/PersonName";
 import type { Flag } from "@/types/spine";
 import type { OrgRole } from "@/types/organization";
 import { useMode1Labels } from "./i18n";
 import { crHref } from "./prefill";
+import { useFlagCrHref } from "./flag-cr-href";
 
 interface ReviewPackagePanelProps {
   projectId: string;
@@ -20,14 +23,42 @@ interface ReviewPackagePanelProps {
   onChanged: () => void;
   /** Đổi giá trị ⇒ tải lại gói (vd CR vừa ghi bản nháp ở khung chat). */
   refreshToken?: number;
-  /**
-   * Khung chat đang soạn một change request chưa ghi vào bản nháp: mã CR, `""` khi chưa có mã (đang chờ chọn nguồn).
-   * Có giá trị ⇒ khoá "Gửi Lead duyệt cả gói" và "Phát hành thẳng" — gói lúc đó thiếu đúng thay đổi đang sửa.
-   */
-  crInProgress?: string | null;
   /** Số mục thiếu sau đổi mẫu còn cờ đỏ (cờ `template_section_migration_missing`) — chặn gửi duyệt / phát hành, nêu rõ lý do. */
   migrationMissing?: number;
+  /** FLF-507: cờ đỏ đang mở (BE tính) — liệt kê trong thẻ "chưa gửi duyệt / phát hành được" kèm lối tạo CR từng cờ. */
+  redFlags?: Flag[];
 }
+
+/** Chip mã CR / loại thay đổi: không xuống dòng (trước đây "CR-001" gãy thành hai dòng ở panel hẹp). */
+const CHIP = "shrink-0 whitespace-nowrap px-2 py-0.5 rounded-[6px] text-caption font-bold";
+
+/** Một nhóm mục của gói (CR, thay đổi hệ thống): nhãn nhỏ kèm số mục, danh sách bên dưới. */
+function PackageGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h4 className="text-caption font-bold text-[#8A867E]">{title}</h4>
+      {children}
+    </div>
+  );
+}
+
+/** Một mục của gói: thẻ phẳng, dòng trên chip + tiêu đề (cắt một dòng, đủ chữ ở tooltip), dòng dưới người ghi (tên + email). */
+function PackageRow({ chip, title, person }: { chip: ReactNode; title: string; person: ReactNode }) {
+  return (
+    <li className="flex flex-col gap-1 rounded-[10px] bg-white px-3 py-2.5">
+      <div className="flex min-w-0 items-start gap-2">
+        {chip}
+        <span className="min-w-0 flex-1 line-clamp-2 text-body text-[#191817]" title={title}>
+          {title}
+        </span>
+      </div>
+      <div className="flex min-w-0 text-caption text-[#6B6862]">{person}</div>
+    </li>
+  );
+}
+
+/** Số cờ đỏ hiện trong thẻ chặn; phần còn lại xem ở danh sách cờ phía trên panel. */
+const BLOCKER_FLAGS_SHOWN = 5;
 
 const REASON_MIN = 10;
 
@@ -36,9 +67,10 @@ const REASON_MIN = 10;
  * BA **gửi Lead duyệt cả gói** (cờ đỏ = 0) ⇒ bản nháp khoá; Lead **duyệt cả gói** (= phát hành số chính) hoặc **yêu cầu
  * sửa** kèm lý do ⇒ mở khoá. Lead tự làm thì phát hành thẳng từ đây. Không duyệt từng CR.
  */
-export default function ReviewPackagePanel({ projectId, role, onChanged, refreshToken = 0, crInProgress = null, migrationMissing = 0 }: ReviewPackagePanelProps) {
+export default function ReviewPackagePanel({ projectId, role, onChanged, refreshToken = 0, migrationMissing = 0, redFlags = [] }: ReviewPackagePanelProps) {
   const t = useTranslations("mode1.reviewPackage");
   const L = useMode1Labels();
+  const flagCrHref = useFlagCrHref(projectId);
   const [pkg, setPkg] = useState<ReviewPackage | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<"submit" | "changes" | "release" | null>(null);
@@ -46,6 +78,8 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
   const [blockingFlags, setBlockingFlags] = useState<Flag[]>([]);
   const [asking, setAsking] = useState<"changes" | "release" | null>(null);
   const [reason, setReason] = useState("");
+  // FLF-492: AI viết gọn mô tả dòng CR trong Record of Changes khi phát hành — mặc định tắt
+  const [conciseRecord, setConciseRecord] = useState(false);
 
   const reload = useCallback(
     () =>
@@ -74,6 +108,7 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
       await fn(spine.data?.spine_version ?? 0);
       setAsking(null);
       setReason("");
+      setConciseRecord(false);
       await reload();
       onChanged();
     } catch (err) {
@@ -90,31 +125,34 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
 
   const isLead = role === "lead";
   const canSubmit = (role === "lead" || role === "analyst") && pkg.status !== "pending";
-  const count = pkg.change_requests.length;
+  const systemChanges = pkg.system_changes ?? [];
+  // FLF-466: thay đổi hệ thống (đổi mẫu, vẽ lại màn) cũng là nội dung của gói: gói chỉ có mục này vẫn gửi / phát hành được
+  const count = pkg.change_requests.length + systemChanges.length;
   const pending = pkg.status === "pending";
+  // CR đang soạn ở khung chat chưa nằm trong bản nháp nên không chặn gửi / phát hành (business-flow §3.2 C-7); chỉ cờ đỏ chặn
   const submitBlocked =
-    crInProgress !== null
-      ? crInProgress
-        ? t("blockedEditing", { crId: crInProgress })
-        : t("blockedEditingNew")
-      : count === 0
-        ? t("blockedEmpty")
-        : migrationMissing > 0
-          ? t("blockedMigrationMissing", { count: migrationMissing })
-          : pkg.red_open > 0
+    count === 0
+      ? t("blockedEmpty")
+      : migrationMissing > 0
+        ? t("blockedMigrationMissing", { count: migrationMissing })
+        : pkg.red_open > 0
           ? t("blockedRed", { count: pkg.red_open })
           : null;
   const migrationBlock = migrationMissing > 0 ? t("blockedMigrationMissing", { count: migrationMissing }) : null;
   // Gói đang chờ duyệt không có `submitBlocked` nhưng vẫn không duyệt được khi còn mục thiếu
   const shownBlock = submitBlocked ?? (pending && isLead ? migrationBlock : null);
+  // FLF-507: lý do chặn là thẻ đặt TRÊN nút (trước đây là một dòng chữ nhỏ dưới nút, dễ bỏ qua). Gói rỗng không phải lỗi ⇒ chỉ ghi chú.
+  const showBlocker = shownBlock !== null && count > 0 && asking === null && (canSubmit || isLead);
+  const blockerFlags = migrationMissing === 0 && pkg.red_open > 0 ? redFlags : [];
   const btn = "px-3 py-1.5 rounded-[10px] text-body font-bold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
 
   return (
     <section className="flex flex-col gap-2.5" aria-label={t("aria")}>
-      <div className="flex items-center justify-between gap-2">
+      {/* Panel hẹp ⇒ pill trạng thái xuống dòng chứ không bị ép/cắt ở mép phải */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-extrabold text-[#191817] text-body">{t("title")}</h3>
         <span
-          className={`px-2 py-0.5 rounded-full text-caption font-bold ${
+          className={`shrink-0 whitespace-nowrap px-2 py-0.5 rounded-full text-caption font-bold ${
             pending ? "bg-[#F2F1FB] text-[#554DB0]" : pkg.status === "changes_requested" ? "bg-[#FDEDED] text-[#B03030]" : "bg-[#F0EEEA] text-[#4B4842]"
           }`}
         >
@@ -134,19 +172,58 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
           {t("changesRequestedNote", { reason: pkg.submission.reason })}
         </p>
       )}
+      {/* FLF-480 (B13): lý do các vòng "Yêu cầu sửa" trước lần gửi lại hiện tại — trước đây mất khi gửi lại. */}
+      {pkg.rounds.length > 0 && (
+        <details className="text-body text-[#8A867E]">
+          <summary className="cursor-pointer select-none font-semibold text-[#4B4842]">{t("previousRounds", { count: pkg.rounds.length })}</summary>
+          <ul className="list-disc pl-4 mt-1 flex flex-col gap-1">
+            {pkg.rounds.map((round, i) => (
+              <li key={i}>{round.reason ? t("previousRoundReason", { reason: round.reason }) : null}</li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {count > 0 ? (
-        <ul className="flex flex-col gap-1" aria-label={t("listAria")}>
-          {pkg.change_requests.map((cr) => (
-            <li key={cr.cr_id} className="flex items-center gap-2 text-body">
-              <Link href={crHref(projectId, cr.cr_id)} scroll={false} className="px-1.5 py-0.5 rounded bg-[#F0EEEA] text-[#4B4842] font-semibold hover:bg-[#E4E1DC]">
-                {cr.cr_id}
-              </Link>
-              <span className="truncate text-[#191817]">{L.humanizeText(cr.title)}</span>
-              <span className="ml-auto text-caption text-[#8A867E] whitespace-nowrap">{cr.requester}</span>
-            </li>
-          ))}
-        </ul>
+        <>
+        {pkg.change_requests.length > 0 && (
+          <PackageGroup title={t("crGroupTitle", { count: pkg.change_requests.length })}>
+            <ul className="flex flex-col gap-1.5" aria-label={t("listAria")}>
+              {pkg.change_requests.map((cr) => (
+                <PackageRow
+                  key={cr.cr_id}
+                  chip={
+                    <Link href={crHref(projectId, cr.cr_id)} scroll={false} className={`${CHIP} bg-[#F2F1FB] text-[#554DB0] hover:bg-[#E6E3F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A62C4]`}>
+                      {cr.cr_id}
+                    </Link>
+                  }
+                  title={L.humanizeText(cr.title)}
+                  person={<PersonName name={cr.created_by_name} email={cr.created_by_email} fallback={cr.requester} />}
+                />
+              ))}
+            </ul>
+          </PackageGroup>
+        )}
+        {pkg.tracked_unavailable_reason && (
+          <p role="note" className="text-caption text-[#8A867E]">
+            {t(`trackedUnavailable.${pkg.tracked_unavailable_reason}`)}
+          </p>
+        )}
+        {systemChanges.length > 0 && (
+          <PackageGroup title={t("systemChanges.titleCount", { count: systemChanges.length })}>
+            <ul className="flex flex-col gap-1.5" aria-label={t("systemChanges.aria")}>
+              {systemChanges.map((sc) => (
+                <PackageRow
+                  key={sc.ref}
+                  chip={<span className={`${CHIP} bg-[#F0EEEA] text-[#4B4842]`}>{t(`systemChanges.type.${sc.type}`)}</span>}
+                  title={L.humanizeText(sc.summary)}
+                  person={<PersonName name={sc.created_by_name} email={sc.created_by_email} />}
+                />
+              ))}
+            </ul>
+          </PackageGroup>
+        )}
+        </>
       ) : (
         <p className="text-body text-[#8A867E]">{t("empty")}</p>
       )}
@@ -170,7 +247,7 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
             {t("reasonLabel", { min: REASON_MIN })}
           </label>
           <textarea id="pkg-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className="w-full px-3 py-2 rounded-[8px] bg-white border border-[#ECEAE5] text-body outline-none resize-none" />
-          <div className="flex gap-2 justify-end">
+          <div className="flex flex-wrap gap-2 justify-end">
             <button type="button" onClick={() => setAsking(null)} disabled={busy !== null} className={`${btn} border border-[#ECEAE5] bg-white text-[#4B4842]`}>
               {t("cancel")}
             </button>
@@ -189,14 +266,21 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
       {asking === "release" && (
         <div className="flex flex-col gap-2 bg-[#F2F1FB] border border-[#DCD8F0] rounded-[10px] p-3 text-body text-[#554DB0]">
           <p>{t("confirmReleaseQuestion", { version: pkg.next_version ?? "", count })}</p>
-          <div className="flex gap-2 justify-end">
-            <button type="button" onClick={() => setAsking(null)} disabled={busy !== null} className={`${btn} border border-[#DCD8F0] bg-white text-[#4B4842]`}>
+          <label className="flex items-start gap-2 text-body text-[#4B4842] cursor-pointer">
+            <input type="checkbox" checked={conciseRecord} disabled={busy !== null} onChange={(e) => setConciseRecord(e.target.checked)} className="mt-1 cursor-pointer" />
+            <span>
+              {t("conciseRecord")}
+              <span className="block text-caption text-[#8A867E]">{t("conciseRecordHint", { credits: pkg.concise_record_credits ?? 0 })}</span>
+            </span>
+          </label>
+          <div className="flex flex-wrap gap-2 justify-end">
+            <button type="button" onClick={() => { setAsking(null); setConciseRecord(false); }} disabled={busy !== null} className={`${btn} border border-[#DCD8F0] bg-white text-[#4B4842]`}>
               {t("cancel")}
             </button>
             <button
               type="button"
-              disabled={busy !== null || (!pending && crInProgress !== null)}
-              onClick={() => void run("release", (v) => releaseDocument(projectId, v))}
+              disabled={busy !== null}
+              onClick={() => void run("release", (v) => (conciseRecord ? releaseDocument(projectId, v, { concise_record: true }) : releaseDocument(projectId, v)))}
               className={`${btn} bg-[#6A62C4] text-white`}
             >
               {busy === "release" ? t("releasing") : t("confirmRelease")}
@@ -204,6 +288,34 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
           </div>
         </div>
       )}
+
+      {showBlocker && (
+        <div role="status" className="flex flex-col gap-2 rounded-[12px] border border-[#F2CACA] bg-[#FDF3F3] p-3">
+          <p className="flex items-center gap-1.5 text-body font-bold text-[#8A2B2B]">
+            <AlertTriangle aria-hidden size={16} className="shrink-0" />
+            {t("blockedTitle")}
+          </p>
+          <p className="text-body text-[#5E3A3A] leading-relaxed">{shownBlock}</p>
+          {blockerFlags.length > 0 && (
+            <ul className="flex flex-col gap-1" aria-label={t("blockedFlagsAria")}>
+              {blockerFlags.slice(0, BLOCKER_FLAGS_SHOWN).map((f) => (
+                <li key={f.id} className="flex items-start gap-2 rounded-[8px] bg-white/70 px-2 py-1.5">
+                  <span className="min-w-0 flex-1 text-caption text-[#33312D] line-clamp-2" title={L.humanizeText(f.message)}>
+                    {L.humanizeText(f.message)}
+                  </span>
+                  <Link href={flagCrHref(f)} className="shrink-0 text-caption font-bold text-[#6A62C4] hover:underline">
+                    {t("createCr")}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          {blockerFlags.length > BLOCKER_FLAGS_SHOWN && (
+            <p className="text-caption text-[#8A4141]">{t("blockedFlagsMore", { count: blockerFlags.length - BLOCKER_FLAGS_SHOWN })}</p>
+          )}
+        </div>
+      )}
+      {shownBlock !== null && count === 0 && asking === null && (canSubmit || isLead) && <p className="text-caption text-[#8A867E]">{shownBlock}</p>}
 
       {asking === null && (
         <div className="flex flex-wrap gap-2">
@@ -215,7 +327,10 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
               onClick={() => void run("submit", (v) => submitReviewPackage(projectId, v))}
               className={`${btn} btn-gradient-primary text-white`}
             >
-              {busy === "submit" ? t("sending") : pkg.status === "changes_requested" ? t("resubmit") : t("submit")}
+              <span className="inline-flex items-center gap-1.5">
+                {submitBlocked !== null && <Lock aria-hidden size={14} />}
+                {busy === "submit" ? t("sending") : pkg.status === "changes_requested" ? t("resubmit") : t("submit")}
+              </span>
             </button>
           )}
           {isLead && pending && (
@@ -242,12 +357,14 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
               onClick={() => setAsking("release")}
               className={`${btn} border border-[#DCD8F0] bg-white text-[#554DB0]`}
             >
-              {t("releaseDirect")}
+              <span className="inline-flex items-center gap-1.5">
+                {submitBlocked !== null && <Lock aria-hidden size={14} />}
+                {t("releaseDirect")}
+              </span>
             </button>
           )}
         </div>
       )}
-      {shownBlock && asking === null && (canSubmit || isLead) && <p className="text-body text-[#8A6D1F]">{shownBlock}</p>}
     </section>
   );
 }

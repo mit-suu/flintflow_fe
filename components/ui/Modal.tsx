@@ -13,12 +13,14 @@ interface ModalProps {
   children: React.ReactNode;
   /** `lg` cho dialog chứa lưới thẻ (chọn source mode); `xl` cho màn làm việc trong popup (gap report, change request mode 1). */
   size?: "md" | "lg" | "xl";
+  /** Việc không huỷ được đang chạy (vd ký baseline): tắt nút X, Esc và bấm nền để người dùng không tưởng là đã huỷ. */
+  locked?: boolean;
 }
 
 /** Các hộp đang mở, mở sau nằm cuối: hộp chồng lên hộp khác (xác nhận, chọn mẫu) thì Esc chỉ đóng hộp trên cùng. */
 const openStack: string[] = [];
 
-export default function Modal({ open, onClose, title, children, size = "md" }: ModalProps) {
+export default function Modal({ open, onClose, title, children, size = "md", locked = false }: ModalProps) {
   const t = useTranslations("app.common");
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -36,11 +38,11 @@ export default function Modal({ open, onClose, title, children, size = "md" }: M
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && openStack[openStack.length - 1] === titleId) onClose();
+      if (e.key === "Escape" && !locked && openStack[openStack.length - 1] === titleId) onClose();
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose, titleId]);
+  }, [open, onClose, titleId, locked]);
 
   if (!open) return null;
 
@@ -48,7 +50,7 @@ export default function Modal({ open, onClose, title, children, size = "md" }: M
   return createPortal(
     <div
       className="fixed inset-0 bg-inverse-surface/40 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-      onClick={onClose}
+      onClick={locked ? undefined : onClose}
     >
       <div
         ref={dialogRef}
@@ -65,7 +67,7 @@ export default function Modal({ open, onClose, title, children, size = "md" }: M
           <h2 id={titleId} className="font-extrabold text-on-surface text-subtitle">
             {title}
           </h2>
-          <IconButton icon="close" label={t("close")} onClick={onClose} />
+          <IconButton icon="close" label={t("close")} onClick={onClose} disabled={locked} />
         </div>
         {children}
       </div>

@@ -125,6 +125,8 @@ const reviewPackage = () => {
     red_open: S().redFlags,
     submission: sub,
     spine_version: S().spineVersion,
+    // FLF-480 (B13): lý do các vòng "Yêu cầu sửa" trước lần gửi lại hiện tại, mới nhất trước.
+    rounds: S().rounds,
   };
 };
 const latestBlocks = (): DocBlock[] => S().blocks.get(latestVersion() ?? "") ?? [];
@@ -579,6 +581,8 @@ export const mode1Handlers = [
     delete mode1Extractions[String(params.documentId)];
     return ok({ deleted: true });
   })),
+  // FLF-449 #31d: tài liệu mock ngắn ⇒ một lô
+  http.get(api("/projects/:projectId/documents/:documentId/extract/estimate"), mode1(() => ok({ batches: 1, credits: 1, cost_per_batch: 1 }))),
   http.get(api("/projects/:projectId/documents/:documentId/extract"), mode1(({ params }) => ok(mode1Extractions[String(params.documentId)] ?? null))),
   http.post(api("/projects/:projectId/documents/:documentId/extract"), mode1(({ params }) => {
     const doc = mode1Docs.find((d) => d._id === params.documentId);
@@ -759,7 +763,10 @@ export const mode1Handlers = [
       return ok({
         import: S().importDoc,
         profile: S().profile,
-        extraction: { sections: S().sections, review_fields: S().reviewFields.filter((f) => !f.confirmed) },
+        extraction: {
+          sections: S().sections,
+          needs_review_count: S().reviewFields.length,
+        },
         blocks_count: S().blocks.get("0.1")?.length ?? 0,
         credit_estimate: creditEstimate(),
       });
@@ -813,26 +820,6 @@ export const mode1Handlers = [
       }
       if (!S().extractRunning) startExtraction();
       return ok({ import: doc, sections: S().sections });
-    }),
-  ),
-
-  // #7 Xác nhận field độ tin thấp
-  http.patch(
-    api("/projects/:projectId/import/fields"),
-    mode1(async ({ request }) => {
-      const doc = S().importDoc;
-      if (!doc) return fail(404, "IMPORT_NOT_FOUND", "Chưa upload file");
-      if (doc.status !== "fields_review") return invalidImportState("baselining");
-      const body = await readJson(request);
-      const fields = (body.fields as { path: string; confirmed: boolean; edited_value?: unknown }[] | undefined) ?? [];
-      if (!fields.length && !body.confirm_all) return fail(400, "VALIDATION_ERROR", "Cần ít nhất một field hoặc confirm_all");
-      for (const f of fields) {
-        const target = S().reviewFields.find((r) => r.path === f.path);
-        if (target) Object.assign(target, { confirmed: true, ...(f.edited_value !== undefined ? { edited_value: f.edited_value } : {}) });
-      }
-      if (body.confirm_all) for (const r of S().reviewFields) r.confirmed = true;
-      if (S().reviewFields.every((r) => r.confirmed)) setImportStatus("baselining");
-      return ok({ import: doc });
     }),
   ),
 
@@ -933,6 +920,13 @@ export const mode1Handlers = [
           { block_id: "B0010", change: "modified" as const, before: "NFR-P02: The system responds quickly under load.", after: "NFR-P02: 95% of requests respond within 2 seconds." },
           { block_id: null, change: "added" as const, after: "NFR-P03: The system supports 500 concurrent learners." },
         ],
+        // FLF-457
+        before_baseline: false,
+        no_stamp: false,
+        heading_match: 1,
+        suggest_reference: false,
+        stale: null,
+        markup: [],
       };
       S().reuploads.push(diff);
       return ok(diff, 201);
@@ -1406,6 +1400,9 @@ export const mode1Handlers = [
       if (S().submission?.status === "pending") return fail(409, "PACKAGE_ALREADY_SUBMITTED", "Gói thay đổi đang chờ Lead duyệt — không gửi lại được.");
       if (pendingCrIds().length === 0) return fail(409, "PACKAGE_EMPTY", "Chưa có thay đổi nào được ghi vào bản nháp.");
       if (S().redFlags > 0) return fail(422, "RELEASE_RED_FLAGS_OPEN", `Còn ${S().redFlags} cờ đỏ — xử lý qua change request rồi gửi duyệt`, { flags: [redFlag()] });
+      // FLF-480 (B13): submission "rejected" đang hiệu lực sắp bị ghi đè ⇒ dồn vào `rounds` trước khi mất, như BE dựng từ change log.
+      const prev = S().submission;
+      if (prev?.status === "rejected" && prev.decided_by && prev.decided_at) S().rounds = [{ decided_by: prev.decided_by, decided_at: prev.decided_at, reason: prev.reason }, ...S().rounds];
       S().spineVersion += 1;
       S().submission = { status: "pending", submitted_by: MODE1_USER_ID, submitted_at: now(), spine_version: S().spineVersion, decided_by: null, decided_at: null, reason: null, rejection_comment_ids: [] };
       return ok(reviewPackage());

@@ -81,6 +81,26 @@ export interface PreviewResult {
   notes?: string;
   /** Hoà giải: không có gì cần đổi — xác nhận nguyên trạng để gỡ cờ "đã cũ" (BUG-16). */
   no_change?: boolean;
+  /** FLF-493 (hoà giải): mục lô sẽ xoá (quy tắc, validation, phần tử…) — hộp xem trước nêu rõ, vẫn cho áp. */
+  removed_items?: { path: string; label: string }[];
+  /** AI cảnh báo yêu cầu không hợp lý — không bao giờ tự ghi; "Vẫn làm" gửi `preview_id` như xác nhận thường. */
+  warning?: string;
+  /** Cờ đỏ mới mà bản sửa này sẽ mở (chặn baseline). */
+  predicted_red_flags?: PredictedRedFlag[];
+  /** Giả định BE đã ghi vào Spine; lời trả lời (`notes`) đã nói inline, UI không làm hộp riêng. */
+  assumptions?: { statement: string; statement_vi?: string }[];
+  /** Đã ghi luôn theo mức duyệt (không còn `preview_id`); hoàn tác bằng `POST /undo`. */
+  auto_applied?: true;
+  applied_version?: number;
+  /** Vì sao vẫn chờ xác nhận. */
+  confirm_reason?: string;
+}
+
+export interface PredictedRedFlag {
+  rule_id: string;
+  section_id: string;
+  target_id: string | null;
+  message: string;
 }
 
 /** `POST /projects/:id/changes`, `/undo`, `/reconcile`. */
@@ -127,14 +147,35 @@ export interface StepsResponse {
   steps: StepSummary[];
 }
 
-/** Một lựa chọn của thẻ hỏi (theo AskUserQuestion). "Khác…" không nằm ở đây — FE tự thêm. */
-export interface QuestionOption {
+/**
+ * Một phương án (FLF-449 N1, `OptionAnalysis` của BE): dùng cho thẻ hỏi và các chỗ AI đưa phương án khác (cờ nghi sai
+ * nghiệp vụ, mục Suy ra). `pros` / `cons` / `risks` thiếu = rỗng.
+ */
+export interface OptionAnalysis {
   label: string;
   /** Chọn phương án này được/mất gì. */
   description?: string;
   /** Bản so sánh monospace (bố cục màn, cấu trúc bảng). */
   preview?: string;
+  /** Ưu. */
+  pros?: string[];
+  /** Nhược. */
+  cons?: string[];
+  /** Rủi ro / giả định đi kèm. */
+  risks?: string[];
+  /** Phương án được khuyến nghị. Run-state cũ không có cờ mà chỉ có đuôi "(Khuyến nghị)" trên `label`. */
+  recommended?: boolean;
 }
+
+/** Bộ phương án: khuyến nghị là tuỳ chọn (03 #3), có thì kèm lý do. */
+export interface OptionSet {
+  options: OptionAnalysis[];
+  recommendation_reason?: string;
+  evidence?: { quote: string; para_id?: string; source: "document" | "brief" | "srs" };
+}
+
+/** Một lựa chọn của thẻ hỏi (theo AskUserQuestion). "Khác…" không nằm ở đây — FE tự thêm. */
+export type QuestionOption = OptionAnalysis;
 
 /**
  * Câu hỏi trong `answer_needed` / run-state. Không có `options` ⇒ câu mở, trả lời bằng ô chat.
@@ -149,6 +190,8 @@ export interface Question {
   multiple?: boolean;
   /** Câu mở đã hỏi ngay trong lời AI (`reply`) — không render thành thẻ/dòng riêng, nhưng vẫn trả lời được bằng ô chat. */
   inline?: boolean;
+  /** FLF-449: vì sao khuyến nghị phương án có `recommended` — hiện ở khối "Vì sao khuyến nghị". */
+  recommendation_reason?: string;
 }
 
 export type PipelineErrorCode =
@@ -169,6 +212,8 @@ export type PipelineErrorCode =
   | "REGENERATE_LIMIT"
   | "CALL_LIMIT"
   | "STEP_NOT_RUNNABLE"
+  | "CREDIT_ACK_REQUIRED"
+  | "NO_CREDIT_ACK_PENDING"
   | "NO_WORKING_DRAFT"
   | "INVARIANT_VIOLATION"
   | "OP_INVALID"
@@ -245,7 +290,7 @@ export type StepEvent =
   | { type: "answer_received"; step_id: string; count: number }
   | { type: "draft"; step_id: string; attempt: number }
   | { type: "draft_retry"; step_id: string; attempt: number; max: number; reason_vi: string }
-  | { type: "stage"; step_id: string; stage: RunStage; label_vi: string; detail_vi?: string; batch?: { i: number; n: number }; est_ms?: number }
+  | { type: "stage"; step_id: string; stage: RunStage; label_vi: string; detail_vi?: string; batch?: { i: number; n: number }; est_ms?: number; section_ids?: string[] }
   | { type: "heartbeat"; step_id: string; stage: RunStage; elapsed_ms: number }
   | {
       type: "ops_applied";
@@ -317,11 +362,21 @@ export interface RunState {
 /** GET /projects/:id/run-estimate (FLF-332) — ước tính credit cho lượt chạy liền sắp tới, trước khi gọi AI. */
 export interface RunEstimateUnit {
   unit: string;
+  /** FLF-485 (#18): tên người dùng đọc được (tên màn / "Chức năng không có màn" / nhãn giai đoạn); BE cũ không trả. */
+  label?: string;
   steps: number;
   ai_steps: number;
   interview_credits: number;
+  /** Cận trên (= `credits_max` khi BE mới). */
   credits: number;
+  /** FLF-485: cận dưới / cận trên; BE cũ không trả ⇒ coi như bằng `credits`. */
+  credits_min?: number;
+  credits_max?: number;
+  /** Khoảng số màn, chỉ có ở đơn vị S-5 ước tính (chưa có danh sách màn). */
+  screens?: { min: number; max: number };
 }
+
+export type ScreenEstimateBasis = "screens" | "use_cases" | "brief" | "default";
 
 export interface RunEstimate {
   scope: "unit" | "all";
@@ -329,9 +384,51 @@ export interface RunEstimate {
   units: RunEstimateUnit[];
   steps_total: number;
   ai_steps_total: number;
+  /** Cận trên (BE mới) — số an toàn cho client cũ. */
   credits_total: number;
+  credits_min?: number;
+  credits_max?: number;
+  /** `screens` = đã có màn (chính xác); còn lại là khoảng đoán; null khi lượt không đi qua vòng màn hình. */
+  screen_estimate?: { min: number; max: number; basis: ScreenEstimateBasis } | null;
   /** `balance − reserved` của ví org; null khi không xác định được ví. */
   available_credits: number | null;
+  /** FLF-466: lần báo credit đang tính; vắng / null ⇒ ước tính chạy liền như cũ. */
+  scope_kind?: CreditAckScope | null;
+  /** FLF-466: sau Approve Brief, số màn mới là dải ước tính (số chốt có ở S-4.1). */
+  screen_range?: ScreenRange | null;
+  /** FLF-466: lần báo đang chờ xác nhận (lưu ở BE nên reload vẫn thấy). */
+  ack_required?: CreditAckRequired | null;
+}
+
+/** FLF-466: các lần báo credit theo số màn — sau Approve Brief, sau chốt danh sách màn (S-4.1), sau thêm màn. */
+export type CreditAckScope = "after_brief" | "screens_locked" | "screens_added" | "reference_documents";
+
+export interface CreditAckRequired {
+  scope: CreditAckScope;
+  credits: number;
+  created_at: string;
+  screens?: string[];
+  /** FLF-458: `reference_documents` - số tài liệu tham khảo chờ đọc. */
+  documents?: number;
+}
+
+export interface ScreenRange {
+  min: number;
+  max: number;
+  credits_per_screen: number;
+  credits_min: number;
+  credits_max: number;
+  inputs: { goals: number; other_requirements: number; feature_notes: number; total: number };
+  /** FLF-485: căn cứ của dải — `scale_note` (ghi chú quy mô trong Brief) hoặc `inputs` (đầu vào S-1); BE cũ không trả. */
+  basis?: "scale_note" | "inputs";
+  estimated: true;
+}
+
+/** `POST /projects/:id/run-estimate/ack`. */
+export interface RunEstimateAck {
+  scope: CreditAckScope;
+  credits: number;
+  spine_version: number;
 }
 
 export type StepEventType = StepEvent["type"];
@@ -390,6 +487,10 @@ export interface GateResponse {
   spine_version: number;
   /** Sau `revision`: lời AI nói đã sửa gì (vắng khi BE không có gì để nói). */
   message_vi?: string;
+  /** FLF-489: bước vừa duyệt đã từng được chốt trước lượt này (chạy lại bước đã qua). Client không tự chạy tiếp quy trình. */
+  rerun?: boolean;
+  /** FLF-482: sau `revision`, một phần lời sửa nằm ngoài mục bước ghi được ⇒ mở Sửa tài liệu với đúng câu user gõ. */
+  route_to_change?: { instruction: string };
 }
 
 // ─── progress ────────────────────────────────────────────────────
@@ -427,9 +528,17 @@ export interface VersionResponse {
   document_revision: string;
 }
 
+/** FLF-461: chế độ 3/4 đếm mục còn cần xử lý thay vì 12 giai đoạn. */
+export interface SectionTodo {
+  remaining: number;
+  total: number;
+}
+
 /** `GET /projects/:id/progress`. */
 export interface ProgressResponse {
   readiness: Readiness;
   progress: StepProgress;
+  /** Chỉ chế độ 3/4 đang ở Luồng 2; dự án khác vắng / null. */
+  section_progress?: SectionTodo | null;
   sections: SectionProgress[];
 }

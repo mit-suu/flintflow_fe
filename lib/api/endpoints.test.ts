@@ -319,14 +319,10 @@ const cases: EndpointCase[] = [
     { method: "PATCH", body: JSON.stringify({ import_id: "i1", headings: [{ block_id: "B0007", section_id: "fixed:3.1.2" }], confirm_all: true }) },
   ],
   ["startExtraction", () => importApi.startExtraction("p1", "i1"), "/projects/p1/import/extract", post({ import_id: "i1" })],
-  [
-    "patchFields",
-    () => importApi.patchFields("p1", { import_id: "i1", fields: [{ section_id: "fixed:2.1", path: "actors[id=A02].kind", confirmed: true, edited_value: 3 }] }),
-    "/projects/p1/import/fields",
-    { method: "PATCH", body: JSON.stringify({ import_id: "i1", fields: [{ section_id: "fixed:2.1", path: "actors[id=A02].kind", confirmed: true, edited_value: 3 }] }) },
-  ],
   ["finalizeImport", () => importApi.finalizeImport("p1", "i1", 7), "/projects/p1/import/finalize", post({ import_id: "i1", base_version: 7 })],
   ["resumeImport", () => importApi.resumeImport("p1", "i1"), "/projects/p1/import/resume", post({ import_id: "i1" })],
+  ["getLayoutPreview (2.9a)", () => importApi.getLayoutPreview("p1"), "/projects/p1/import/layout-preview"],
+  ["confirmLayoutPreview (2.9a)", () => importApi.confirmLayoutPreview("p1"), "/projects/p1/import/layout-preview/confirm", { method: "POST" }],
   ["getGapReport", () => importApi.getGapReport("p1"), "/projects/p1/gap-report"],
   // ─── mode 1 v2: step-plan (#32–#33, FLF-182) ───
   ["getStepPlan", () => importApi.getStepPlan("p1"), "/projects/p1/step-plan"],
@@ -342,6 +338,7 @@ const cases: EndpointCase[] = [
   ["getVersionBlocks (mã hoá version)", () => versions.getVersionBlocks("p1", "0.2/x"), "/projects/p1/versions/0.2%2Fx/blocks"],
   ["compareVersions", () => versions.compareVersions("p1", "0.1", "0.2"), "/projects/p1/versions/compare?from=0.1&to=0.2"],
   ["releaseDocument", () => versions.releaseDocument("p1", 12), "/projects/p1/release", post({ base_version: 12 })],
+  ["releaseDocument (AI viết gọn, FLF-492)", () => versions.releaseDocument("p1", 12, { concise_record: true }), "/projects/p1/release", post({ base_version: 12, concise_record: true })],
   ["getReviewPackage", () => versions.getReviewPackage("p1"), "/projects/p1/review-package"],
   ["submitReviewPackage", () => versions.submitReviewPackage("p1", 12), "/projects/p1/review-package/submit", post({ base_version: 12 })],
   ["requestPackageChanges", () => versions.requestPackageChanges("p1", 12, "Chưa đúng ý khách hàng"), "/projects/p1/review-package/request-changes", post({ base_version: 12, reason: "Chưa đúng ý khách hàng" })],
@@ -419,6 +416,17 @@ describe("lib/api wrappers", () => {
     }
   });
 
+  it("renderDiagramsBatch gửi MỘT request với danh sách id sơ đồ (FLF-493)", async () => {
+    const { renderDiagramsBatch } = await import("./spine");
+    const signal = new AbortController().signal;
+    await renderDiagramsBatch("p1", ["D19", "D21"], signal);
+    expect(apiCall).toHaveBeenCalledTimes(1);
+    const [path, init] = vi.mocked(apiCall).mock.calls[0];
+    expect(path).toBe("/projects/p1/diagrams/render");
+    expect(JSON.parse(init?.body as string)).toEqual({ diagram_ids: ["D19", "D21"], force: true });
+    expect(init?.signal).toBe(signal);
+  });
+
   it("uploadProjectDocument gửi file qua FormData", async () => {
     const file = new File(["nội dung"], "brief.md", { type: "text/markdown" });
 
@@ -436,6 +444,13 @@ describe("lib/api wrappers", () => {
     expect(apiCall).toHaveBeenCalledWith("/projects/p1/run-estimate?scope=all&from=S-1");
     await pipeline.getRunEstimate("p1");
     expect(apiCall).toHaveBeenCalledWith("/projects/p1/run-estimate");
+    await pipeline.getRunEstimate("p1", { scope_kind: "after_brief" });
+    expect(apiCall).toHaveBeenCalledWith("/projects/p1/run-estimate?scope_kind=after_brief");
+  });
+
+  it("ackRunEstimate POST /run-estimate/ack (FLF-466)", async () => {
+    await pipeline.ackRunEstimate("p1");
+    expect(apiCall).toHaveBeenCalledWith("/projects/p1/run-estimate/ack", { method: "POST" });
   });
 
   it("runStep mở luồng SSE của step", async () => {

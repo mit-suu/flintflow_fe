@@ -22,6 +22,8 @@ interface TargetPickerProps {
   preselect: MigrationTargetQuery | null;
   /** Mẫu dự án đang theo trước lần đổi gần nhất — lối tắt "quay về". */
   previous: PreviousTemplate | null;
+  /** Mẫu trước của lần đổi gần nhất là mẫu chuẩn FlintFlow ⇒ "Quay về mẫu trước" bắt đầu bằng đích `standard`. */
+  previousStandard?: boolean;
   /** Mẫu + bản dự án đang theo — không cho chọn lại đúng bản đó (BE trả `409 TEMPLATE_MIGRATION_SAME_TEMPLATE`). */
   current?: Pick<TemplateCurrent, "template_id" | "version"> | null;
   onStart: (input: StartMigrationInput) => void;
@@ -30,7 +32,7 @@ interface TargetPickerProps {
 const publishedVersions = (tpl: OrgTemplateSummary): number[] => tpl.versions.filter((v) => v.status === "published").map((v) => v.version);
 
 /** So khớp không phân biệt dấu / hoa thường (gõ "ngan hang" ra "Ngân hàng"). */
-const fold = (s: string) =>
+export const fold = (s: string) =>
   s
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -50,7 +52,7 @@ interface Loaded {
  * Tổ chức có thể có hàng trăm mẫu ⇒ tìm kiếm + danh sách cuộn riêng, chọn **một** mẫu (một nút chính ở dưới, không phải mỗi dòng
  * một nút). Tải danh sách lỗi hoặc tổ chức chưa có mẫu ⇒ vẫn còn đường tải file.
  */
-export default function TargetPicker({ orgId, canPublish, busy, preselect, previous, current = null, onStart }: TargetPickerProps) {
+export default function TargetPicker({ orgId, canPublish, busy, preselect, previous, previousStandard = false, current = null, onStart }: TargetPickerProps) {
   const t = useTranslations("mode1.templateMigration.picker");
   const fileRef = useRef<HTMLInputElement>(null);
   const nameId = useId();
@@ -66,6 +68,9 @@ export default function TargetPicker({ orgId, canPublish, busy, preselect, previ
   const [name, setName] = useState("");
   /** Đăng thành bản mới của họ mẫu có sẵn (`""` = họ mẫu mới, cần tên). */
   const [familyId, setFamilyId] = useState("");
+  /** Ngôn ngữ của mẫu chuẩn FlintFlow; `""` = giữ ngôn ngữ tài liệu hiện tại. */
+  const [standardLanguage, setStandardLanguage] = useState<"" | "vi" | "en">("");
+  const standardLanguageId = useId();
 
   useEffect(() => {
     if (!orgId) return;
@@ -103,6 +108,16 @@ export default function TargetPicker({ orgId, canPublish, busy, preselect, previ
   return (
     <div className="flex flex-col gap-5">
       <p className="text-body text-on-surface-variant leading-relaxed">{t("intro")}</p>
+
+      {previousStandard && !previous && (
+        <div className="rounded-card bg-surface-container-low p-4 flex flex-wrap items-center gap-3">
+          <Icon name="history" size={18} className="shrink-0 text-on-surface-muted" />
+          <p className="flex-1 min-w-[200px] text-body text-on-surface leading-relaxed">{t("previousStandard")}</p>
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => onStart({ kind: "standard" })}>
+            {t("usePrevious")}
+          </Button>
+        </div>
+      )}
 
       {previous && (
         <div className="rounded-card bg-surface-container-low p-4 flex flex-wrap items-center gap-3">
@@ -222,6 +237,31 @@ export default function TargetPicker({ orgId, canPublish, busy, preselect, previ
         )}
       </section>
 
+      {/* Mẫu chuẩn FlintFlow: luôn có, không cần thư viện của tổ chức */}
+      <section className="flex flex-wrap items-center gap-3 rounded-card bg-surface-container-low p-4" aria-label={t("standardTitle")}>
+        <div className="flex-1 min-w-[200px] flex flex-col gap-0.5">
+          <h4 className="text-body font-extrabold text-on-surface">{t("standardTitle")}</h4>
+          <p className="text-caption text-on-surface-muted leading-relaxed">{t("standardHelp")}</p>
+        </div>
+        <label htmlFor={standardLanguageId} className="flex items-center gap-2 text-caption font-bold text-on-surface-medium">
+          {t("standardLanguage")}
+          <select
+            id={standardLanguageId}
+            value={standardLanguage}
+            disabled={busy}
+            onChange={(e) => setStandardLanguage(e.target.value as "" | "vi" | "en")}
+            className="h-8 rounded-control bg-surface-container-lowest px-2 text-caption font-bold text-on-surface outline-none focus:ring-2 focus:ring-primary/30"
+          >
+            <option value="">{t("standardLanguageKeep")}</option>
+            <option value="vi">{t("standardLanguageVi")}</option>
+            <option value="en">{t("standardLanguageEn")}</option>
+          </select>
+        </label>
+        <Button size="sm" variant="secondary" loading={busy} disabled={busy} onClick={() => onStart(standardLanguage ? { kind: "standard", language: standardLanguage } : { kind: "standard" })}>
+          {t("useStandard")}
+        </Button>
+      </section>
+
       {/* Tải file là lối phụ: thu gọn để danh sách mẫu là thứ nhìn thấy trước */}
       <section className="flex flex-col gap-3 rounded-card bg-surface-container-low p-4" aria-label={t("fileTitle")}>
         <button
@@ -237,79 +277,88 @@ export default function TargetPicker({ orgId, canPublish, busy, preselect, previ
         {fileShown && (
           <>
             <p className="text-caption text-on-surface-muted leading-relaxed">{canPublish ? t("fileHelpLead") : t("fileHelpAnalyst")}</p>
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="flex flex-col gap-1">
-                <span className="text-caption font-bold text-on-surface-medium">{t("fileLabel")}</span>
-                <div className="flex items-center gap-2">
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                    hidden
-                    aria-label={t("fileLabel")}
-                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                  />
-                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => fileRef.current?.click()}>
-                    {t("chooseFile")}
-                  </Button>
-                  <span className="text-body text-on-surface-variant truncate max-w-[240px]">{file ? file.name : t("noFile")}</span>
-                </div>
+            {/* Xếp dọc theo thứ tự làm: chọn file → (Lead) đăng thư viện + tên → nút dùng file ở cuối, canh phải */}
+            <div className="flex flex-col gap-1.5">
+              <span className="text-caption font-bold text-on-surface-medium">{t("fileLabel")}</span>
+              <div className="flex items-center gap-3 rounded-control bg-surface-container-lowest px-3 py-2">
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  hidden
+                  aria-label={t("fileLabel")}
+                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                />
+                <Icon name="file" size={16} className="shrink-0 text-on-surface-muted" />
+                <span className={`min-w-0 flex-1 truncate text-body ${file ? "text-on-surface" : "text-on-surface-muted"}`} title={file?.name}>
+                  {file ? file.name : t("noFile")}
+                </span>
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => fileRef.current?.click()}>
+                  {t("chooseFile")}
+                </Button>
               </div>
-              {canPublish && (
-                <label className="inline-flex items-center gap-2 text-caption font-bold text-on-surface-variant cursor-pointer">
-                  <input type="checkbox" checked={publish} disabled={busy} onChange={(e) => setPublish(e.target.checked)} />
-                  {t("publish")}
-                </label>
-              )}
-              {canPublish && publish && usable.length > 0 && (
-                <label htmlFor={familyPickId} className="flex flex-col gap-1 text-caption font-bold text-on-surface-medium">
-                  {t("familyLabel")}
-                  <select
-                    id={familyPickId}
-                    value={familyId}
-                    disabled={busy}
-                    onChange={(e) => setFamilyId(e.target.value)}
-                    className="h-9 w-[240px] max-w-full rounded-control bg-surface-container-lowest px-2 text-body font-normal text-on-surface outline-none focus:ring-2 focus:ring-primary/30"
-                  >
-                    <option value="">{t("familyNew")}</option>
-                    {usable.map((tpl) => (
-                      <option key={tpl.id} value={tpl.id}>
-                        {t("familyNext", { name: tpl.name })}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {canPublish && publish && !familyId && (
-                <label htmlFor={nameId} className="flex flex-col gap-1 text-caption font-bold text-on-surface-medium">
-                  {t("nameLabel")}
-                  <input
-                    id={nameId}
-                    value={name}
-                    maxLength={120}
-                    disabled={busy}
-                    onChange={(e) => setName(e.target.value)}
-                    className="h-9 w-[240px] max-w-full rounded-control bg-surface-container-lowest px-3 text-body font-normal text-on-surface outline-none focus:ring-2 focus:ring-primary/30"
-                  />
-                </label>
+            </div>
+            {canPublish && (
+              <label className="inline-flex items-center gap-2 self-start text-body font-semibold text-on-surface-variant cursor-pointer">
+                <input type="checkbox" checked={publish} disabled={busy} onChange={(e) => setPublish(e.target.checked)} className="cursor-pointer" />
+                {t("publish")}
+              </label>
+            )}
+            {canPublish && publish && (
+              <div className={`grid gap-3 ${usable.length > 0 && !familyId ? "sm:grid-cols-2" : ""}`}>
+                {/* Hai cột chỉ khi có đủ ô "Đăng vào" và ô tên; còn một ô thì rộng hết khung */}
+                {usable.length > 0 && (
+                  <label htmlFor={familyPickId} className="flex flex-col gap-1.5 text-caption font-bold text-on-surface-medium">
+                    {t("familyLabel")}
+                    <select
+                      id={familyPickId}
+                      value={familyId}
+                      disabled={busy}
+                      onChange={(e) => setFamilyId(e.target.value)}
+                      className="h-9 w-full rounded-control bg-surface-container-lowest px-2 text-body font-normal text-on-surface outline-none focus:ring-2 focus:ring-primary/30"
+                    >
+                      <option value="">{t("familyNew")}</option>
+                      {usable.map((tpl) => (
+                        <option key={tpl.id} value={tpl.id}>
+                          {t("familyNext", { name: tpl.name })}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {!familyId && (
+                  <label htmlFor={nameId} className="flex flex-col gap-1.5 text-caption font-bold text-on-surface-medium">
+                    {t("nameLabel")}
+                    <input
+                      id={nameId}
+                      value={name}
+                      maxLength={120}
+                      disabled={busy}
+                      onChange={(e) => setName(e.target.value)}
+                      className="h-9 w-full rounded-control bg-surface-container-lowest px-3 text-body font-normal text-on-surface outline-none focus:ring-2 focus:ring-primary/30"
+                    />
+                  </label>
+                )}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              {publishNeedsName && (
+                <p className="mr-auto text-caption text-on-surface-muted flex items-center gap-1">
+                  <Icon name="info" size={14} />
+                  {t("nameRequired")}
+                </p>
               )}
               <Button
                 size="sm"
-                variant="secondary"
-                icon="upload"
+                iconRight="arrow-right"
                 disabled={!file || publishNeedsName}
                 loading={busy}
                 onClick={() => file && onStart({ kind: "file", file, ...(canPublish && publish ? { publish_to_org: true, ...(familyId ? { template_id: familyId } : { name: name.trim() }) } : {}) })}
               >
-                {t("useFile")}
+                {/* Bấm chỉ đọc file + lưu mẫu (đăng thư viện ngay nếu có tích) rồi sang bước xem lại; tài liệu chưa đổi */}
+                {canPublish && publish ? t("useFilePublish") : t("useFile")}
               </Button>
             </div>
-            {publishNeedsName && (
-              <p className="text-caption text-on-surface-muted flex items-center gap-1">
-                <Icon name="info" size={14} />
-                {t("nameRequired")}
-              </p>
-            )}
           </>
         )}
       </section>

@@ -18,6 +18,8 @@ export const IMPORT_STATUSES = [
   "baselining",
   /** FLF-336 I-5: file thiếu mục của cấu trúc đích ⇒ dừng ở "Kết quả đọc file", không có v0. */
   "incomplete",
+  /** FLF-453 (business-flow §3.1.2 "Rà soát phần có sẵn"): còn mục cần AI rà trước Luồng 2 — chờ xác nhận credit. */
+  "reviewing",
   /** FLF-278 trên FLF-336: chế độ 3 đi tiếp Luồng 2 — dự án sang pipeline tạo mới viết phần còn thiếu. */
   "drafting",
   "checking",
@@ -27,8 +29,11 @@ export const IMPORT_STATUSES = [
 ] as const;
 export type ImportStatus = (typeof IMPORT_STATUSES)[number];
 
-/** `paused` chỉ đặt ở hai bước gọi AI. `user`: người dùng bấm Dừng lúc đang đọc nội dung (`POST /import/pause`). */
-export type ImportPauseReason = "credits" | "resume_later" | "user";
+/**
+ * `paused` chỉ đặt ở hai bước gọi AI. `user`: người dùng bấm Dừng lúc đọc nội dung hoặc kiểm tra AI (`POST /import/pause`).
+ * `credit_notice` (FLF-454): `checking` dừng để báo lại credit bước kiểm tra AI (số thực tế lớn hơn số đã báo) — đọc số ở `credit_estimate`.
+ */
+export type ImportPauseReason = "credits" | "resume_later" | "user" | "credit_notice";
 export interface Paused<R extends string = ImportPauseReason> {
   reason: R;
   at: IsoDateTime;
@@ -81,6 +86,11 @@ export interface ImportedDocument {
   status: ImportStatus;
   preflight: { status: "accepted" | "rejected"; issues: PreflightIssue[]; document_kind?: DocumentKind | null };
   stamp: DocStamp | null;
+  /**
+   * FLF-458: file nhận lúc tạo dự án mang dấu của một project FlintFlow khác (dấu đã bị bỏ, xem `stamp`) — màn đọc khung
+   * báo "File này lấy từ dự án <tên>". `name: null` khi project gốc khác tổ chức hoặc không còn.
+   */
+  foreign_project?: { project_id: string; name: string | null } | null;
   confirmed_latest_at: IsoDateTime | null;
   paused: Paused | null;
   /** Section đang/sắp trích (I-4); resume chạy tiếp từ đây. */
@@ -237,12 +247,41 @@ export interface ReviewField {
   entity_name?: string;
 }
 
+/** Thứ AI tìm thấy trong một mục: `entity` là khoá thô (`use_cases`, `actors`…) hoặc `diagram` (names = loại sơ đồ). */
+export interface FoundGroup {
+  entity: string;
+  count: number;
+  names: string[];
+}
+
 export interface ExtractionSection {
   section_id: string;
   status: "pending" | "done" | "failed";
   fields_total: number;
   fields_needing_review: number;
   error: string | null;
+  /** AI đang đọc mục này lúc này (nhiều mục có thể cùng lúc). Thiếu (BE cũ) ⇒ coi như false. */
+  reading?: boolean;
+  /** Thứ đã tìm thấy trong mục. Thiếu (BE cũ) ⇒ rỗng. */
+  found?: FoundGroup[];
+}
+
+/** `GET /projects/:id/import/source` — chữ gốc của file theo mục, đúng thứ tự trong file. Tải một lần, không poll. */
+export interface ImportSourceBlock {
+  block_id: string;
+  kind: DocBlockKind;
+  /** Bảng: các dòng `| a | b |` nối bằng xuống dòng; ảnh: rỗng. */
+  text: string;
+}
+export interface ImportSourceSection {
+  section_id: string;
+  title: string;
+  level: number;
+  blocks: ImportSourceBlock[];
+}
+export interface ImportSourceResponse {
+  import_id: string;
+  sections: ImportSourceSection[];
 }
 
 /** Ngưỡng độ tin (BE `import.constants.ts`): mapping < 0.9 ⇒ xác nhận mapping; field < 0.8 ⇒ xác nhận field. */
@@ -256,21 +295,22 @@ export interface ConfirmLatestRequest {
   import_id: string;
 }
 
+/** FLF-460: đổi nhãn một heading - `section_id` đổi mục khớp; `scope` đưa vào / ra Ngoài phạm vi ("auto" = bỏ nhãn tay). */
+export interface MappingHeadingPatch {
+  block_id: string;
+  section_id?: string;
+  scope?: "out_of_scope" | "in_scope" | "auto";
+}
+
 export interface MappingPatchRequest {
   import_id: string;
-  headings?: { block_id: string; section_id: string }[];
+  headings?: MappingHeadingPatch[];
   tables?: { block_id: string; column_index: number; field_path: string | null }[];
   confirm_all?: boolean;
 }
 
 export interface ExtractRequest {
   import_id: string;
-}
-
-export interface FieldsPatchRequest {
-  import_id: string;
-  fields?: { section_id: string; path: string; confirmed: boolean; edited_value?: unknown }[];
-  confirm_all?: boolean;
 }
 
 export interface FinalizeRequest {
@@ -298,6 +338,11 @@ export interface CreditEstimate {
   diagram_images: number;
   /** FLF-343: lượt AI của bước kiểm tra — đã gộp vào `ai_calls` / `credits`. */
   check_calls?: number;
+  /** FLF-456: lô dịch khung (chọn ngôn ngữ khác file khi file chỉ còn khung) — đã gộp vào `ai_calls` / `credits`. */
+  translate_batches?: number;
+  /** FLF-458: tài liệu tham khảo đang chờ đọc, đọc cùng lượt Bắt đầu — đã gộp vào `ai_calls` / `credits`. */
+  reference_documents?: number;
+  reference_credits?: number;
   ai_calls: number;
   credits: number;
   available_credits: number | null;
@@ -306,7 +351,8 @@ export interface CreditEstimate {
 export interface GetImportResponse {
   import: ImportedDocument | null;
   profile: TemplateProfile | null;
-  extraction: { sections: ExtractionSection[]; review_fields: ReviewField[] };
+  /** `needs_review_count`: số chỗ sẽ thành cờ "Cần xem" trong workspace (không còn bước xác nhận sau khi đọc file). */
+  extraction: { sections: ExtractionSection[]; needs_review_count: number };
   blocks_count: number;
   credit_estimate?: CreditEstimate | null;
   /** FLF-336 I-5: có sau lần finalize đầu (kể cả khi dừng ở `incomplete`). */
@@ -315,6 +361,40 @@ export interface GetImportResponse {
   structure_preview?: StructurePreview | null;
   /** FLF-412: mục có chữ của file + lựa chọn Bỏ chữ — chỉ có trước Bắt đầu; khác ⇒ null. */
   text_sections?: TextSection[] | null;
+  /** FLF-456: ô ngôn ngữ tài liệu — `visible` chỉ khi mọi mục có chữ đã Bỏ chữ; chỉ có trước Bắt đầu. */
+  skeleton_language?: SkeletonLanguage | null;
+  /** FLF-453 (business-flow §3.1.2): chỉ có khi import ở `reviewing` — mục Code chọn cho AI rà + credit vòng rà soát. */
+  review?: ReviewEstimate | null;
+}
+
+/** FLF-453: mục cần AI rà trước Luồng 2 + credit ước tính, báo trước khi người dùng xác nhận chạy. */
+export interface ReviewEstimate {
+  section_ids: string[];
+  calls: number;
+  credits: number;
+  /** Mục chỉ được Code kiểm có chữ để AI rà, kèm credit riêng (nút "Rà soát bằng AI" từng mục). Thiếu (BE cũ) ⇒ rỗng. */
+  optional_sections?: OptionalReviewSection[];
+}
+
+export interface OptionalReviewSection {
+  section_id: string;
+  title: string;
+  calls: number;
+  credits: number;
+}
+
+/** FLF-453 `POST /import/review/section` với `confirm: true` — `reviewed: false` khi hết credit / lỗi (import đang `paused`). */
+export interface ReviewSectionResponse {
+  import: ImportedDocument;
+  section_id: string;
+  reviewed: boolean;
+}
+
+/** FLF-456: trạng thái ô EN / VI của màn đọc khung (`file` = ngôn ngữ của file, `selected` = đang chọn). */
+export interface SkeletonLanguage {
+  visible: boolean;
+  file: "en" | "vi";
+  selected: "en" | "vi";
 }
 
 /** FLF-412: vùng heading có chữ ở màn đọc khung (khoá = `block_id` của heading). */
@@ -332,7 +412,18 @@ export interface TextSection {
 export interface StructurePreview {
   summary: { present: number; missing: number; out_of_scope: number; kind: "written" | "template" };
   /** `excerpt` (P09 #15): trích đoạn chữ khách viết dưới mục (≤ 200 ký tự) — mục còn trống / import cũ ⇒ không có. */
-  sections: { section_id: string; title: string; status: TargetSectionStatus; order: number; excerpt?: string }[];
+  sections: {
+    section_id: string;
+    title: string;
+    status: TargetSectionStatus;
+    order: number;
+    excerpt?: string;
+    /** FLF-460: heading của file (khoá đổi nhãn); `uncertain` = I-3 khớp độ tin thấp (kèm `matched_title`); `scope_label` = nhãn Ngoài phạm vi người dùng đổi. */
+    block_id?: string;
+    uncertain?: boolean;
+    matched_title?: string;
+    scope_label?: "out_of_scope" | "in_scope";
+  }[];
   resolved_mode: 1 | 3 | 4;
   intent: "fixed" | "free";
   computed_at: string;
@@ -389,6 +480,34 @@ export interface ContinueFlow2Response {
   spine_version: number;
 }
 
+/** FLF-461 bước 2.9a `GET /import/layout-preview` và `POST /import/layout-preview/confirm` (chế độ 4). */
+export interface LayoutPreviewItem {
+  section_id: string;
+  title: string;
+  level: number;
+  origin: "file" | "added" | "out_of_scope";
+}
+
+export interface LayoutPreview {
+  applicable: boolean;
+  confirmed_at: IsoDateTime | null;
+  /** BF 2.9a sau 2.8-2.9: chỉ `true` khi mọi mục còn thiếu đã soạn xong; chưa `ready` thì không hiện thẻ. */
+  ready?: boolean;
+  remaining?: number;
+  sections: LayoutPreviewItem[];
+}
+
+/**
+ * FLF-453 `POST /import/review/run` — xong vòng rà soát thì giống `ContinueFlow2Response` (sang Luồng 2); lượt AI lỗi /
+ * hết credit thì trả `import` đang `paused`, vẫn `reviewing` (gọi lại endpoint này để tiếp tục).
+ */
+export type ReviewRunResponse = ContinueFlow2Response | { import: ImportedDocument };
+
+/** FLF-453 `POST /import/review/stop` — bấm Dừng khi vòng rà soát đang chạy. */
+export interface ReviewStopResponse {
+  import: ImportedDocument;
+}
+
 export interface GapLayoutRow {
   order: number;
   section_id: string;
@@ -420,11 +539,40 @@ export interface GapReport {
 
 export type BlockChange = "added" | "removed" | "modified" | "moved";
 
+export type DiffBlockKind = "paragraph" | "table" | "image" | "heading";
+
+/** Một hàng của bảng trong diff theo hàng; hàng không đổi liền nhau gộp `unchanged` (FE vẽ `⋯ n hàng`). */
+export type TableRowDiff =
+  | { change: Exclude<BlockChange, "moved">; before?: string[]; after?: string[]; cells_changed?: number[] }
+  | { change: "unchanged"; count: number; rows: string[][] };
+
+export interface TableDiff {
+  header: string[];
+  /** Chỉ khi hàng tiêu đề đổi. */
+  header_before?: string[];
+  rows: TableRowDiff[];
+}
+
 export interface BlockDiffEntry {
   block_id: string | null;
   change: BlockChange;
   before?: string;
   after?: string;
+  /** Tiêu đề mục chứa block ("" = trước heading đầu). Bản ghi cũ không có ⇒ gom vào nhóm "Khác". */
+  section?: string;
+  /** Khoá mục = đường heading ("A > B"): mục trùng tên ở hai chỗ khác nhau không bị gộp. */
+  section_key?: string;
+  kind?: DiffBlockKind;
+  /** Bảng khớp mà khác chữ ⇒ diff theo hàng. */
+  table?: TableDiff;
+}
+
+/** Số block không đổi của một mục (không trả chữ). */
+export interface DiffSectionStat {
+  title: string;
+  /** Khoá mục; thiếu ở bản ghi cũ. */
+  key?: string;
+  unchanged: number;
 }
 
 export interface BlockDiffSummary {
@@ -441,6 +589,30 @@ export interface ReuploadDiff {
   created_at: IsoDateTime;
   summary: BlockDiffSummary;
   blocks: BlockDiffEntry[];
+  /** Bản ghi cũ ⇒ []. */
+  sections?: DiffSectionStat[];
+  /** FLF-457: chưa có baseline ⇒ so với nội dung đang soạn (`against_version = "DRAFT"`), chỗ nhận thành bản sửa qua chat. */
+  before_baseline?: boolean;
+  /** FLF-457: file không có dấu version ⇒ đã so theo nội dung với bản nháp hiện tại. */
+  no_stamp?: boolean;
+  /** FLF-457: tỉ lệ heading của bản đang so tìm thấy trong file (0…1). */
+  heading_match?: number;
+  /** FLF-457: heading khớp dưới ngưỡng ⇒ gợi ý Dùng làm tham khảo. */
+  suggest_reference?: boolean;
+  /** FLF-457: dấu version của file cũ hơn bản hiện tại. */
+  stale?: { file_version: string; current_version: string } | null;
+  /** FLF-457: Track Changes / comment của người ngoài trong file, mỗi chỗ một dòng. */
+  markup?: ReuploadMarkup[];
+}
+
+/** FLF-457: một chỗ Track Changes / comment của người ngoài trong file upload lại. */
+export interface ReuploadMarkup {
+  kind: "track_change" | "comment";
+  author: string;
+  change?: "text" | "format";
+  text: string;
+  section: string;
+  location: { block_ord: number; text: string } | null;
 }
 
 /** `meta` của 422 IMPORT_FILE_REJECTED. */

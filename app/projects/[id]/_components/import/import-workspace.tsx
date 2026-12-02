@@ -11,18 +11,18 @@ import { saveBlob } from "@/lib/api/files";
 import { downloadGapReport } from "@/lib/api/import";
 import { fetchMe } from "@/lib/api/users";
 import type { User } from "@/types/user";
-import type { OrgRole } from "@/types/organization";
 import type { ImportStatus } from "@/types/import";
 import WorkspaceHeader from "../WorkspaceHeader";
 import PreflightIssues from "../mode1/PreflightIssues";
-import SaveOrgTemplateCard from "../mode1/SaveOrgTemplateCard";
 import UploadStep from "../mode1/UploadStep";
 import { useErrorText } from "../mode1/i18n";
 import { useImport } from "../../hooks/mode1/useImport";
+import { useImportSource } from "../../hooks/mode1/useImportSource";
 import { useMode1Project } from "../../hooks/mode1/useMode1Project";
 import ImportProgress from "./import-progress";
 import StructurePreview, { StructureReading } from "./structure-preview";
 import TextSections from "./text-sections";
+import SkeletonLanguage from "./skeleton-language";
 import StructureChangeNotice from "../mode1/structure-change-notice";
 import CreationProgress from "./creation-progress";
 import ImportSkeleton from "./import-skeleton";
@@ -36,8 +36,6 @@ interface ImportWorkspaceProps {
   onProjectChanged: () => void;
   /** Nhịp poll — test đặt nhỏ. */
   pollMs?: number;
-  /** Vai trò trong tổ chức: chỉ Lead lưu được mẫu lên thư viện. */
-  orgRole?: OrgRole | null;
 }
 
 /** Đọc xong — trang sắp chuyển sang workspace sửa (bản gốc 0.1) / soạn (phần còn thiếu). */
@@ -52,7 +50,7 @@ const RUN_STATUSES: readonly ImportStatus[] = ["extracting", "baselining", "chec
  * (chế độ 4, FLF-416) ⇒ soạn phần thiếu (BE đổi dự án sang luồng soạn) — trang tự chuyển sang workspace khi project đổi. File bị
  * từ chối ⇒ lý do + chọn file khác ngay tại đây.
  */
-export default function ImportWorkspace({ projectId, onProjectChanged, pollMs, orgRole }: ImportWorkspaceProps) {
+export default function ImportWorkspace({ projectId, onProjectChanged, pollMs }: ImportWorkspaceProps) {
   const t = useTranslations("workspace.import");
   const { project, credits, reload: reloadProject } = useMode1Project(projectId);
   const onChanged = useCallback(() => {
@@ -65,8 +63,13 @@ export default function ImportWorkspace({ projectId, onProjectChanged, pollMs, o
   const [pickAnother, setPickAnother] = useState(false);
   const [downloading, setDownloading] = useState<"gap" | "draft" | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [confirmSection, setConfirmSection] = useState<string | null>(null);
   const doc = imp.doc;
   const status = doc?.status ?? null;
+  // Chữ gốc của file cho khung tài liệu ở màn đọc: tải một lần khi lượt đọc chạy / đang dừng, không theo poll
+  // FLF-453: `reviewing` paused (hết credit / lỗi AI) có màn riêng (nút Tiếp tục rà soát / Dừng) — không rơi vào đây.
+  const showingProgress = !!doc && !!status && (RUN_STATUSES.includes(status) || (!!doc.paused && status !== "reviewing"));
+  const source = useImportSource(projectId, doc?.id ?? null, showingProgress);
   // File từ hộp Tạo dự án đang tải nền ⇒ hiện các bước tích dần; SRS tải xong ⇒ đọc lại lần import để mở màn đọc khung
   const uploads = useProjectUploads(projectId);
   const srsUpload = uploads?.items.find((i) => i.kind === "srs") ?? null;
@@ -144,7 +147,9 @@ export default function ImportWorkspace({ projectId, onProjectChanged, pollMs, o
         ? { label: t("badge.ready"), tone: "info" }
         : status === "incomplete"
           ? { label: t("badge.incomplete"), tone: "warning" }
-          : { label: t("badge.reading"), tone: "info" };
+          : status === "reviewing"
+            ? { label: t("badge.reviewing"), tone: "warning" }
+            : { label: t("badge.reading"), tone: "info" };
 
   const body = (() => {
     if (uploads && srsUpload && srsFailed) {
@@ -152,6 +157,34 @@ export default function ImportWorkspace({ projectId, onProjectChanged, pollMs, o
     }
     if (srsUpload && reading) return <StructureReading fileName={srsUpload.name} />;
     if (imp.loading) return <ImportSkeleton withHeader={false} label={t("loading")} />;
+    // Lần tải đầu (dự án tải SRS chưa có file): nói rõ đang ở bước nào và tải xong thì sao (chưa tốn credit) — trước đây chỉ có
+    // một ô thả file dính mép trên, người vào lại tưởng workspace hỏng
+    if (showUpload && !status) {
+      return (
+        <section aria-labelledby="import-first-upload" className="min-h-[60vh] flex flex-col justify-center gap-6">
+          <div className="flex flex-col gap-2 text-center">
+            <h1 id="import-first-upload" className="text-title font-extrabold text-on-surface">
+              {t("upload.firstTitle")}
+            </h1>
+            <p className="text-body text-on-surface-variant leading-relaxed max-w-[520px] mx-auto">{t("upload.firstBody")}</p>
+          </div>
+          <ol className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-body" aria-label={t("upload.stepsAria")}>
+            {(["upload", "structure", "read"] as const).map((step, i) => (
+              <li key={step} className={`flex items-center gap-2 ${i === 0 ? "text-on-surface font-bold" : "text-on-surface-muted"}`} aria-current={i === 0 ? "step" : undefined}>
+                <span className={`size-6 rounded-full grid place-items-center text-caption font-bold ${i === 0 ? "bg-primary text-on-primary" : "bg-surface-container-high text-on-surface-variant"}`}>{i + 1}</span>
+                {t(`upload.steps.${step}`)}
+              </li>
+            ))}
+          </ol>
+          <UploadStep
+            busy={imp.busy === "upload"}
+            title={t("upload.dropTitle")}
+            onUpload={(file) => void imp.upload(file).then(() => setPickAnother(false))}
+            onGoogleImport={(file) => void imp.uploadFromGoogle(file.id).then(() => setPickAnother(false))}
+          />
+        </section>
+      );
+    }
     if (showUpload) {
       return (
         <div className="flex flex-col gap-4">
@@ -191,18 +224,20 @@ export default function ImportWorkspace({ projectId, onProjectChanged, pollMs, o
           onDownloadGapReport={() => void download("gap")}
           onPickAnother={() => setPickAnother(true)}
           unsureKind={doc.preflight.document_kind?.kind === "unknown"}
+          foreignProject={doc.foreign_project ?? null}
           playKey={doc.id}
-          startBlocked={imp.busy === "drop"}
+          startBlocked={imp.busy === "drop" || imp.busy === "relabel" || imp.busy === "language"}
+          onRelabel={(patch) => void imp.relabel(patch)}
           textSections={<TextSections sections={imp.data?.text_sections ?? []} busy={imp.busy === "drop" || imp.busy === "start"} onChange={(keys) => void imp.setDropText(keys)} />}
-          footer={project?.template_intent === "fixed" && orgRole === "lead" ? <SaveOrgTemplateCard projectId={projectId} defaultName={doc.original_name.replace(/\.docx$/i, "")} /> : null}
+          skeletonLanguage={<SkeletonLanguage state={imp.data?.skeleton_language ?? null} busy={imp.busy === "drop" || imp.busy === "language" || imp.busy === "start"} onChange={(language) => void imp.setSkeletonLanguage(language)} />}
         />
       );
     }
-    if (doc && status && (RUN_STATUSES.includes(status) || doc.paused)) {
-      return <ImportProgress doc={doc} sections={imp.data?.extraction.sections ?? []} headings={imp.data?.profile?.heading_map} resolvedMode={structure?.resolved_mode ?? preview?.resolved_mode ?? null} fileKind={preview?.summary.kind ?? null} previewSectionIds={preview?.sections.map((x) => x.section_id) ?? null} busy={imp.busy === "resume"} onResume={() => void imp.resume()} onPause={() => void imp.pause()} pausing={imp.busy === "pause"} />;
+    if (doc && status && (RUN_STATUSES.includes(status) || (doc.paused && status !== "reviewing"))) {
+      return <ImportProgress doc={doc} sections={imp.data?.extraction.sections ?? []} headings={imp.data?.profile?.heading_map} resolvedMode={structure?.resolved_mode ?? preview?.resolved_mode ?? null} fileKind={preview ? (preview.summary.present === 0 ? "template" : "written") : null} previewSectionIds={preview?.sections.map((x) => x.section_id) ?? null} source={source.sections} creditEstimate={imp.data?.credit_estimate ?? null} needsReviewCount={imp.data?.extraction.needs_review_count ?? 0} busy={imp.busy === "resume"} onResume={() => void imp.resume()} onPause={() => void imp.pause()} pausing={imp.busy === "pause"} />;
     }
     if (status === "fields_review") {
-      // Bản ghi cũ (trước khi đọc chạy một mạch) dừng ở bước xác nhận ⇒ Tiếp tục = đọc nốt một mạch
+      // Bản ghi cũ còn dừng ở bước xác nhận (đã bỏ): Tiếp tục ⇒ BE đi thẳng tới bản gốc, chỗ chưa chắc thành cờ Cần xem
       return (
         <div className="flex flex-wrap items-center gap-3 rounded-card bg-surface-container px-4 py-3">
           <p className="flex-1 text-body text-on-surface">{t("legacy.fieldsReview")}</p>
@@ -229,16 +264,76 @@ export default function ImportWorkspace({ projectId, onProjectChanged, pollMs, o
         </div>
       );
     }
+    if (status === "reviewing") {
+      // FLF-453 (business-flow §3.1.2): Code đã rà mọi mục theo luật, không tốn credit — còn mục cần AI rà (đầu vào của
+      // phần thiếu, hoặc cờ đỏ). Báo credit trước, người dùng xác nhận mới chạy; phát hiện vào cùng danh sách cờ của
+      // workspace khi sang Luồng 2 (không có màn riêng ở đây).
+      const review = imp.data?.review ?? null;
+      const paused = doc?.paused;
+      const optional = review?.optional_sections ?? [];
+      return (
+        <div className="flex flex-col gap-3">
+          <h2 className="text-heading font-bold text-on-surface">{t("reviewExisting.title", { count: review?.section_ids.length ?? 0 })}</h2>
+          <p className="text-body text-on-surface-variant">{t("reviewExisting.body")}</p>
+          {paused?.reason === "credits" && <p className="text-body text-error">{t("reviewExisting.pausedCredits")}</p>}
+          {paused?.reason === "resume_later" && <p className="text-body text-error">{t("reviewExisting.pausedError")}</p>}
+          <p className="text-body text-on-surface-variant">
+            {review && review.credits > 0 ? t("reviewExisting.credit", { credits: review.credits }) : t("reviewExisting.creditNone")}
+          </p>
+          <div className="flex items-center gap-3">
+            <Button iconRight="arrow-right" loading={imp.busy === "review"} onClick={() => void imp.runReview().then((res) => res && "project_mode" in res && onChanged())}>
+              {paused ? t("reviewExisting.resume") : t("reviewExisting.confirm")}
+            </Button>
+            <Button variant="ghost" loading={imp.busy === "reviewStop"} disabled={imp.busy === "review"} onClick={() => void imp.stopReview()}>
+              {t("reviewExisting.stop")}
+            </Button>
+          </div>
+          {optional.length > 0 && (
+            <div className="flex flex-col gap-2 pt-2" data-testid="review-optional">
+              <h3 className="text-body font-semibold text-on-surface">{t("reviewExisting.optionalTitle")}</h3>
+              <p className="text-caption text-on-surface-variant">{t("reviewExisting.optionalBody")}</p>
+              <ul className="flex flex-col gap-1">
+                {optional.map((o) => (
+                  <li key={o.section_id} className="flex items-center justify-between gap-3">
+                    <span className="text-body text-on-surface min-w-0 truncate">{o.title}</span>
+                    {confirmSection === o.section_id ? (
+                      <span className="flex items-center gap-2 shrink-0">
+                        <span className="text-caption text-on-surface-variant">{t("reviewExisting.sectionCredit", { credits: o.credits })}</span>
+                        <Button
+                          variant="secondary"
+                          loading={imp.busy === "reviewSection"}
+                          onClick={() => void imp.runSectionReview(o.section_id).then(() => setConfirmSection(null))}
+                        >
+                          {t("reviewExisting.sectionConfirm")}
+                        </Button>
+                        <Button variant="ghost" disabled={imp.busy === "reviewSection"} onClick={() => setConfirmSection(null)}>
+                          {t("reviewExisting.sectionCancel")}
+                        </Button>
+                      </span>
+                    ) : (
+                      <Button variant="secondary" disabled={!!imp.busy} onClick={() => setConfirmSection(o.section_id)}>
+                        {t("reviewExisting.sectionRun")}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      );
+    }
     // Xong (bản gốc 0.1 / sang soạn phần thiếu): trang đang đọc lại project để chuyển workspace
     return <ImportSkeleton withHeader={false} label={t("opening")} />;
   })();
 
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-surface-container-lowest">
-      <WorkspaceHeader project={project} user={user} fallbackName={uploads?.projectName} baselineStatus={badge} onLogout={() => void logoutAndRedirect()} />
+      {/* Chưa có file ⇒ không có gì để Xem & comment / Export */}
+      <WorkspaceHeader project={project} user={user} fallbackName={uploads?.projectName} baselineStatus={badge} documentActions={!(showUpload && !status)} onLogout={() => void logoutAndRedirect()} />
       <main className="flex-1 min-h-0 overflow-y-auto ff-scroll">
         {/* Đang tải lần import / đang đọc khung / màn đọc khung: cột rộng như skeleton của trang (không bóp hẹp rồi nới ra) */}
-        <div className={`${imp.awaitingStart || reading || imp.loading || (!!doc && !!status && (RUN_STATUSES.includes(status) || !!doc.paused)) ? "max-w-[1180px]" : "max-w-[760px]"} mx-auto w-full px-4 sm:px-6 py-8 flex flex-col gap-4`}>
+        <div className={`${imp.awaitingStart || reading || imp.loading || showingProgress ? "max-w-[1180px]" : "max-w-[760px]"} mx-auto w-full px-4 sm:px-6 py-8 flex flex-col gap-4`}>
           {(imp.error || downloadError) && (
             <div role="alert" className="flex items-center gap-3 rounded-control bg-error-container text-on-error-container px-4 py-3 text-body">
               <span className="flex-1">{imp.error ?? downloadError}</span>

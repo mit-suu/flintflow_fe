@@ -5,18 +5,22 @@
 import type {
   ContinueFlow2Response,
   ExtractResponse,
-  FieldsPatchRequest,
   FinalizeResponse,
   GapReport,
   GetImportResponse,
+  ImportSourceResponse,
   ImportStateResponse,
   MappingPatchRequest,
   ReuploadDiff,
+  LayoutPreview,
+  ReviewRunResponse,
+  ReviewSectionResponse,
+  ReviewStopResponse,
   StepPlanPatchRequest,
   StepPlanResponse,
 } from "@/types/import";
 import type { RocRow } from "@/types/document";
-import { apiCall } from "./client";
+import { ApiClientError, apiCall, authFetch } from "./client";
 import { fetchFile } from "./files";
 
 const base = (projectId: string) => `/projects/${projectId}`;
@@ -49,12 +53,33 @@ export const confirmLatest = (projectId: string, importId: string) =>
 
 export const getImport = (projectId: string) => apiCall<GetImportResponse>(`${base(projectId)}/import`);
 
+/** `notModified` = 304 (`etag` gửi lên còn khớp) ⇒ giữ bản đã có. */
+export type ImportSourceResult = { notModified: true } | { notModified: false; etag: string | null; data: ImportSourceResponse };
+
+/**
+ * Chữ gốc của file theo mục cho màn đọc file. Tải một lần mỗi lần import (không đi theo poll); có `etag` cũ ⇒ gửi
+ * `If-None-Match`, BE trả 304 không kèm nội dung.
+ */
+export const getImportSource = async (projectId: string, etag?: string | null): Promise<ImportSourceResult> => {
+  const res = await authFetch(`${base(projectId)}/import/source`, etag ? { headers: { "If-None-Match": etag } } : {});
+  if (res.status === 304) return { notModified: true };
+  const json = (await res.json().catch(() => null)) as { data?: ImportSourceResponse | null; error?: { code?: string; message?: string }; meta?: Record<string, unknown> } | null;
+  if (!res.ok || json?.error || !json?.data) {
+    throw new ApiClientError(res.status, json?.error?.code ?? "UNKNOWN_ERROR", json?.error?.message ?? `HTTP ${res.status}`, json?.meta);
+  }
+  return { notModified: false, etag: res.headers.get("ETag"), data: json.data };
+};
+
 export const patchMapping = (projectId: string, body: MappingPatchRequest) =>
   apiCall<ImportStateResponse>(`${base(projectId)}/import/mapping`, { method: "PATCH", body: JSON.stringify(body) });
 
 /** FLF-412: cả tập mục chọn Bỏ chữ ở màn đọc khung (trước Bắt đầu) — BE tính lại bản sơ bộ, đọc lại `GET /import`. */
 export const setDropText = (projectId: string, importId: string, keys: string[]) =>
   apiCall<ImportStateResponse>(`${base(projectId)}/import/drop-text`, { method: "PATCH", body: JSON.stringify({ import_id: importId, keys }) });
+
+/** FLF-456: chọn ngôn ngữ tài liệu khi file chỉ còn khung (trước Bắt đầu) — BE tính lại credit, đọc lại `GET /import`. */
+export const setSkeletonLanguage = (projectId: string, importId: string, language: "en" | "vi") =>
+  apiCall<ImportStateResponse>(`${base(projectId)}/import/document-language`, { method: "PATCH", body: JSON.stringify({ import_id: importId, language }) });
 
 /**
  * Nút "Bắt đầu" (FLF-343): BE chạy một mạch I-4 ⇒ baseline 0.1 ⇒ kiểm tra. `confirmLatest` = câu "đây là bản mới nhất"
@@ -65,9 +90,6 @@ export const startExtraction = (projectId: string, importId: string, confirmLate
     method: "POST",
     body: JSON.stringify({ import_id: importId, ...(confirmLatest ? { confirm_latest: true } : {}) }),
   });
-
-export const patchFields = (projectId: string, body: FieldsPatchRequest) =>
-  apiCall<ImportStateResponse>(`${base(projectId)}/import/fields`, { method: "PATCH", body: JSON.stringify(body) });
 
 /** `recordOfChanges` (FLF-252): dòng Record of Changes đã xem/sửa ở wizard; bỏ trống ⇒ BE đọc lại từ file. */
 export const finalizeImport = (projectId: string, importId: string, baseVersion: number, recordOfChanges?: RocRow[], opts: { complete?: boolean } = {}) =>
@@ -96,6 +118,38 @@ export const pauseImport = (projectId: string, importId: string) =>
     method: "POST",
     body: JSON.stringify({ import_id: importId }),
   });
+
+/**
+ * FLF-453 (business-flow §3.1.2 "Rà soát phần có sẵn"): người dùng xác nhận credit ở `reviewing` ⇒ chạy AI rà các mục
+ * Code đã chọn rồi sang Luồng 2. Lượt AI lỗi / hết credit ⇒ trả `{ import }` đang `paused`, vẫn `reviewing` — gọi lại để
+ * tiếp tục (lượt đã trừ credit không chạy lại).
+ */
+export const runImportReview = (projectId: string, importId: string) =>
+  apiCall<ReviewRunResponse>(`${base(projectId)}/import/review/run`, {
+    method: "POST",
+    body: JSON.stringify({ import_id: importId }),
+  });
+
+/** FLF-453: người dùng đã xác nhận credit riêng của một mục chỉ được Code kiểm ⇒ AI rà đúng mục đó (vẫn `reviewing`). */
+export const runImportSectionReview = (projectId: string, importId: string, sectionId: string) =>
+  apiCall<ReviewSectionResponse>(`${base(projectId)}/import/review/section`, {
+    method: "POST",
+    body: JSON.stringify({ import_id: importId, section_id: sectionId, confirm: true }),
+  });
+
+/** Bấm Dừng khi vòng rà soát đang chạy — giữ tiến độ, lượt chưa trừ credit không chạy. */
+export const stopImportReview = (projectId: string, importId: string) =>
+  apiCall<ReviewStopResponse>(`${base(projectId)}/import/review/stop`, {
+    method: "POST",
+    body: JSON.stringify({ import_id: importId }),
+  });
+
+/** FLF-461 bước 2.9a: bố cục mới của chế độ 4 trước khi áp vào bản in. */
+export const getLayoutPreview = (projectId: string) => apiCall<LayoutPreview>(`${base(projectId)}/import/layout-preview`);
+
+/** FLF-461 bước 2.9a: xác nhận bố cục mới ⇒ bản in từ giờ áp bố cục đó. */
+export const confirmLayoutPreview = (projectId: string) =>
+  apiCall<LayoutPreview>(`${base(projectId)}/import/layout-preview/confirm`, { method: "POST" });
 
 export const getGapReport = (projectId: string) => apiCall<GapReport>(`${base(projectId)}/gap-report`);
 

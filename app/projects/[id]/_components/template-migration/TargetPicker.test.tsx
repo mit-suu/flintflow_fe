@@ -38,12 +38,12 @@ describe("TargetPicker", () => {
     renderWithIntl(<TargetPicker orgId="o1" canPublish={false} busy={false} preselect={null} previous={null} onStart={onStart} />);
     expect(await screen.findByText("bank-v3.docx · 42 mục · Bản 3 (mới nhất)")).toBeInTheDocument();
     // Chưa chọn mẫu ⇒ nút chính khoá; không còn nút ở từng dòng
-    expect(screen.getByRole("button", { name: "Đổi sang mẫu này" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Chọn mẫu này" })).toBeDisabled();
     fireEvent.click(await radio());
     expect(await radio()).toHaveAttribute("aria-checked", "true");
     fireEvent.change(screen.getByLabelText("Bản của mẫu Mẫu ngân hàng"), { target: { value: "1" } });
     expect(screen.getByText("bank-v1.docx · 30 mục · Bản 1")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Đổi sang mẫu Mẫu ngân hàng bản 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chọn mẫu Mẫu ngân hàng bản 1" }));
     expect(onStart).toHaveBeenCalledWith({ kind: "template", template_id: "t1", version: 1 });
   });
 
@@ -93,7 +93,7 @@ describe("TargetPicker", () => {
     expect(await radio()).toHaveAttribute("aria-checked", "true");
     expect(screen.getByText("Có bản mới")).toBeInTheDocument();
     expect((screen.getByLabelText("Bản của mẫu Mẫu ngân hàng") as HTMLSelectElement).value).toBe("2");
-    fireEvent.click(screen.getByRole("button", { name: "Quay về mẫu trước" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chọn lại mẫu trước" }));
     expect(onStart).toHaveBeenCalledWith({ kind: "template", template_id: "t1", version: 1 });
   });
 
@@ -104,7 +104,7 @@ describe("TargetPicker", () => {
     openFile();
     expect(screen.queryByLabelText("Đăng lên thư viện của tổ chức")).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("File mẫu (.docx)"), { target: { files: [file] } });
-    fireEvent.click(screen.getByRole("button", { name: "Dùng file này" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xem lại thay đổi" }));
     expect(onStart).toHaveBeenCalledWith({ kind: "file", file });
     unmount();
 
@@ -113,16 +113,16 @@ describe("TargetPicker", () => {
     openFile();
     fireEvent.change(screen.getByLabelText("File mẫu (.docx)"), { target: { files: [file] } });
     fireEvent.click(screen.getByLabelText("Đăng lên thư viện của tổ chức"));
-    expect(screen.getByRole("button", { name: "Dùng file này" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Đăng mẫu và xem lại thay đổi" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Tên mẫu trong thư viện"), { target: { value: "Mẫu mới" } });
-    fireEvent.click(screen.getByRole("button", { name: "Dùng file này" }));
+    fireEvent.click(screen.getByRole("button", { name: "Đăng mẫu và xem lại thay đổi" }));
     expect(onStart).toHaveBeenCalledWith({ kind: "file", file, publish_to_org: true, name: "Mẫu mới" });
 
     // Đăng thành bản mới của họ mẫu có sẵn: không cần tên, gửi template_id
     onStart.mockClear();
     fireEvent.change(await screen.findByLabelText("Đăng vào"), { target: { value: "t1" } });
     expect(screen.queryByLabelText("Tên mẫu trong thư viện")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Dùng file này" }));
+    fireEvent.click(screen.getByRole("button", { name: "Đăng mẫu và xem lại thay đổi" }));
     expect(onStart).toHaveBeenCalledWith({ kind: "file", file, publish_to_org: true, template_id: "t1" });
   });
 
@@ -131,8 +131,27 @@ describe("TargetPicker", () => {
     fireEvent.click(await radio());
     expect(screen.getByText("Đang theo")).toBeInTheDocument();
     expect(screen.getByText("Dự án đang theo bản này")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Đổi sang mẫu Mẫu ngân hàng bản 3" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Chọn mẫu Mẫu ngân hàng bản 3" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Bản của mẫu Mẫu ngân hàng"), { target: { value: "2" } });
-    expect(screen.getByRole("button", { name: "Đổi sang mẫu Mẫu ngân hàng bản 2" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Chọn mẫu Mẫu ngân hàng bản 2" })).toBeEnabled();
+  });
+  it("đích mẫu chuẩn FlintFlow: bắt đầu bằng { kind: standard }, chọn ngôn ngữ thì kèm language", async () => {
+    const onStart = vi.fn();
+    renderWithIntl(<TargetPicker orgId="o1" canPublish={false} busy={false} preselect={null} previous={null} onStart={onStart} />);
+    await radio();
+    expect(screen.queryByText(/FPT/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Chọn mẫu chuẩn" }));
+    expect(onStart).toHaveBeenLastCalledWith({ kind: "standard" });
+    fireEvent.change(screen.getByLabelText("Ngôn ngữ"), { target: { value: "en" } });
+    fireEvent.click(screen.getByRole("button", { name: "Chọn mẫu chuẩn" }));
+    expect(onStart).toHaveBeenLastCalledWith({ kind: "standard", language: "en" });
+  });
+
+  it("previous_standard ⇒ Quay về mẫu trước bắt đầu bằng { kind: standard }", async () => {
+    const onStart = vi.fn();
+    renderWithIntl(<TargetPicker orgId="o1" canPublish={false} busy={false} preselect={null} previous={null} previousStandard onStart={onStart} />);
+    await radio();
+    fireEvent.click(screen.getByRole("button", { name: "Chọn lại mẫu trước" }));
+    expect(onStart).toHaveBeenCalledWith({ kind: "standard" });
   });
 });

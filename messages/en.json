@@ -4,6 +4,15 @@
     "description": "Enterprise-grade AI-powered software specification engine"
   },
   "common": {
+    "optionAnalysis": {
+      "pros": "Pros",
+      "cons": "Cons",
+      "risks": "Risks, assumptions",
+      "whyRecommended": "Why recommended",
+      "showDetails": "Show pros and cons",
+      "hideDetails": "Hide pros and cons",
+      "detailsLabel": "Pros, cons and risks of option {label}"
+    },
     "localeSwitcher": {
       "label": "Language",
       "vi": "Tiếng Việt",
@@ -686,6 +695,18 @@
         "title": "The organization template has version {version}",
         "body": "{count, plural, one {# project is} other {# projects are}} on an older version. Open the project to update to the new template or leave it for later."
       },
+      "template_proposal_submitted": {
+        "title": "Template proposal from \"{project}\" awaits your approval",
+        "body": "{name} proposed saving the project structure as an organization template."
+      },
+      "template_proposal_approved": {
+        "title": "Your template from \"{project}\" was saved",
+        "body": "The project structure is now in the template library and the project follows it."
+      },
+      "template_proposal_rejected": {
+        "title": "Your template from \"{project}\" was not saved",
+        "body": "The project stays without a template; you can apply one later."
+      },
       "skeleton_headings_pending": {
         "title": "{count, plural, one {# section} other {# sections}} awaiting review for the skeleton template",
         "body": "Sections the BA added or named differently from the standard only enter the organization template once reviewed."
@@ -954,11 +975,15 @@
           "keep": "Keep as reference",
           "drop": "Remove this file",
           "maybeSrs": "If this is the SRS you want FlintFlow to complete, move it to the SRS slot."
-        }
+        },
+        "pdfWarning": "PDF: tables with many columns may be read out of order, and scanned PDFs have no readable text. In those cases, send a .docx instead."
       },
       "slots": {
         "drop": "Drag a file here or click to choose",
         "addMore": "Add files"
+      },
+      "google": {
+        "chosen": "Google Docs: {name}"
       },
       "orgTemplates": {
         "uploadNew": "Upload a template to the library",
@@ -1251,6 +1276,17 @@
       "submit": "Change password",
       "forgotCurrent": "Forgot your current password?",
       "forgotNote": "After resetting it you will need to sign in again.",
+      "notificationsTitle": "Notifications",
+      "approvalEmailsLabel": "Approval emails",
+      "approvalEmailsBody": "Get an email when a baseline or change package is sent to you for approval, and when your submission is approved, rejected or sent back for changes. You still see these in the app when this is off.",
+      "approvalEmailsFailed": "Could not save this setting. Please try again.",
+      "explanationStyleTitle": "How AI presents its analysis",
+      "explanationStyleBody": "Applies to every BA-style suggestion from AI: business questions, options and recommendations, KPIs, MoSCoW, gaps. It changes only the presentation, not the analysis. Saved to your account for every organization.",
+      "explanationStyleConcise": "Concise",
+      "explanationStyleConciseHint": "Only the conclusion and a one-line reason.",
+      "explanationStyleExplained": "Explained",
+      "explanationStyleExplainedHint": "Also says why a BA should ask that question or choose that option.",
+      "explanationStyleFailed": "Could not save this choice. Please try again.",
       "logoutAllTitle": "Sign out of all devices",
       "logoutAllBody": "End every session of this account, including this device. Use it if you forgot to sign out elsewhere or suspect your password has leaked. Other devices are signed out within a few minutes.",
       "logoutAllCta": "Sign out of all devices",
@@ -1399,9 +1435,10 @@
         "delete": "Delete",
         "confirmDelete": "Confirm delete",
         "templates": {
-          "help": "Each template has several versions. A Lead uploads a .docx file (or chooses “Save as organization template” on the document import screen of a customer-template project), reviews the heading mapping, then publishes it. Later projects pick the template and version in the SRS slot when created, without uploading and mapping again.",
+          "help": "Each template has several versions. A Lead uploads a .docx file, reviews the heading mapping, then publishes it; or saves a project's structure as a template (from the project itself, or when asked after signing the baseline). Later projects pick the template and version in the SRS slot when created, without uploading and mapping again.",
           "empty": "Your organization has not saved any templates yet.",
           "headingsCount": "{count, plural, one {# heading} other {# headings}}",
+          "savedFromProject": "Saved from project {project}",
           "customsCount": "{count} kept verbatim",
           "usesCount": "{count, plural, =0 {Not used yet} one {Used once} other {Used # times}}",
           "cols": {
@@ -1422,8 +1459,6 @@
           "results": "{count, plural, =0 {No results} one {# result} other {# results}}",
           "latest": "Latest: version {version}",
           "draftOnly": "Nothing published yet",
-          "skeleton": "Auto-saved skeleton",
-          "pending": "{count, plural, one {# section} other {# sections}} to review",
           "pendingHint": "Review them in the “sections to review” card of the project that produced this skeleton.",
           "newTemplate": "Upload a new template",
           "newNameLabel": "Template name",
@@ -1446,7 +1481,6 @@
           "reviewTitle": "Review mapping: {name} · version {version}",
           "contentWarning": "The template still has text in {count}/{total} sections (old content not deleted). Delete it before publishing; projects using this template drop that text by default.",
           "publish": "Publish this version",
-          "reviewPending": "Review pending sections",
           "hidePending": "Hide pending sections",
           "publishedBy": "published by {name}",
           "publishedByFormer": "published by a former member",
@@ -1464,34 +1498,48 @@
         "empty": "The template file has no headings.",
         "listLabel": "Headings of the template file"
       },
-      "pendingHeadings": {
-        "loading": "Loading the sections to review…",
-        "help": "The sections below only enter the organization template “{name}” once reviewed.",
-        "empty": "Nothing to review.",
-        "listLabel": "Sections to review",
-        "kindCustom": "Added by the BA",
-        "kindWording": "Differs from standard name",
-        "pending": "To review",
-        "decided": {
-          "keep": "Kept as is",
-          "generic": "Kept in generic form",
-          "drop": "Dropped"
+      "templateProposal": {
+        "cardTitle": "Save this structure as an organization template?",
+        "cardBody": "The structure of this baseline (headings, table columns, guidance) can become a template for your organization. Content is never saved, and every proper name below was replaced.",
+        "replacedTitle": "{count, plural, one {# item changed} other {# items changed}}",
+        "noReplaced": "No proper names were found in this template.",
+        "dropped": "Left out of the template",
+        "droppedReason": "Left out of the template: {reason}",
+        "showStructure": "Show structure ({count, plural, one {# heading} other {# headings}})",
+        "hideStructure": "Hide structure",
+        "sendToLead": "Send to Lead",
+        "saveToLibrary": "Save to library",
+        "dontSave": "Don't save",
+        "sentNotice": "This structure was sent to your Lead for approval.",
+        "savedNotice": "Saved to the template library. This project now follows that template.",
+        "declinedNotice": "Not saved. This structure will not be proposed again.",
+        "chatLabel": "What would you like to change in this proposal?",
+        "chatPlaceholder": "For example: keep the section \"Technical appendix\", turn \"Company A process\" into a blank",
+        "chatCost": "Each edit uses AI credits.",
+        "chatSend": "Send edit request",
+        "chatFailed": "Could not edit the proposal. It is unchanged, please try again.",
+        "replacedKind": {
+          "heading": "Section title",
+          "guidance": "Guidance text",
+          "column": "Column title"
         },
-        "standardTitle": "Closest standard name: {title}",
-        "choiceLabel": "Choose what to do with “{heading}”",
-        "choice": {
-          "keep": "Keep as is",
-          "generic": "Keep in generic form",
-          "drop": "Drop"
-        },
-        "genericLabel": "Generic name (use '{'Customer name'}' in place of a specific name)",
-        "genericRequired": "Enter a generic name for every section set to “Keep in generic form”.",
-        "save": "Save decisions",
-        "suggest": "Suggest generic names ({credits, plural, one {# credit} other {# credits}})",
-        "cardTitle": "Skeleton template sections to review",
-        "cardSummary": "{count, plural, one {# section} other {# sections}} awaiting review for this project's skeleton template",
+        "actionFailed": "Could not complete this. Please try again.",
+        "saveStructureTitle": "Save structure as template",
+        "saveStructureBody": "Turn the structure of the latest version into an organization template. Proper names are replaced first, which uses AI credits.",
+        "saveStructure": "Save structure as template",
+        "createFailed": "Could not prepare the template. Please try again.",
+        "sectionTitle": "Template proposals",
+        "rowTitle": "Template from project \"{project}\"",
+        "rowMeta": "Sent by {name} · {date}",
         "review": "Review",
-        "hide": "Collapse"
+        "reviewBody": "Approve to add this structure to the template library; the source project will follow it. Reject to leave the project without a template.",
+        "alreadyDecided": "This proposal has already been handled.",
+        "approve": "Approve",
+        "reject": "Reject",
+        "approvedNotice": "The template from project \"{project}\" was added to the library.",
+        "rejectedNotice": "The template from project \"{project}\" was rejected.",
+        "noneWaiting": "No proposals are waiting for you.",
+        "loadFailed": "Could not open this proposal."
       }
     },
     "screenMockup": {
@@ -1571,7 +1619,18 @@
       "account": "Account",
       "credits": "credits",
       "more": "More actions",
-      "secondaryActions": "Other project actions"
+      "secondaryActions": "Other project actions",
+      "rolePrefix": "Your role",
+      "role": {
+        "lead": "Lead",
+        "analyst": "Analyst",
+        "viewer": "Viewer"
+      },
+      "roleHint": {
+        "lead": "You're a Lead: you review and sign off the project baseline",
+        "analyst": "You're an Analyst: you draft and edit the document, a Lead signs off the baseline",
+        "viewer": "You're a Viewer: you can read the document and leave comments"
+      }
     },
     "phaseHeader": {
       "done": "Complete",
@@ -1619,6 +1678,8 @@
       "incomplete": "not written yet",
       "commentsLoadFailed": "Could not load comments",
       "draftLabel": "draft",
+      "noReleaseTitle": "No released version yet",
+      "noReleaseBody": "This project has no released version yet. Drafts are only for the people editing; the document appears here as soon as a version is released.",
       "viewerPickBaseline": "Viewers can only comment on released versions - pick a baseline above.",
       "viewerNoBaseline": "Viewers can only comment on released versions - this project has none yet.",
       "downloadFailed": "Download failed",
@@ -1634,6 +1695,8 @@
       "baselineOption": "Version {version}",
       "downloading": "Downloading…",
       "download": "Download version {version} (.docx)",
+      "googleDocs": "Export to Google Docs",
+      "googleDocsTitle": "Export this version to Google Docs",
       "backToProjects": "Back to projects",
       "backToWorkspace": "Back to workspace",
       "retry": "Try again",
@@ -1652,7 +1715,7 @@
       "emptyTitle": "Start the current step",
       "emptyBody": "Type in the chat box to get the AI going: it asks about what’s missing, then drafts. You can attach reference documents.",
       "notPipeline": "This isn't a pipeline session - edit commands typed below go straight to the Change panel for preview and confirmation.",
-      "editPlaceholder": "Describe what to change, e.g. Rename actor A03 to Administrator",
+      "editPlaceholder": "Describe what to change, e.g. Rename the Admin actor to Administrator",
       "stepDivider": "Start of step {step}",
       "knowledgePending": "Searching the knowledge base…",
       "sideSession": "Q&A session - ask the AI about the project, or turn on \"Edit document\" to make changes. The document workflow runs in the main session.",
@@ -1715,6 +1778,7 @@
       "badge": {
         "chatOnly": "Chat only",
         "pending": "Awaiting your confirmation ({count, plural, one {# change} other {# changes}})",
+        "superseded": "Replaced by a newer preview",
         "nothingWritten": "Nothing written",
         "applied": "Wrote {count, plural, one {# change} other {# changes}}",
         "unchanged": "No changes",
@@ -1740,18 +1804,13 @@
     },
     "gate": {
       "title": "Review gate",
-      "noRegenerate": "No Regenerate attempts left",
       "revisionLabel": "What needs to change?",
-      "acceptAsIsLabel": "Reason for accepting the current version (required)",
       "sendRevision": "Send revision request",
-      "confirmAcceptAsIs": "Confirm approve as is",
       "aria": "Review gate",
       "warnNoOps": "The AI couldn’t draft any content this turn",
       "warnEmpty": "The run finished but the section is still empty",
       "warnEmptySections": "{base}. Still empty: {titles}. You can still approve the step, but the \"empty section\" flag will remain - fill it in via chat, or dismiss the flag in the Review panel if the section doesn’t apply.",
-      "warnNoOpsHint": "{base} - tell me in chat what to add, or redo it from the ⋯ menu.",
-      "regenerate": "↻ Redo · {count, plural, one {# left} other {# left}}",
-      "acceptAsIs": "✓ Approve as is",
+      "warnNoOpsHint": "{base} - tell me in chat what to add.",
       "leadOnly": "Only a Lead can sign the baseline. Submit the baseline for the Lead to approve in the Review panel.",
       "signBaseline": "Sign baseline",
       "finishKeepFirst": "Send or cancel the \"Keep as is\" reason before continuing",
@@ -1923,6 +1982,8 @@
       "untranslatedTitle": "These sections show the original text until they are translated",
       "untranslated": "{count, plural, one {# section not translated} other {# sections not translated}}",
       "translate": "Translate document",
+      "translateMissing": "{count, plural, one {Translate # missing section} other {Translate # missing sections}}",
+      "translateMissingTitle": "Shows the credit cost first, translates only after you confirm",
       "emptyDocument": "The document will appear here as soon as the first steps finish.",
       "draftSection": "Ask AI to draft",
       "screenMockup": {
@@ -1985,6 +2046,10 @@
       "redrawCheckFailed": "Redrawn, but the flags could not be rechecked. Press “Re-check the whole document” to try again.",
       "editInChatTitle": "Type an edit command for this section in chat",
       "editInChat": "Edit in chat",
+      "acceptTitle": "Apply the AI proposal: you will see a preview of the change before confirming",
+      "accept": "Accept",
+      "pickOptionTitle": "Apply option {key}: you will see a preview of the change before confirming",
+      "pickOption": "Choose option {key}",
       "sectionsSteps": "{sections, plural, one {# section} other {# sections}} · {steps, plural, one {# step} other {# steps}}",
       "showMore": "Show {count} more",
       "listAria": "Issue list",
@@ -2154,6 +2219,7 @@
       "language": "Language",
       "untranslated": "{count, plural, one {# section is} other {# sections are}} not translated - the file will print the original text there. You can still download.",
       "translateFirst": "Translate document first",
+      "translateMissingAction": "{count, plural, one {Translate # missing section} other {Translate # missing sections}}",
       "translateBeforeExport": "Translate {count, plural, one {# missing item} other {# missing items}} (~{credits} credits) and then export?",
       "translateThenExport": "Translate, then export",
       "exportAsIs": "Export as is (original text)",
@@ -2206,7 +2272,7 @@
     "change": {
       "title": "Edit by command",
       "instruction": "Edit command",
-      "placeholder": "e.g. Rename actor A03 to Administrator",
+      "placeholder": "e.g. Rename the Admin actor to Administrator",
       "previewing": "Previewing…",
       "preview": "Preview changes",
       "clarify": "Needs clarification",
@@ -2223,6 +2289,7 @@
     "diff": {
       "title": "Preview changes",
       "deleted": "(deleted)",
+      "notYet": "(none)",
       "none": "No changes.",
       "impact": "Impact",
       "rerender": "Diagrams to re-render: {ids}",
@@ -2244,6 +2311,7 @@
         "other": "related"
       },
       "noChangeNote": "The content of these sections is still correct - confirm to clear the “outdated” flag.",
+      "flagsRemoved": "Cleared {count} related warnings.",
       "colPath": "Changed part",
       "colBefore": "Before",
       "colAfter": "After",
@@ -2262,6 +2330,8 @@
       "reasonPlaceholder": "E.g. Stakeholder changed the requirement at the 20/09 meeting",
       "reasonNote": "This sentence goes into the Record of Changes section of the document.",
       "confirmNoChange": "Confirm no change",
+      "removedTitle": "This rewrite will remove {count} items:",
+      "confirmRemoving": "Update anyway (removes {count} items)",
       "close": "Close"
     },
     "brief": {
@@ -2279,7 +2349,10 @@
         "desktop_app": "Desktop",
         "api_service": "API",
         "cli": "CLI",
-        "embedded": "Embedded"
+        "embedded": "Embedded",
+        "responsive_web": "Web (responsive)",
+        "mobile_web": "Mobile web",
+        "pwa": "Installable web app (PWA)"
       },
       "stakes": {
         "internal": "Internal",
@@ -2314,7 +2387,15 @@
         "vision": "Vision",
         "goalsCount": "Goals ({count})",
         "notesCount": "What you told me ({count})",
-        "understoodCount": "What I currently understand ({count})"
+        "understoodCount": "What I currently understand ({count})",
+        "docExcerpt": "{code}",
+        "docExcerptTitle": "Document language: {language}",
+        "titleTip": "An idea summary gathered from the conversation, used as the basis for writing the SRS document.",
+        "stakesTip": "How widely the system is used and the compliance it must meet.",
+        "visionTip": "The core value the system delivers.",
+        "goalsTip": "Measurable outcomes the project must achieve.",
+        "notesTip": "Information you provided, kept as-is when writing the document.",
+        "understoodTip": "Points FlintFlow inferred, waiting for your confirmation. Confirm them all before locking the baseline."
       },
       "summary": {
         "vision": "Vision",
@@ -2356,7 +2437,9 @@
         "deferred": "{count, plural, one {# item set aside for later} other {# items set aside for later}}",
         "start": "Resolve one by one",
         "review": "Review",
-        "locked": "AI is working, this reopens when it finishes"
+        "locked": "AI is working, this reopens when it finishes",
+        "redTitle": "{count, plural, one {# red flag} other {# red flags}} - blocks review and release",
+        "yellowTitle": "{count, plural, one {# yellow flag} other {# yellow flags}} - worth a look, not blocking"
       },
       "afterSingle": {
         "text": "{count, plural, one {# item still waiting for your decision} other {# items still waiting for your decision}}",
@@ -2428,7 +2511,9 @@
         },
         "flag_yellow_group": {
           "chat": "Fix the group in chat",
-          "waive": "Set the group aside, with a reason"
+          "waive": "Set the group aside, with a reason",
+          "removeGuidance": "Delete this paragraph",
+          "keepGuidance": "Keep as is"
         }
       },
       "choiceHint": {
@@ -2452,7 +2537,10 @@
         },
         "flag_yellow_group": {
           "chat": "Prefill the chat box so AI can fix the group",
-          "waive": "Set each heads-up in the group aside and record why"
+          "waive": "Set each heads-up in the group aside and record why",
+          "removeGuidance": "This is template guidance text - remove it from the document",
+          "keepGuidance": "This is real content - keep it and stop asking",
+          "removeGuidanceAfterBaseline": "Removes it from the document as a system change in the draft; the Lead sees it in the review package"
         }
       },
       "result": {
@@ -2474,7 +2562,9 @@
           "keep": "kept as is"
         },
         "flag_yellow_group": {
-          "waive": "set the whole group aside ({done}/{total})"
+          "waive": "set the whole group aside ({done}/{total})",
+          "removeGuidance": "paragraph deleted",
+          "keepGuidance": "kept as is"
         }
       },
       "chatLine": "✓ {kind} \"{text}\" → {choice}",
@@ -2532,6 +2622,15 @@
         "errors": {
           "partial": "Only {done}/{total} flags kept as is. {message}"
         }
+      },
+      "guidance": {
+        "kind": "Check",
+        "question": "Is this paragraph template guidance text?",
+        "removed": "Paragraph removed from the document",
+        "undo": "Undo",
+        "undoing": "Undoing...",
+        "close": "Close",
+        "undone": "The removed paragraph is back"
       }
     },
     "names": {
@@ -2574,7 +2673,15 @@
       "confirmedNoChange": "Confirmed, content unchanged",
       "alreadyApplied": "{who} already made the same edit - nothing written again.",
       "undoing": "Undoing…",
-      "undo": "Undo"
+      "undo": "Undo",
+      "warningLead": "Heads up: ",
+      "applyAnyway": "Do it anyway",
+      "blocksBaseline": "This edit will block the baseline",
+      "confirmReason": "Needs your confirmation: {reason}",
+      "partialLead": "One part is unclear: ",
+      "partialHint": "Answer in the chat box; the clear part below can be applied now.",
+      "autoApplied": "Applied {count, plural, one {# change} other {# changes}}",
+      "autoAppliedHint": "Applied automatically per your review level. Undo if it is not what you wanted."
     },
     "gateFlags": {
       "keepFailed": "Couldn’t keep this issue as is, please try again.",
@@ -2708,7 +2815,20 @@
       "collapseAll": "Collapse all steps",
       "expandAll": "Expand all steps",
       "readinessHint": "Share of required SRS sections you have approved",
-      "readiness": "Document approved"
+      "readiness": "Document approved",
+      "sectionsLeft": "Sections left to do",
+      "sectionsLeftValue": "{remaining} of {total}",
+      "sectionsLeftHint": "Sections the file is still missing that FlintFlow has not finished yet"
+    },
+    "layoutPreview": {
+      "title": "Preview the new layout",
+      "intro": "Added sections go in their standard position and out of scope sections move to the end with their text unchanged. Nothing is applied to your document until you confirm.",
+      "originAdded": "Added",
+      "originOutOfScope": "Out of scope, moved to the end",
+      "confirm": "Confirm layout",
+      "confirming": "Confirming...",
+      "confirmed": "Layout confirmed. The document now follows it.",
+      "failed": "Could not confirm the layout. Try again."
     },
     "runProgress": {
       "aria": "Step progress",
@@ -2746,9 +2866,6 @@
     },
     "activityLog": {
       "aria": "AI activity log",
-      "running": " (in progress)",
-      "failed": " (failed)",
-      "done": " (done)",
       "collections": {
         "project": "project info",
         "addendum": "note",
@@ -2765,7 +2882,11 @@
         "business_rules": "rule",
         "messages": "message",
         "glossary": "glossary term",
-        "permissions": "permission"
+        "permissions": "permission",
+        "common_requirements": "common requirement",
+        "references": "reference",
+        "verifications": "verification",
+        "deployment_nodes": "deployment node"
       },
       "verbs": {
         "add": "Add",
@@ -2788,7 +2909,15 @@
       "renderFailed": "Could not draw a diagram",
       "rendered": "Draw diagrams",
       "flagsFound": "{count, plural, one {Found # error to fix} other {Found # errors to fix}}",
-      "nextStep": "Next step"
+      "nextStep": "Next step",
+      "stages": {
+        "intake": "Read project data",
+        "ask": "Prepare questions for you",
+        "check": "Review the content",
+        "render": "Draw diagrams"
+      },
+      "redrafting": "Revise the draft",
+      "round": "Round {n}"
     },
     "describeChange": {
       "collections": {
@@ -2828,8 +2957,21 @@
       "fixFlag": "Please fix this issue as suggested: {message}",
       "editSection": "In {label}: ",
       "editFlag": "In {label}: fix the issue \"{issue}\" ",
+      "acceptProposal": "In {label}: fix the issue \"{issue}\" as proposed: {proposal}",
+      "pickReviewOption": "In {label}: fix the issue \"{issue}\" with option {key}: {proposal}",
       "fixComment": "In {label}, fix per this comment: {text}",
       "draftSection": "Draft section {label} following the template guidance and project data. Ask me if anything is missing, do not make things up. "
+    },
+    "explanationStyle": {
+      "styles": {
+        "concise": "Concise",
+        "explained": "Explained"
+      },
+      "hints": {
+        "concise": "AI gives only the conclusion and a one-line reason. Click to switch to Explained.",
+        "explained": "AI also says why a BA should ask that question or choose that option. Click to switch to Concise."
+      },
+      "failed": "Could not save this choice. Please try again."
     },
     "aiSettings": {
       "aria": "How the AI works with you - {mode}",
@@ -2867,8 +3009,25 @@
       "running": "Running…",
       "cancel": "Cancel",
       "pipelineTitle": "Draft the rest of the SRS",
-      "unitLine": "Phase {unit} · {steps, plural, =1 {1 step} other {# steps}}",
-      "attachmentsTitle": "Read {count, plural, =1 {1 attached document} other {# attached documents}}"
+      "scope": {
+        "after_brief": "Draft the rest of the SRS after the brief is approved",
+        "screens_locked": "Draft the details of the confirmed screens",
+        "screens_added": "Draft the details of the newly added screens",
+        "reference_documents": "Read the reference documents before the first questions"
+      },
+      "screenRange": "The screens part is an estimate: about {min} to {max} screens, ~{creditsMin} to ~{creditsMax} credits. The exact number is shown once the screen list is confirmed.",
+      "unitFallback": "Phase {unit}",
+      "unitLine": "{name} · {steps, plural, =1 {1 step} other {# steps}}",
+      "attachmentsTitle": "Read {count, plural, =1 {1 attached document} other {# attached documents}}",
+      "pdfNote": "PDF: tables with many columns may be read out of order, and scanned PDFs have no readable text. In those cases, send a .docx instead.",
+      "creditsRange": "~{min}–{max} credits",
+      "totalRange": "Estimated total: ~{min}–{max} credits",
+      "referenceLine": "Read {count, plural, =1 {1 reference document} other {# reference documents}}",
+      "screenRangeLine": "Screen details · about {min}–{max} screens",
+      "screenRangeNote": "The screen count is estimated from the Brief. The exact figure is known after the Screen List step.",
+      "screenRangeNoteScale": "The screen count is estimated from the number of use cases stated in the Brief. The exact figure is known after the Screen List step.",
+      "shortRange": "The balance is enough if the project has few screens, and may fall short if it has many. The AI stops when credits run out, finished parts are not charged again.",
+      "estimateFailed": "Credits could not be estimated. Press Run to continue drafting; the AI stops when credits run out."
     },
     "aiError": {
       "title": "{what}: the AI failed{retried, select, yes {, retried twice} other {}} - credits refunded",
@@ -2887,6 +3046,8 @@
       "loading": "Loading the SRS workspace",
       "convertedNotice": "Baseline signed - the project switched to change management; every edit now goes through a Change Request",
       "redrawNotFound": "This diagram was not found - reload the page and try again.",
+      "redrawTimeout": "Redrawing is taking longer than expected - reload the document to see the result.",
+      "redrawSkipped": "This diagram could not be redrawn yet - use Redraw in Review & finalize.",
       "redrawFailed": "Could not redraw the diagram",
       "turnNeedsInput": "The AI is waiting for your answer",
       "turnGateReady": "New content is waiting for your review",
@@ -2927,6 +3088,8 @@
       "rerunStep": "Update this step",
       "continueNotice": "Step <strong>{step}</strong> is next but has not run yet.",
       "continueRun": "Continue",
+      "continueAfterRerun": "Step <strong>{done}</strong> has been updated. The project is at <strong>{step}</strong>.",
+      "continueRunStep": "Continue: {step}",
       "keeping": "Approving…",
       "keepAsIs": "Keep as is, re-approve",
       "close": "Close",
@@ -2963,6 +3126,11 @@
       "render_error": "Diagram failed to render",
       "diagram_stale": "Diagram is outdated",
       "nfr_missing_number": "Non-functional requirement lacks a measurable number",
+      "duplicate_name": "Duplicate name",
+      "vague_wording": "Vague wording that can't be measured",
+      "source_missing": "Requirement has no source",
+      "content_type_missing": "A standard content type is missing",
+      "standard_section_missing": "FlintFlow standard template section is missing",
       "unconfirmed_assumption": "Unconfirmed assumption",
       "section_stale_at_baseline": "Section needs rewriting",
       "section_awaiting_reaccept": "Section awaiting re-approval",
@@ -2985,6 +3153,9 @@
       "usecase_relation_invalid": "Invalid relation between use cases",
       "usecase_auth_relation": "Use case login relation",
       "goal_not_covered": "Goal not covered",
+      "feature_no_goal": "Feature serves no goal",
+      "goal_no_kpi": "Goal has no KPI",
+      "domain_gap": "Common domain function missing",
       "accepted_as_is": "Accepted as is",
       "template_section_absent": "The required template has no such section",
       "template_section_empty": "Template section has no content yet",
@@ -3114,6 +3285,8 @@
       "cancel": "Cancel",
       "approveAndLock": "Approve and lock",
       "lockAndLock": "Lock it",
+      "locking": "Locking...",
+      "lockingNote": "Locking this version. The request has been sent and can no longer be cancelled - please wait.",
       "blockedHint": "{count, plural, one {# issue} other {# issues}} to resolve before locking",
       "blockedHintSentence": "{count, plural, one {# issue} other {# issues}} to resolve before locking.",
       "fixAtStep": "Fix at step {step}",
@@ -3217,7 +3390,10 @@
         "desktop_app": "Desktop",
         "api_service": "API",
         "cli": "CLI",
-        "embedded": "Embedded"
+        "embedded": "Embedded",
+        "responsive_web": "Web (responsive)",
+        "mobile_web": "Mobile web",
+        "pwa": "Installable web app (PWA)"
       },
       "stakes": {
         "internal": "Internal",
@@ -3249,12 +3425,22 @@
         "ready": "Ready to start",
         "reading": "Reading the file",
         "incomplete": "Sections missing",
+        "reviewing": "Reviewing existing content",
         "rejected": "File not accepted"
       },
       "upload": {
         "title": "Upload the SRS file (.docx)",
         "again": "Upload the fixed file",
-        "cancel": "Keep the current file"
+        "cancel": "Keep the current file",
+        "firstTitle": "Upload the project's SRS file",
+        "firstBody": "This project works on your existing SRS document. Upload the file and FlintFlow reads its structure and shows the credit cost before reading the content.",
+        "stepsAria": "Getting started steps",
+        "steps": {
+          "upload": "Upload file",
+          "structure": "Review structure and credits",
+          "read": "Read content"
+        },
+        "dropTitle": "Drag and drop or choose a .docx file"
       },
       "preview": {
         "pickAnother": "Choose another file",
@@ -3296,6 +3482,7 @@
         },
         "credit": {
           "estimate": "About <strong>{credits} credits</strong>",
+          "referenceNote": "Includes {count, plural, =1 {1 reference document} other {# reference documents}} read in the same run ({credits, plural, =1 {1 credit} other {# credits}})",
           "none": "Reading this file costs no credits",
           "unknown": "The credit estimate is not available yet",
           "balance": "you have {balance}",
@@ -3304,13 +3491,23 @@
         },
         "start": "Start",
         "starting": "Starting…",
-        "unsureKind": "FlintFlow is not sure this is an SRS document. You can still start - check the sections below carefully, or choose another file."
+        "unsureKind": "FlintFlow is not sure this is an SRS document. You can still start - check the sections below carefully, or choose another file.",
+        "foreignProject": {
+          "named": "This file comes from project \"{name}\" - FlintFlow treats it as a new file, so every section defaults to Drop text; pick the ones you want to keep content for.",
+          "unnamed": "This file comes from another FlintFlow project - FlintFlow treats it as a new file, so every section defaults to Drop text; pick the ones you want to keep content for."
+        }
       },
       "progress": {
         "title": "FlintFlow is reading the file",
         "canLeave": "You can leave this page - FlintFlow keeps reading and saves the result.",
         "pausedTitle": "Reading is paused",
         "pause": {
+          "creditNotice": {
+            "title": "Confirm credits for the AI check",
+            "body": "The final result has a complete structure, so the AI check will run and cost {credits} credits. Press Confirm and continue to run it; what was read is kept.",
+            "bodyUnknown": "The final result has a complete structure, so the AI check will run and cost more credits. Press Confirm and continue to run it; what was read is kept.",
+            "confirm": "Confirm and continue"
+          },
           "credits": {
             "title": "{phase} paused - out of credits",
             "body": "Finished parts are kept. Top up, then press Continue.",
@@ -3333,12 +3530,14 @@
         "stopped": {
           "title": "Reading stopped",
           "body": "{done}/{total} sections read - kept as is, no more credits used. Continue to read the rest from where it stopped.",
+          "bodyCheck": "AI check stopped - results already saved are kept, and batches that did not start cost no credits. Press Continue to run the rest.",
           "resume": "Continue",
           "resuming": "Continuing…"
         },
         "documentLabel": "Your document",
         "noSections": "Preparing the section list…",
         "readCount": "sections read",
+        "needsReview": "{count, plural, one {# place} other {# places}} read with low confidence will show as Check items in the document",
         "row": {
           "done": "Read",
           "active": "Reading",
@@ -3359,6 +3558,27 @@
           "check": "Check"
         },
         "sections": "{done}/{total} sections",
+        "foundTotal": "Found:",
+        "foundSeparator": " · ",
+        "foundLine": "+ {label}: {names}",
+        "foundMore": "and {count} more",
+        "foundDiagram": "diagrams",
+        "diagramKinds": {
+          "context": "context",
+          "usecase": "use case",
+          "screen_flow": "screen flow",
+          "erd": "ERD",
+          "class": "class",
+          "state_machine": "state lifecycle",
+          "sequence": "sequence",
+          "activity": "activity",
+          "deployment": "deployment"
+        },
+        "announce": "Read {done}/{total} sections",
+        "figure": "Figure",
+        "tableMoreRows": "and {count} more rows",
+        "outlineLabel": "Sections of the file",
+        "outlineJump": "Go to section {title}",
         "state": {
           "done": "done",
           "active": "in progress",
@@ -3370,7 +3590,7 @@
         }
       },
       "legacy": {
-        "fieldsReview": "This file reading stopped halfway in an earlier version. Press Continue to let FlintFlow finish it.",
+        "fieldsReview": "This import stopped at an older step. Press Continue to let FlintFlow create the original version; places FlintFlow read with low confidence show up as Check items in the document.",
         "continue": "Continue"
       },
       "outcome": {
@@ -3385,13 +3605,22 @@
           "draft": "Draft the missing sections"
         }
       },
-      "saveToOrg": {
-        "help": "Save this template file for your organization - later projects pick it in the SRS slot when created, and FlintFlow already knows its sections.",
-        "nameLabel": "Template name",
-        "action": "Save as organization template",
-        "saving": "Saving…",
-        "saved": "Saved. New projects in your organization will see this template in the SRS slot when created.",
-        "failed": "Could not save the template. Please try again."
+      "reviewExisting": {
+        "title": "Review {count} sections before drafting the rest",
+        "body": "These sections already passed FlintFlow's rule checks, at no credit cost. They either feed into the parts about to be drafted or still carry a red flag that needs a second look, so FlintFlow reviews them with AI before moving on - any finding will show up in the flag list of the drafting step.",
+        "credit": "About {credits} credits for this review round",
+        "creditNone": "Reviewing these sections costs no credits",
+        "confirm": "Review and continue",
+        "resume": "Resume the review",
+        "stop": "Stop",
+        "pausedCredits": "The review round paused because credits ran out. What's done is kept - top up credits, then resume the review.",
+        "pausedError": "The review round was interrupted. What's done is kept - resume the review to run it again.",
+        "optionalTitle": "Review more sections with AI",
+        "optionalBody": "The sections below were checked by rules only, at no credit cost. Run the AI review on any of them; findings show up in the flag list.",
+        "sectionRun": "Review with AI",
+        "sectionCredit": "About {credits} credits",
+        "sectionConfirm": "Confirm review",
+        "sectionCancel": "Cancel"
       },
       "creating": {
         "title": "Preparing your project",
@@ -3405,6 +3634,37 @@
         "fileFailed": "Could not upload {name}",
         "fileDuplicate": "{name}: {message}",
         "dismiss": "Dismiss"
+      },
+      "relabel": {
+        "title": "Section labels",
+        "hint": "FlintFlow matches each section of your file to the standard template. Uncertain matches are marked so you can check them; you can change the match or move a section in or out of Out of scope. Changes here cost no credit and call no AI.",
+        "featuredLabel": "Sections to review or relabelled",
+        "uncertain": "Not sure",
+        "needsReview": "Needs review",
+        "guess": "Could it be {title}?",
+        "scope": {
+          "out_of_scope": "You set it to Out of scope",
+          "in_scope": "You set it to In scope"
+        },
+        "matchLabel": "Matches",
+        "matchAria": "Change the match of {title}",
+        "matchKeep": "Keep as is",
+        "ownSection": "Own section of the file",
+        "moveOut": "Move to Out of scope",
+        "moveIn": "Move into scope",
+        "resetScope": "Let the system decide",
+        "others": "Relabel other sections ({count})"
+      },
+      "outOfScope": {
+        "title": "Out of scope",
+        "hint": "{count, plural, one {This section is} other {These sections are}} not part of a software requirements specification under ISO/IEC/IEEE 29148 (for example a cost estimate). FlintFlow keeps the text as is: it does not draft it, check it or count it toward readiness. To change the text in a section, ask in the chat.",
+        "listLabel": "Out-of-scope sections"
+      },
+      "skeletonLanguage": {
+        "title": "Document language",
+        "hint": "No section keeps its content, only the outline. Choose the language of your document. If it differs from the file, the headings, table column headers and guidance text are translated once when you press Start; the translation is included in the credits below.",
+        "fileLanguage": "The file is in {language}",
+        "translating": "The outline will be translated to {language} when you press Start."
       },
       "absorb": {
         "documentLabel": "Your document",
@@ -3451,6 +3711,7 @@
     "structureChanges": {
       "nowEmpty": "After reading in detail, {count, plural, one {section {names} is actually empty} other {sections {names} are actually empty}} - added to the sections to draft / complete.",
       "nowFilled": "After reading in detail, {count, plural, one {section {names} already has content} other {sections {names} already have content}} - nothing to draft there.",
+      "nowOutOfScope": "The final result differs from the structure preview: {count, plural, one {section {names} is} other {sections {names} are}} out of scope - the text is kept as is, not drafted and not checked.",
       "other": "After reading in detail, {count, plural, one {section {names} differs} other {sections {names} differ}} from the structure preview.",
       "dismiss": "Dismiss"
     },
@@ -3504,6 +3765,89 @@
       "download": "Download",
       "downloading": "Downloading…",
       "downloadFailed": "Could not download the file. Try again later."
+    },
+    "liveWrite": {
+      "cr": "{name} just wrote {cr} to {where}",
+      "edit": "{name} just edited {where}",
+      "step": "{name} just had AI draft {where}",
+      "undo": "{name} just undid a change in {where}",
+      "someone": "A member",
+      "whereOne": "section {section}",
+      "whereMany": "{count} sections",
+      "staleBanner": "{name} just wrote to the section you are editing. The version you see is out of date.",
+      "update": "Update",
+      "dismiss": "Dismiss"
+    },
+    "bell": {
+      "label": "Notifications",
+      "aria": "Notifications ({count} new)",
+      "tabProject": "This project",
+      "tabAll": "All",
+      "projectEmpty": "No one has written to the document since you opened the project.",
+      "projectHint": "Only shown while this page is open. Click a row to go to that section."
+    },
+    "noticeTray": {
+      "show": "Other notices waiting",
+      "hide": "Hide other notices"
+    }
+  },
+  "aiFollow": {
+    "reading": "Reading {index}/{total}",
+    "writing": "Writing {index}/{total}",
+    "prev": "Previous section (key [)",
+    "next": "Next section (key ])",
+    "follow": "Follow AI"
+  },
+  "aiActivity": {
+    "status": {
+      "running": " (in progress)",
+      "done": " (done)",
+      "failed": " (failed)",
+      "todo": " (not started)"
+    },
+    "almostDone": "Almost done…",
+    "labels": {
+      "replying": "Writing the reply…",
+      "readingReference": "Reading the reference documents…",
+      "checking": "Checking…",
+      "working": "AI is working…",
+      "verifying": "Checking the document…"
+    },
+    "hints": {
+      "generic": {
+        "1": "Organizing ideas…",
+        "2": "Writing the details…",
+        "3": "Reviewing the result…"
+      },
+      "chat": {
+        "1": "Organizing ideas…",
+        "2": "Writing the reply…",
+        "3": "Reviewing the content…"
+      },
+      "reference": {
+        "1": "Reading the documents…",
+        "2": "Finding relevant parts…",
+        "3": "Summarizing key points…"
+      },
+      "document": {
+        "1": "Organizing ideas…",
+        "2": "Writing the details…",
+        "3": "Reviewing the content…"
+      },
+      "check": {
+        "1": "Comparing sections…",
+        "2": "Looking for mismatches…",
+        "3": "Putting results together…"
+      },
+      "diagram": {
+        "1": "Identifying the elements…",
+        "2": "Connecting the elements…",
+        "3": "Redrawing…"
+      }
+    },
+    "steps": {
+      "thinking": "Thinking",
+      "searchKnowledge": "Searching the knowledge base"
     }
   },
   "errors": {
@@ -3574,6 +3918,18 @@
     "TRANSLATION_INCOMPLETE_COUNT_ONE": "{missing} item is not translated into this language yet, so the file can't be downloaded. Translate the rest, then try again.",
     "TRANSLATION_INCOMPLETE_COUNT": "{missing} items are not translated into this language yet, so the file can't be downloaded. Translate the rest, then try again.",
     "DOCUMENT_LANGUAGE_UNAVAILABLE": "This version can't be downloaded in another language yet - only in the project's document language.",
+    "SNAPSHOT_UNAVAILABLE": "This version has no content snapshot to rebuild in another language.",
+    "PACKAGE_CHANGED_AFTER_SUBMIT": "The document changed after the package was submitted. Please resubmit to the Lead.",
+    "DOC_VERSION_BUSY": "Another version write is in progress. Please wait a moment and try again.",
+    "CREDIT_ACK_REQUIRED": "Please confirm the estimated credits before running the remaining steps.",
+    "NO_CREDIT_ACK_PENDING": "No credit confirmation is currently pending.",
+    "TEMPLATE_PROPOSAL_AI_UNAVAILABLE": "The AI service is temporarily unavailable to update the template proposal. Please try again.",
+    "TEMPLATE_PROPOSAL_NOT_FOUND": "Template proposal not found.",
+    "TEMPLATE_PROPOSAL_CONFLICT": "This template proposal was updated elsewhere. Please reload the page.",
+    "TEMPLATE_PROPOSAL_UNAVAILABLE": "This template proposal is no longer available.",
+    "VIEWER_NO_STABLE_VERSION": "This project has no released version to view yet.",
+    "PACKAGE_EMPTY": "No change has been written to the draft since the last release.",
+    "PACKAGE_ALREADY_SUBMITTED": "The change package is already awaiting Lead review and cannot be submitted again.",
     "NOTHING_TO_UNDO": "Nothing left to undo.",
     "BASELINE_BLOCKED": "There are unresolved red flags - the baseline can't be recorded yet.",
     "BASELINE_ALREADY_SUBMITTED": "The document is already waiting for the Lead to approve it.",
@@ -3707,7 +4063,16 @@
     "SKELETON_SUGGEST_FAILED": "Could not suggest generic names. Try again later.",
     "IMPORT_FILE_REJECTED": "This file could not be read.",
     "FLAG_NOT_OPEN": "A flag in this group was just handled. Reload the list and try again.",
-    "CR_TOO_MANY_LOCATIONS": "This flag group touches too many places for one change request. Split it into smaller groups."
+    "CR_TOO_MANY_LOCATIONS": "This flag group touches too many places for one change request. Split it into smaller groups.",
+    "DRAFT_LOCKED": "The document is waiting for the Lead's approval, so editing is paused. Continue once the Lead approves or sends it back.",
+    "CR_OWN_OPEN": "You still have an unfinished change request. Finish or cancel it before opening a new one.",
+    "CR_WARNING_PENDING": "Some parts the AI warned about are still undecided. Choose \"Proceed anyway\" or drop them, then submit again.",
+    "CR_NO_WARNING": "This part has no AI warning to proceed on.",
+    "CR_CANNOT_KEEP": "This part cannot be kept as is. That only works when the error is a new red flag in the document.",
+    "CR_REVERT_NOT_WRITTEN": "Only a change request that was written to the draft can be undone.",
+    "CR_REVERT_NOTHING": "Nothing left to undo: these parts were edited again or are already back to the original.",
+    "PACKAGE_PENDING": "The change package is waiting for the Lead's approval, so the draft is locked. Continue once the Lead approves or requests changes.",
+    "SUBMIT_STEP_RUNNING": "A step is still drafting. Wait for it to finish or cancel it, then submit for approval."
   },
   "maintenance": {
     "metaTitle": "Under maintenance · FlintFlow",
@@ -3858,6 +4223,13 @@
         }
       }
     }
+  },
+  "notFound": {
+    "metaTitle": "Page not found · FlintFlow",
+    "eyebrow": "Error 404",
+    "title": "This page does not exist",
+    "body": "The link may be wrong, or the page has been moved or deleted.",
+    "home": "Back to Home"
   },
   "admin": {
     "common": {
@@ -4109,7 +4481,9 @@
         "reject": "Dropping the proposal…",
         "redraft": "AI is redrafting the proposal…",
         "manual": "Saving your own edit…",
-        "cancel": "Cancelling the change request…"
+        "cancel": "Cancelling the change request…",
+        "revert": "Creating the undo change…",
+        "decide": "Saving your choice…"
       },
       "approved": {
         "step": "Approved changes ({count} parts)",
@@ -4119,16 +4493,16 @@
       },
       "batch": {
         "listAria": "Proposal list",
-        "more": "(+{count} fields)",
         "expand": "Open details of {title}",
         "collapse": "Collapse {title}",
         "detailAria": "Proposal details {id}",
         "ownAria": "Needs your separate review",
         "ownTitle": "⚠ Needs your separate review ({count})",
         "acceptAll": "Accept all ({count})",
-        "perRowHint": "Redo / drop a part: click ▸",
-        "removed": "(removed)",
-        "noPreview": "(no preview yet)"
+        "perRowHint": "Redo a part: click ▸",
+        "viewAllOnDocument": "View changes on the document",
+        "acceptRow": "Accept {title}",
+        "rejectRow": "Drop {title}"
       },
       "requester": {
         "step": "Open a change request",
@@ -4145,14 +4519,6 @@
         "refPlaceholder": "Reference (optional), e.g. Email 23/09",
         "back": "Back",
         "open": "Open change request"
-      },
-      "steps": {
-        "aria": "Change request progress",
-        "clarify": "Clarify",
-        "impact": "Related parts",
-        "propose": "Propose",
-        "verify": "Check",
-        "submit": "Send to Lead"
       },
       "redraft": {
         "formAria": "Redraft direction for {id}",
@@ -4186,7 +4552,15 @@
         "reject": "Drop",
         "othersPending": "{who} ({crId}) has an unconfirmed change in this part",
         "askFailed": "I could not fix this automatically after 2 tries. Type how it should change below, or drop it from the change request.",
-        "askChanged": "This part was just changed elsewhere - the AI will redraft on the current content."
+        "askChanged": "This part was just changed elsewhere - the AI will redraft on the current content.",
+        "warningAria": "AI warning",
+        "warningTitle": "The AI thinks this request may not make sense here",
+        "proceed": "Proceed anyway",
+        "proceedHint": "If you still want it, the AI will draft exactly what the request asks. It cannot be submitted for review until you choose.",
+        "keep": "Keep my version",
+        "keepHint": "Keeping this adds a new red flag to the document, and that flag blocks Submit for review until it is resolved.",
+        "keptNote": "You kept your version - the remaining red flag will block Submit for review.",
+        "viewOnDocument": "View on document"
       },
       "dropped": {
         "summary": "{count, plural, one {# part not edited (unrelated or dropped by you)} other {# parts not edited (unrelated or dropped by you)}}",
@@ -4212,6 +4586,11 @@
       "impactStep": "② Related parts ({count})",
       "impactLabel": "Related parts",
       "proposeNow": "Continue - AI proposes edits",
+      "estimate": "This request touches {locations} parts, so the AI drafts in {batches} batches, about {credits} credits. Continue when you agree.",
+      "revert": "Undo",
+      "revertHint": "Creates a new change request that puts these parts back as they were before.",
+      "openOwn": "Open {crId}",
+      "openOwnAny": "Open the unfinished change request",
       "proposeStep": "③ Proposed edits - {settled}/{total} settled",
       "proposeLabel": "Proposed edits",
       "proposeHint": "Accept every part that passed the checks at once with \"Accept all\"; click ▸ to view, redo or drop a part. Once all are settled, the system checks them automatically.",
@@ -4229,6 +4608,8 @@
       "readyText": "✓ All proposals passed the check. Confirm to write them to the shared draft now - the Lead approves the whole package at release.",
       "submit": "Confirm & write to draft",
       "readyMore": "Want more edits? Keep typing in the chat box - new edits are merged into {crId}.",
+      "removesContent": "This change removes content: {items}. Removing content always needs your confirmation, even at the Milestones only review level.",
+      "removesContentMore": "and {count, plural, =1 {1 more item} other {# more items}}.",
       "notRequester": "This proposal is pending with {who} - only they can confirm it (the confirmer signs the change). You can read everything; to change something else, open your own change request.",
       "pausedWhat": "AI step",
       "continue": "Continue",
@@ -4238,11 +4619,9 @@
         "image": "Figure"
       },
       "diff": {
-        "remove": "Remove:",
-        "add": "Add:",
-        "before": "Before",
-        "after": "After",
-        "noPreview": "This proposal cannot be previewed yet (a reference is wrong) - the check step will catch it and the AI will redraft."
+        "noPreview": "This proposal cannot be previewed yet (a reference is wrong) - the check step will catch it and the AI will redraft.",
+        "removeUnnamed": "the content in this part",
+        "noChange": "This proposal does not change any content in this part."
       },
       "conflict": {
         "aria": "Three-way comparison - {title}",
@@ -4273,7 +4652,22 @@
         "dismiss": "Let me answer again"
       }
     },
+    "crDocView": {
+      "title": "{crId} · {sections, plural, one {# section} other {# sections}} · {count, plural, =0 {no changes} one {# change} other {# changes}}",
+      "titleProposals": "{crId} · {count, plural, =0 {no proposals} one {# proposal} other {# proposals}}",
+      "loading": "Building the changes...",
+      "prev": "Previous",
+      "next": "Next",
+      "exit": "Exit",
+      "empty": "This CR has no changes to show on the document yet.",
+      "loadFailed": "Could not build the changes on the document. Try again later.",
+      "sectionAdded": "New section",
+      "sectionRemoved": "Removed section",
+      "staleNotice": "Could not refresh the changes, showing the previous version."
+    },
     "crChat": {
+      "hiddenOpen": "{crId} is still open.",
+      "reopenInChat": "Reopen in chat",
       "draftLocked": "The draft is waiting for the Lead to review the change package - it is locked, so no new change request can be opened. Continue after the Lead approves or asks for revisions.",
       "hintLocked": "The draft is waiting for the Lead's review - no new change request yet",
       "hintNew": "Type a document edit, e.g. Add a performance requirement for the search screen",
@@ -4283,7 +4677,8 @@
       "multiQuestion": "AI is asking several questions - answer them in the question card above (pick a suggestion or type each answer).",
       "paused": "The AI step is paused - click “Continue” above first.",
       "running": "AI is running - wait for this step to finish, then type again.",
-      "withdrawReason": "The requester withdrew it during clarification: “{text}”"
+      "withdrawReason": "The requester withdrew it during clarification: “{text}”",
+      "submitManual": "On confirmation, the recheck found new errors so nothing was written. See the marked parts below."
     },
     "crWorkspace": {
       "loading": "Loading change request",
@@ -4325,11 +4720,12 @@
       "reviewText": "Legacy change request: approve or reject each group. When the last group is decided and at least one is approved ⇒ the changes are written to the draft.",
       "writtenText": "Written to the draft (version {version}) - download the marked-up copy (Track Changes + comments, author {crId}) under Versions; submit the whole package to the Lead under Change package.",
       "writtenNewText": "Written to a new version - download the marked-up copy (Track Changes + comments, author {crId}) under Versions.",
+      "releasedText": "Released in an official version (version {version}) - download the clean or marked-up copy (author {crId}) under Versions.",
+      "releasedNewText": "Released in an official version - download the clean or marked-up copy (author {crId}) under Versions.",
       "viewDoc": "View document",
       "closedText": "{status}.",
       "closedReasonText": "{status} - {reason}.",
       "viewerText": "You are viewing as a Viewer - only a Lead or Analyst can act on change requests.",
-      "breadcrumb": "Change request",
       "meta": " · requested by {requester} · created {created} · on version {version}",
       "cancelCr": "Cancel CR",
       "seedAria": "Attached preview",
@@ -4442,10 +4838,10 @@
       "stages": {
         "draft": "Draft",
         "clarify": "Clarify",
-        "impact": "Affected locations",
+        "impact": "Related parts",
         "propose": "Propose",
         "verify": "Check",
-        "submit": "Submit",
+        "submit": "Send to Lead",
         "review": "Review",
         "written": "Write Track Changes"
       }
@@ -4476,7 +4872,6 @@
       "aria": "Location {id}",
       "vectorTitle": "Found because its content is close in meaning to the request, not because the words match - read it carefully before approving.",
       "emptySlot": "empty section - add new",
-      "ownerStep": "· part “{step}”",
       "manualBadge": "manual edit",
       "related": "related: {paths}",
       "reason": "Reason: {reason}",
@@ -4491,7 +4886,8 @@
         "comment": "{count} comment only",
         "not_related": "{count} unrelated",
         "pending": "{count} not concluded",
-        "vector": "{count} found by meaning"
+        "vector": "{count} found by meaning",
+        "dropped": "{count} dropped"
       }
     },
     "clarify": {
@@ -4533,14 +4929,7 @@
       "aria": "Changes by field"
     },
     "blockDiff": {
-      "change": {
-        "added": "Added",
-        "removed": "Removed",
-        "modified": "Modified",
-        "moved": "Moved"
-      },
-      "summary": "{added} added · {removed} removed · {modified} modified · {moved} moved",
-      "none": "No differences."
+      "summary": "{added} added · {removed} removed · {modified} modified · {moved} moved"
     },
     "originalDiagram": {
       "kinds": {
@@ -4557,7 +4946,23 @@
       "aria": "Replace original figure",
       "replace": "🖼 Replace the original figure with a diagram FlintFlow redraws from the new data",
       "caption": " (“{caption}”)",
-      "decline": "Not accepting ⇒ your original figure is kept; the document gets a yellow flag “Original figure out of date”."
+      "decline": "Not accepting ⇒ your original figure is kept; the document gets a yellow flag “Original figure out of date”.",
+      "group": {
+        "aria": "Original figures to change",
+        "title": "Original figures to change ({count})",
+        "hint": "Compare the document's original image with the FlintFlow diagram drawn from the data after this change request. Keep the original and it stays, with no further prompt until the data changes again.",
+        "before": "Original image",
+        "after": "After change request",
+        "beforeAlt": "Original image: {name}",
+        "afterAlt": "{name} after change request",
+        "loading": "Drawing…",
+        "imageFailed": "Could not show the figure - you can still decide; it is redrawn on write.",
+        "replace": "Replace figure",
+        "keep": "Keep original",
+        "replaced": "Will replace",
+        "replaceAll": "Replace all ({count})",
+        "keepAll": "Keep all originals"
+      }
     },
     "verifyResult": {
       "aria": "Check result {id}",
@@ -4610,6 +5015,7 @@
         "delivered": "Ready for change requests",
         "change_requested": "Editing via change request",
         "incomplete": "Sections missing",
+        "reviewing": "Reviewing existing content",
         "drafting": "Writing the missing parts"
       },
       "crStatus": {
@@ -4623,6 +5029,7 @@
         "ready_to_submit": "Ready to submit",
         "in_review": "Awaiting approval (legacy)",
         "written": "Written to draft",
+        "released": "Released",
         "rejected": "Closed (rejected)",
         "cancelled": "Cancelled"
       },
@@ -4635,7 +5042,8 @@
         "verbal": "Verbal request",
         "chat": "Chat edit command (legacy CR)",
         "reference_document": "Reference document (extracted requirements)",
-        "template_migration": "Template change"
+        "template_migration": "Template change",
+        "revert": "Undo of another change request"
       },
       "foundBy": {
         "spine_link": "Field link",
@@ -4648,13 +5056,15 @@
       "conclusion": {
         "edit": "Edit",
         "comment": "Comment only",
-        "not_related": "Not related"
+        "not_related": "Not related",
+        "dropped": "Dropped"
       },
       "versionKind": {
         "imported": "Imported version",
         "cr_revision": "Draft after CR",
         "release": "Release version",
-        "signed_baseline": "Signed baseline"
+        "signed_baseline": "Signed baseline",
+        "system_change": "System change"
       },
       "blockKind": {
         "heading": "Heading",
@@ -4703,7 +5113,9 @@
         "aliases": "Aliases",
         "actor_id": "Actor",
         "actor_ids": "Actors",
+        "platforms": "Platforms",
         "function_ids": "Related functions",
+        "feature_ids": "Related features",
         "includes": "Include",
         "extends": "Extend",
         "feature_id": "Feature",
@@ -4746,7 +5158,11 @@
         "vision": "Vision",
         "goals": "Goals",
         "domain": "Domain",
-        "release_scope": "Release scope"
+        "release_scope": "Release scope",
+        "in": "In scope",
+        "out": "Out of scope",
+        "flows_in": "Data in",
+        "flows_out": "Data out"
       },
       "rules": {
         "section_empty": "Section is empty",
@@ -4755,6 +5171,11 @@
         "render_error": "Diagram rendering error",
         "diagram_stale": "Diagram out of date",
         "nfr_missing_number": "Non-functional requirement lacks a measurable number",
+        "duplicate_name": "Duplicate name",
+        "vague_wording": "Vague wording that can't be measured",
+        "source_missing": "Requirement has no source",
+        "content_type_missing": "A standard content type is missing",
+        "standard_section_missing": "FlintFlow standard template section is missing",
         "usecase_relation_invalid": "Invalid include/extend relation",
         "unconfirmed_assumption": "Unconfirmed assumption",
         "section_stale_at_baseline": "Section needs review",
@@ -4786,6 +5207,9 @@
         "original_diagram_stale": "Original diagram out of sync with data",
         "accepted_as_is": "Accepted as is",
         "goal_not_covered": "Goal not covered",
+      "feature_no_goal": "Feature serves no goal",
+      "goal_no_kpi": "Goal has no KPI",
+      "domain_gap": "Common domain function missing",
         "cr_consistency": "Inconsistent after the edit",
         "unconcluded": "No conclusion yet",
         "element_missing": "Item no longer in the document",
@@ -4895,6 +5319,10 @@
         "tier": {
           "high": "High level",
           "detail": "Detail"
+        },
+        "platform": {
+          "web": "Web app",
+          "mobile": "Mobile app"
         },
         "status": {
           "unconfirmed": "Unconfirmed",
@@ -5045,7 +5473,8 @@
       "createCr": "Create CR",
       "yellowNote": "{count, plural, one {# yellow flag} other {# yellow flags}} - not blocking release, see the gap report.",
       "emptyTemplateAria": "Empty template sections",
-      "emptyTemplateTitle": "Empty template sections ({count})"
+      "emptyTemplateTitle": "Empty template sections ({count})",
+      "locate": "Show this section in the document"
     },
     "popup": {
       "loadingVersions": "Loading versions…",
@@ -5073,12 +5502,29 @@
       "actionFailed": "The action did not succeed",
       "lockedNote": "The package is awaiting the Lead - the draft is locked: no new change request can be created or confirmed until the Lead approves the whole package or requests changes.",
       "changesRequestedNote": "The Lead requested changes: “{reason}”. Fix via a new change request (reverting is also a change request), then resubmit.",
+      "crGroupTitle": "Change requests · {count}",
+      "systemChanges": {
+        "titleCount": "System changes · {count}",
+        "aria": "System changes in the package",
+        "type": {
+          "template_migration": "Template change",
+          "template_revert": "Template change undone",
+          "screen_mockup": "Screen redrawn",
+          "guidance_removal": "Guidance removed",
+          "guidance_restore": "Guidance restored"
+        }
+      },
+      "trackedUnavailable": {
+        "template_translated": "This release will have no Track Changes copy because the package includes a template change with translation."
+      },
       "listAria": "Change requests in the package",
       "empty": "No change has been written to the draft since the last release. Every change request the BA confirms lands in this package.",
-      "blockedEditing": "{crId} is still being edited in the chat - write it to the draft before submitting or releasing.",
-      "blockedEditingNew": "A change request is being prepared in the chat - write it to the draft before submitting or releasing.",
-      "blockedEmpty": "No change request to submit yet.",
+      "blockedEmpty": "No change to submit yet.",
       "blockedRed": "{count, plural, one {# red flag} other {# red flags}} still open - resolve via change requests before submitting to the Lead.",
+      "blockedTitle": "Can't submit or release yet",
+      "blockedFlagsAria": "Blocking red flags",
+      "blockedFlagsMore": "+{count} more red flags - see the flag list above.",
+      "createCr": "Create CR",
       "submit": "Submit whole package to Lead",
       "resubmit": "Resubmit to Lead",
       "sending": "Sending…",
@@ -5091,8 +5537,12 @@
       "confirmReleaseQuestion": "Approve all {count} changes and release version {version}? A release is immutable - if something is wrong, release a new version.",
       "releasing": "Releasing…",
       "confirmRelease": "Confirm release",
+      "conciseRecord": "Let AI shorten the change descriptions in the Record of Changes",
+      "conciseRecordHint": "{credits, plural, =0 {No credit needed.} other {Costs about # credit.}} Off by default: descriptions are built from the changes themselves.",
       "blockedMigrationMissing": "{count, plural, one {# section of the new template is} other {# sections of the new template are}} still unwritten after the template change. Write them (through a change request) before submitting or releasing.",
-      "unsentPill": "{count, plural, one {# CR not sent to Lead} other {# CRs not sent to Lead}}"
+      "unsentPill": "{count, plural, one {# CR not sent to Lead} other {# CRs not sent to Lead}}",
+      "previousRounds": "{count, plural, one {# earlier change request} other {# earlier change requests}}",
+      "previousRoundReason": "“{reason}”"
     },
     "paused": {
       "title": "{what} is paused - {reason, select, credits {out of credit} interrupted {it was interrupted} other {AI failed after 2 retries}}",
@@ -5146,7 +5596,28 @@
       "title": "Upload a copy edited outside FlintFlow",
       "hint": "Compared paragraph by paragraph with the latest version; no new version is created. To apply the changes, create a change request from the differences.",
       "summary": "<name></name> against version {version} ({at}): <summary></summary>",
-      "createCr": "Create CR from differences"
+      "createCr": "Create CR from differences",
+      "lineSection": "{section}:",
+      "lineRowsAdded": "- Add {count} rows: {rows}",
+      "lineRowsRemoved": "- Remove {count} rows: {rows}",
+      "lineRowsChanged": "- Change {count} rows: {rows}",
+      "lineRowsMoved": "- Move {count} rows",
+      "hintDraft": "Compared paragraph by paragraph with the content being drafted; nothing is written to the document. Each change you accept becomes an edit request in the chat.",
+      "summaryDraft": "<name></name> against the content being drafted ({at}): <summary></summary>",
+      "prefillIntroDraft": "Update the content being drafted from file {name}:",
+      "noStamp": "The file has no version information, so it was compared with the current draft",
+      "suggestReference": "Only {percent}% of the section headings in the file match the current document. It may be a different document; consider using it as a reference.",
+      "stale": "The file carries version {file}, older than the current version {current}. Applying these differences may undo changes recorded after version {file}.",
+      "markupTitle": "Track Changes and comments in the file ({count})",
+      "markupTrackText": "Track Changes by {author}: \"{text}\"",
+      "markupTrackFormat": "Track Changes by {author}: formatting change",
+      "markupComment": "Comment by {author}: \"{text}\"",
+      "markupAt": "In paragraph: {text}",
+      "unknownAuthor": "unknown",
+      "useAsReference": "Use as reference",
+      "saveAsReference": "Save as reference",
+      "applyTitle": "Choose the changes to bring into the content being drafted",
+      "applyViaChat": "Edit via chat ({count})"
     },
     "uploadStep": {
       "title": "Upload an existing SRS (.docx)",
@@ -5210,12 +5681,17 @@
       "downloadOriginalFile": "Download original file",
       "trackedTitle": "Track Changes + comments against version {base}, authors {authors}",
       "trackedTitlePrevious": "Track Changes + comments against the previous version, authors {authors}",
+      "trackedTitleSystem": "Track Changes against version {base}",
       "downloadTracked": "Download marked-up copy",
+      "trackedUnavailable": {
+        "template_translated": "No Track Changes copy: this version includes a template change with translation, so individual edits cannot be compared.",
+        "build_failed": "The Track Changes copy could not be built for this version."
+      },
       "downloadPdf": "Download PDF",
       "creatingPdf": "Creating PDF…",
       "downloadPdfTitle": "This Word file converted to PDF",
       "downloadInLanguage": "Download in {language}",
-      "downloadInLanguageTitle": "Rebuild this signed version in {language} (Word)",
+      "downloadInLanguageTitle": "Rebuild this version in {language} (Word)",
       "translationIncomplete": "{count, plural, one {# item is} other {# items are}} not translated into {language} yet, so this file can't be downloaded.",
       "translateRest": "Translate the rest",
       "translateAskEditor": "Ask a Lead or Analyst on this project to translate the rest, then download again."
@@ -5225,10 +5701,32 @@
       "failed": "Could not compare",
       "from": "From",
       "to": "To",
-      "compare": "Compare",
-      "pickDifferent": "Pick two different versions."
+      "pickDifferent": "Pick two different versions.",
+      "viewMode": "View",
+      "oneColumn": "One column",
+      "twoColumns": "Two columns",
+      "noChanges": "No differences.",
+      "changedSections": "Changed sections",
+      "other": "Other",
+      "unchangedParagraphs": "⋯ {count} unchanged paragraphs",
+      "unchangedRows": "⋯ {count} rows",
+      "moved": "moved",
+      "imageChanged": "Image changed",
+      "tableLabel": "Table compared by row",
+      "loading": "Comparing…",
+      "row": {
+        "added": "Row added",
+        "removed": "Row removed",
+        "modified": "Row changed"
+      }
     },
     "referenceDocs": {
+      "kind": {
+        "aria": "Document type of {name}",
+        "reference": "Reference document",
+        "feedback": "Feedback (UAT, tickets, reviews)",
+        "failed": "Could not change the document type - try again."
+      },
       "aria": "Reference documents",
       "unreadable": "no readable text",
       "status": {
@@ -5248,12 +5746,27 @@
       "confirmUnknown": "The AI reads the whole document once and spends credits. Run?",
       "cancel": "Cancel",
       "run": "Run",
-      "view": "View"
+      "noText": "No readable text in the file",
+      "legacyDoc": "Cannot read .doc files, save it as .docx",
+      "imagesSkipped": "Images / diagrams in the file are not read",
+      "confirmBatches": "The document is long: the AI reads it in {batches} passes for ~{credits} credits. Run?",
+      "summaryPending": "not read by AI yet",
+      "summarize": "Read with AI",
+      "summarizing": "Reading…",
+      "summarizeFailed": "Could not read the document",
+      "confirmSummarizeAria": "Confirm credits before the AI reads the document",
+      "confirmSummarize": "The AI reads and summarizes this document for ~{credits} credits. Run?"
     },
     "extraction": {
+      "feedback": {
+        "wrong": "Written wrong",
+        "missing": "Missing",
+        "goal_unmet": "Goal not met",
+        "kpi": "KPI not met: {kpi}"
+      },
       "aria": "Requirements extracted from {name}",
       "title": "{name} - {count, plural, =1 {1 requirement} other {# requirements}}",
-      "intro": "Labels are AI suggestions. Tick items to include; give a reason for each dropped item; items in the same group become one change request (rename the group to split). Duplicates only need a tick - the document becomes a source of the element.",
+      "intro": "Labels are AI suggestions. Tick items to include; give a reason for each dropped item; items in the same group become one change request (rename the group to split). Duplicates only need a tick - the document becomes a source of the element. Inferred items are not ticked by default: to include one, pick an option.",
       "creditsUsed": "{credits} credits used",
       "approvedAt": "list approved",
       "labels": {
@@ -5261,7 +5774,8 @@
         "modification": "Modification",
         "duplicate": "Duplicate",
         "contradiction": "Contradiction",
-        "ambiguous": "Ambiguous"
+        "ambiguous": "Ambiguous",
+        "inferred": "Inferred"
       },
       "group": "Group",
       "groupAria": "Group of {id}",
@@ -5279,29 +5793,52 @@
       "requesterPlaceholder": "Who asked for this (e.g. PM Lan)",
       "create": "{count, plural, =0 {Approve list} =1 {Create 1 change request} other {Create # change requests}}",
       "creating": "Creating…",
-      "problems": "{count, plural, =1 {1 item} other {# items}} still missing a drop reason or an answer.",
-      "approveFailed": "Could not approve the list"
+      "problems": "{count, plural, =1 {1 item} other {# items}} still missing a drop reason, an answer or an option.",
+      "approveFailed": "Could not approve the list",
+      "paragraph": "paragraph {n}",
+      "openParagraph": "Open {source}",
+      "speaker": "Speaker: {name}",
+      "sidesTitle": "Who said what",
+      "unknownSpeaker": "Unnamed speaker",
+      "situationAria": "Current and desired situation",
+      "current": "Today",
+      "desired": "Wanted",
+      "inference": {
+        "symptom": "Symptom",
+        "rootCause": "Root cause",
+        "rationale": "Why this is inferred",
+        "servesGoal": "Serves goal: {goal}",
+        "optionsAria": "Options for {id}",
+        "recommended": "Recommended",
+        "recommendationReason": "Why recommended: {reason}",
+        "noRecommendation": "Not enough grounds to recommend - both options are equal, you choose.",
+        "pros": "Pros",
+        "cons": "Cons",
+        "risks": "Risks / assumptions",
+        "chosen": "Chosen: {label}",
+        "pickHint": "To include this item, pick an option."
+      }
     },
     "templateMigration": {
       "loading": "Loading…",
       "actionFailed": "The template change did not go through",
       "stepsLabel": "Template change steps",
       "steps": {
-        "target": "Pick template",
-        "pairs": "Match sections",
-        "groups": "Decisions",
-        "summary": "Apply"
+        "target": "Choose template",
+        "review": "Review changes",
+        "apply": "Apply"
       },
       "stale": "The document changed while this was being prepared, so nothing was applied. Review your choices on this step and continue.",
       "applyingElsewhere": "This template change is being applied in another session. Wait for it to finish, then reload.",
       "refresh": "Reload",
+      "untranslatedNote": "{count, plural, one {# passage} other {# passages}} could not be translated and keep the original text{sections, select, none {} other { in these sections: {sections}}}. Fix them through a change request.",
       "appliedNote": "The document now follows template {name} (version {version}).",
-      "changeAgain": "Switch to another template",
+      "changeAgain": "Choose another template",
       "cancelMigration": "Cancel template change",
       "banner": {
         "aria": "Template has a new version",
         "message": "«{name}» has version {version} (this project follows version {current}).",
-        "update": "Update",
+        "update": "See new version",
         "later": "Later"
       },
       "entry": {
@@ -5320,7 +5857,7 @@
         "intro": "Pick the template the document will move to. Any version of an organization template works, including versions older than the current one.",
         "previous": "Go back to the template used before the latest change (version {version}). Untouched sections return to the original; for edited ones you choose to keep or drop the edit.",
         "previousNamed": "Go back to template {name} (version {version}), used before the latest change. Untouched sections return to the original; for edited ones you choose to keep or drop the edit.",
-        "usePrevious": "Back to previous template",
+        "usePrevious": "Choose previous template again",
         "orgTitle": "Organization templates",
         "loading": "Loading templates…",
         "loadFailed": "Could not load templates. You can still upload a template file.",
@@ -5329,7 +5866,7 @@
         "versionLabel": "Version of template {name}",
         "versionLatest": "Version {version} (latest)",
         "versionOption": "Version {version}",
-        "use": "Switch to this template",
+        "use": "Choose this template",
         "searchLabel": "Search templates",
         "searchPlaceholder": "Search by template or file name…",
         "noMatch": "No template matches \"{query}\".",
@@ -5339,7 +5876,7 @@
         "badgeCurrent": "Current",
         "badgeNew": "New version",
         "isCurrent": "The project already uses this version",
-        "useAria": "Switch to template {name} version {version}",
+        "useAria": "Choose template {name} version {version}",
         "fileTitle": "Upload a template file",
         "fileHelpLead": "A new .docx becomes this project's template. As Lead you can also publish it to the organization library.",
         "fileHelpAnalyst": "The .docx is used for this project only and is not added to the organization library.",
@@ -5349,57 +5886,20 @@
         "publish": "Publish to the organization library",
         "nameLabel": "Template name in the library",
         "nameRequired": "Enter a template name to publish it to the library.",
-        "useFile": "Use this file",
+        "useFile": "Review changes",
+        "useFilePublish": "Publish template and review changes",
         "familyLabel": "Publish to",
         "familyNew": "A new template",
         "familyNext": "New version of {name}",
+        "previousStandard": "Go back to the FlintFlow standard template used before the latest change. Untouched sections return to the original; for edited ones you choose to keep or drop the edit.",
+        "standardTitle": "FlintFlow standard template",
+        "standardHelp": "Move the document to the FlintFlow standard layout, without picking a template from your organization.",
+        "standardLanguage": "Language",
+        "standardLanguageKeep": "Keep current language",
+        "standardLanguageVi": "Vietnamese",
+        "standardLanguageEn": "English",
+        "useStandard": "Choose standard template",
         "previousPrivate": "Go back to {name} (version {version}): the project's own copy of the template file it used before the latest change. Untouched sections return to the original; for edited ones you choose to keep or drop the edit."
-      },
-      "pairs": {
-        "help": "Each section of the current document is matched to a section of the new template. Fix a pair if the match is wrong. Headings of individual use cases, functions and screens follow their parent section, so they are not listed separately.",
-        "mappingSummary": "How the new template's headings were read",
-        "reviewCount": "{count, plural, one {# pair needs review} other {# pairs need review}}",
-        "listLabel": "Match old sections to new sections",
-        "needsReview": "Review",
-        "manual": "Edited by you",
-        "noPair": "No match",
-        "confirm": "Confirm matches",
-        "mappingEditable": "This template file belongs to the project only: change which FlintFlow section each heading of the new template maps to. Pairs and groups are recalculated right away.",
-        "mappingLocked": "The organization template was already reviewed by a Lead in the library, so it is read-only here. Adjust pairs in the list below."
-      },
-      "groups": {
-        "restored": "{count, plural, one {# untouched section} other {# untouched sections}} will return to the original",
-        "conflictTitle": "Choose how to place ({count})",
-        "conflictHelp": "A table with different columns, a split section, or a Record of Changes table that differs from the old one. Pick one, or let AI arrange it (uses credits).",
-        "conflictKind": {
-          "table_columns": "Table columns changed",
-          "split_section": "Section split",
-          "record_of_changes": "Record of Changes"
-        },
-        "columnsOld": "Old columns: {columns}",
-        "columnsNew": "New columns: {columns}",
-        "extraTitle": "Sections with no place in the new template ({count})",
-        "extraHelp": "Nothing is deleted automatically: keep as a custom section, move into a missing section of the new template, or delete.",
-        "followers": "with {count} child sections - their data is not deleted with it",
-        "missingTitle": "In the new template, not in the document ({count})",
-        "missingHelp": "Added empty with the template's guidance text. Sections that need content get a red flag and block release until you write them.",
-        "needsContent": "Needs writing",
-        "matchedTitle": "Matching sections, copied as they are ({count})",
-        "droppedNote": "{count, plural, one {# group heading has} other {# group headings have}} no content and will be dropped.",
-        "needsReview": "Review",
-        "editedTitle": "Edited since the previous template change ({count})",
-        "editedHelp": "Keep: keep the current content under the old template. Discard: restore the original content from before the edit (change request history stays).",
-        "editedMeta": "{count, plural, one {# edit} other {# edits}}",
-        "keep": "Keep",
-        "discard": "Discard",
-        "keepAll": "Keep all",
-        "discardAll": "Discard all",
-        "choose": "Choose",
-        "pick": "Choose how to handle it…",
-        "aiSuffix": "(uses AI)",
-        "undecided": "{count, plural, one {# section still needs a choice} other {# sections still need a choice}}",
-        "continue": "Continue",
-        "dropFromPrintHelp": "Remove from print: the data stays in the document and comes back when you undo. Only free-text sections can be deleted."
       },
       "choices": {
         "keep_custom": "Keep as a custom section",
@@ -5408,38 +5908,12 @@
         "keep_old_table": "Keep the old table",
         "ai_resolve": "Let AI arrange it",
         "move_to": "Move into “{target}”",
+        "move_to_filled": "Merge into “{target}” (after its current content)",
+        "move_to_group": "Add as the last subsection of “{target}”",
         "to": "Place in “{target}”",
-        "drop_from_print": "Remove from print"
-      },
-      "summary": {
-        "intro": "The document will move to template {name} (version {version}). Review, then apply.",
-        "countsLabel": "Sections per group",
-        "rows": {
-          "matched": "Matching",
-          "missing": "Missing",
-          "extra": "Extra",
-          "conflict": "Need a placement",
-          "restored": "Back to original",
-          "edited": "Edited since the change"
-        },
-        "creditTitle": "Estimated credits",
-        "creditTranslation": "Translation ({batches} batches)",
-        "creditMoves": "Structured section moves ({count})",
-        "creditAi": "AI arrangement ({count})",
-        "creditTotal": "Total",
-        "creditNote": "An estimate only; charged when you apply.",
-        "languageChange": "The new template uses another language: content will be translated from {from} to {to} and written over the document. The document language follows the template. Released versions still download in their original language.",
-        "language": {
-          "vi": "Vietnamese",
-          "en": "English"
-        },
-        "linksNote": "Discarding edits can break links between sections. The system checks before writing and reports it.",
-        "linksBroken": "Cannot apply yet because links between sections would break:",
-        "cancel": "Cancel template change",
-        "apply": "Apply",
-        "applying": "Applying…",
-        "languageChangeNoTranslation": "The new template uses another language: the document language changes from {from} to {to}. The content is not translated again and no translation credits are used.",
-        "linksBrokenHelp": "Discarding these edits breaks links. Choose Keep for the sections involved (or Keep all) to be able to apply."
+        "drop_from_print": "Do not print",
+        "keep_pair": "Keep the current pairing",
+        "distribute": "Split by requirement"
       },
       "missing": {
         "aria": "Sections missing after the template change",
@@ -5464,7 +5938,129 @@
       },
       "revertingElsewhere": "This template change is being undone. Wait for it to finish, then reload.",
       "applyFailed": "Applying the template change got stuck after several recovery attempts. The draft is unchanged from before the template change; press Restore to close this attempt, then try again.",
-      "restore": "Restore"
+      "restore": "Restore",
+      "review": {
+        "stats": {
+          "matched": "moved as is",
+          "chosen": "chosen for you",
+          "toWrite": "to write"
+        },
+        "free": "Every preset option is free. No data is deleted.",
+        "reviewTitle": "Chosen for you ({count})",
+        "compactTitle": "Tables with different columns ({count})",
+        "colSection": "Section",
+        "colReason": "Why",
+        "colChoice": "Option",
+        "suggested": "Suggested",
+        "guess": "Guess",
+        "correct": "Correct",
+        "pairWith": "Pair with “{target}”",
+        "aiSuffix": "(uses AI)",
+        "pick": "Choose an option…",
+        "columnsOld": "Old: {columns}",
+        "columnsNew": "New: {columns}",
+        "toWriteTitle": "To write after the change ({count})",
+        "matchedTitle": "Moved as is ({count})",
+        "followers": "with {count} items",
+        "editMapping": "Edit how the template file is read",
+        "mappingLocked": "Organization templates were reviewed by the Lead in the library, view only.",
+        "needsReview": "Check",
+        "restored": "{count} unedited sections return to the original",
+        "editedTitle": "Edited since the last change ({count})",
+        "editedMeta": "{count} edits",
+        "keep": "Keep",
+        "discard": "Discard",
+        "keepAll": "Keep all",
+        "discardAll": "Discard all",
+        "undecided": "{count} items to confirm",
+        "continue": "Continue",
+        "split": "Split section",
+        "unpair": "Unpair",
+        "placement": "Paired by id, not by meaning",
+        "chosenDetail": "{count} to review",
+        "chosenTables": "{count, plural, one {# table} other {# tables}} with different columns",
+        "aiNote": "Only tables with different columns, split sections, history tables and free-text sections moved into a structured section offer an AI option (credits charged on apply). Other options only change where content prints and use no AI.",
+        "dropData": "{count, plural, one {# item} other {# items}} will not be printed",
+        "searchTargets": "Search sections of the new template",
+        "searchPlaceholder": "Search {count} sections of the new template",
+        "targetGroups": {
+          "suggested": "Suggested",
+          "empty": "All sections of the new template · empty",
+          "filled": "All sections of the new template · with content",
+          "group": "All sections of the new template · new subsection of a group"
+        },
+        "why": {
+          "same_section": "same kind of section",
+          "guidance": "matches the guidance",
+          "data_fit": "fits the data type",
+          "title": "similar name"
+        }
+      },
+      "reasons": {
+        "no_place": "The new template has no place for this section",
+        "close_name": "Close to “{target}”, which is empty",
+        "map_columns": "The new template's table has different columns",
+        "no_table_in_new": "This section has no table in the new template",
+        "keep_history": "The new history table has different columns",
+        "first_heading": "The new template splits this section into {count}",
+        "best_fit": "Best fit for “{target}” (name, guidance, data type)",
+        "best_fit_distribute": "The requirements in this section fit different sections of the new template",
+        "same_data": "“{target}” already prints this data, merged in so it is not printed twice",
+        "kept_for_data": "No section of the new template fits and this section has data, so it is kept as its own section",
+        "needs_ai": "Fits “{target}” best, but moving it there needs AI (uses credits), so it is not preselected — pick it if you want, otherwise it stays its own section",
+        "partial_slot": "“{target}” covers only part of this section. Keeping the pair prints the whole section under “{target}”; pick another place below if you prefer"
+      },
+      "consequence": {
+        "drop_from_print": "The export no longer shows this section. The data stays and comes back on undo.",
+        "keep_custom": "Printed as its own section at the end of the nearest part.",
+        "delete": "Deletes this section's content from the document.",
+        "move_to": "Content printed under “{target}”.",
+        "move_to_filled": "Content printed after the current content of “{target}”.",
+        "move_to_group": "Printed as the last subsection of “{target}”.",
+        "to": "Content printed under “{target}”.",
+        "keep_pair": "Stays paired with “{target}”.",
+        "distribute": "Each requirement prints under the best-fitting section of the new template.",
+        "map_by_header": "Rearranged to the new columns, columns without data left empty.",
+        "keep_old_table": "Keeps the old table as is.",
+        "ai_resolve": "AI rearranges it, credits charged on apply.",
+        "pair": "This section pairs with “{target}”."
+      },
+      "apply": {
+        "title": "Document after the change",
+        "legend": {
+          "kept": "Unchanged",
+          "receives": "Receives content",
+          "needs_content": "To write",
+          "dropped": "Not printed"
+        },
+        "table": "Table",
+        "tableChange": {
+          "map": "Table rearranged to new columns",
+          "keep": "Old table kept",
+          "drop": "Table not printed"
+        },
+        "from": "from “{from}”",
+        "partDistributed": "{heading} (part)",
+        "fromSpine": "Printed from data",
+        "droppedMore": "and {count} more",
+        "credit": "Cost",
+        "creditTranslation": "Translation ({batches} batches)",
+        "creditAi": "AI rearranging",
+        "creditTotal": "{count} credits",
+        "noCredit": "No credits",
+        "back": "Back",
+        "apply": "Apply new template",
+        "applying": "Applying…",
+        "language": {
+          "vi": "Vietnamese",
+          "en": "English"
+        },
+        "languageChange": "Content will be translated from {from} to {to} and written over the current document (can be undone). Released versions keep the old language.",
+        "languageChangeNoTranslation": "The document language changes from {from} to {to}; content is not translated.",
+        "linksNote": "Discarding edits may break links; the system checks before writing.",
+        "linksBroken": "Cannot apply yet because links between sections would break:",
+        "linksBrokenHelp": "Choose Keep for the related sections (or Keep all) to apply."
+      }
     }
   }
 }

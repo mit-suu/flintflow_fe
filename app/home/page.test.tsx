@@ -112,6 +112,8 @@ describe("Project Dashboard", () => {
     renderPage();
 
     expect(await screen.findByText("Bắt đầu dự án SRS đầu tiên")).toBeInTheDocument();
+    // Chờ lượt hỏi hạn mức của CreateProjectForm khi vừa mount xong trước khi chốt mốc đếm (tránh race trong CI)
+    await waitFor(() => expect(listProjectsPage).toHaveBeenCalledWith({ page: 1, limit: 1, status: "active" }));
     const callsBefore = vi.mocked(listProjectsPage).mock.calls.length;
     // Không còn câu hỏi Dự án mới / có sẵn — chỉ hai ô tải file
     expect(screen.queryByRole("radiogroup", { name: "Bạn bắt đầu từ đâu?" })).toBeNull();
@@ -120,7 +122,7 @@ describe("Project Dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: /Bắt đầu/ }));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/projects/p9"));
-    expect(createProjectFrom).toHaveBeenCalledWith({ name: "Dự án chưa đặt tên", has_srs_file: false, documentLanguage: "vi" });
+    expect(createProjectFrom).toHaveBeenCalledWith({ name: "Dự án chưa đặt tên", has_srs_file: false, documentLanguage: "en" });
     expect(listProjectsPage).toHaveBeenCalledTimes(callsBefore);
   });
 

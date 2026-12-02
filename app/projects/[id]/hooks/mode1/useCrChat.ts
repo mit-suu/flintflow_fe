@@ -13,18 +13,22 @@ import {
   getCr,
   listCrs,
   patchLocation,
+  revertCr,
   runCrAction,
   sendCrMessage,
   type CrAction,
 } from "@/lib/api/change-requests";
+import { ApiClientError } from "@/lib/api/client";
 import { getReviewPackage } from "@/lib/api/versions";
 import {
   CR_AMENDABLE_STATUSES,
   CR_OPEN_STATUSES,
   CR_REDRAFT_STATUSES,
+  KEEPABLE_VIOLATION_RULES,
   type CreateCrRequest,
   type CrDetail,
   type CrLocation,
+  type CrOwnOpenMeta,
   type NEW_CR_SOURCE_KINDS,
 } from "@/types/change-request";
 import { useErrorText } from "../../_components/mode1/i18n";
@@ -50,7 +54,7 @@ export interface CrChatPrefill {
 }
 
 /** Việc đang chạy — để luồng chat nói "AI đang …". */
-export type CrChatBusy = "create" | CrAction | "amend" | "answers" | "material" | "reject" | "redraft" | "cancel";
+export type CrChatBusy = "create" | CrAction | "amend" | "answers" | "material" | "reject" | "redraft" | "cancel" | "revert" | "decide";
 
 /** Đề xuất đã đổi (AI làm lại / soạn lại) ⇒ khoá khác ⇒ người dùng phải đồng ý lại. */
 export const proposalKey = (l: CrLocation): string =>
@@ -61,6 +65,9 @@ const needsProposal = (l: CrLocation): boolean => !l.manual && (l.conclusion ===
 
 /** Vị trí trượt kiểm (3.7) mà người dùng chưa soạn lại / bỏ — soạn lại hoặc bỏ đều xoá kết quả kiểm cũ. */
 export const isFailing = (l: CrLocation): boolean => l.verify !== null && !l.verify.code_ok;
+
+/** Cùng luật `hasOpenConflict` BE: người khác đã sửa chỗ này mà người dùng chưa quyết (còn đề xuất sửa) ⇒ không tự kiểm / soạn lại. */
+export const hasOpenConflict = (l: CrLocation): boolean => !!l.conflict && l.conclusion === "edit";
 
 /**
  * FLF-318: CR mang lô người dùng đã duyệt ở bản xem trước (thêm / xoá / sửa use case), chưa gộp thêm lệnh — BE làm đúng lô
@@ -73,6 +80,33 @@ export const fromApprovedPreview = (d: CrDetail): boolean => (d.change_request.s
  * (văn xuôi còn nhắc phần tử vừa xoá, sơ đồ gốc vẽ lại…) là đề xuất mới của AI ⇒ người dùng phải quyết (BF C-4, C-6).
  */
 export const inApprovedBatch = (d: CrDetail, l: CrLocation): boolean => fromApprovedPreview(d) && l.found_by.includes("preview") && !isFailing(l);
+
+/**
+ * C-4: AI cảnh báo yêu cầu ở chỗ này và BA chưa chọn - chặn Gửi duyệt tới khi "Vẫn làm" hoặc bỏ chỗ này (BE `CR_WARNING_PENDING`).
+ * Chỗ đã bỏ (`not_related`) hay đã "Vẫn làm" (`kept_intent`) thì không còn chờ.
+ */
+export const isWarningPending = (l: CrLocation): boolean => !!l.warning && !l.kept_intent && l.conclusion !== "not_related";
+
+/**
+ * C-5: "Giữ theo ý mình" chỉ cho CR `manual_fix`, chỗ trượt kiểm mà MỌI lỗi là lỗi luật cờ đỏ mới. Lỗi "chữ cũ không còn khớp"
+ * (`value_changed`), thiếu / sai cấu trúc thì không giữ được (BE `CR_CANNOT_KEEP`).
+ */
+export const canKeepViolations = (d: CrDetail, l: CrLocation): boolean => {
+  const violations = l.verify?.violations ?? [];
+  return d.change_request.status === "manual_fix" && !!l.verify && !l.verify.code_ok && violations.length > 0 && violations.every((v) => KEEPABLE_VIOLATION_RULES.includes(v.rule));
+};
+
+/**
+ * CR chưa nộp mới nhất của chính `myUserId` (danh sách BE trả mới nhất trước) - `null` nếu không có. FLF-449: `preferCr`
+ * (CR vừa tạo từ danh sách rút / "Mở trong khung chat") được ưu tiên nếu nó còn mở.
+ */
+const fetchOwnOpenCr = async (projectId: string, myUserId: string, preferCr?: string | null): Promise<CrDetail | null> => {
+  const res = await listCrs(projectId);
+  const mineOpen = (res.data ?? []).filter((c) => CR_OPEN_STATUSES.includes(c.status) && c.created_by === myUserId);
+  const open = mineOpen.find((c) => c.cr_id === preferCr) ?? mineOpen[0];
+  if (!open) return null;
+  return (await getCr(projectId, open.cr_id)).data;
+};
 
 const storageKey = (projectId: string, crId: string, what: "accepted" | "impact") => `ff-cr-chat:${projectId}:${crId}:${what}`;
 const readStore = (key: string): string | null => {
@@ -88,6 +122,24 @@ const writeStore = (key: string, value: string | null): void => {
     else window.localStorage.setItem(key, value);
   } catch {
     /* chế độ riêng tư / chặn lưu — chỉ mất tiện ích nhớ, luồng vẫn chạy */
+  }
+};
+
+/** FLF-480 (B17): CR đã ẩn khỏi khung chat ("Phiên mới") — nhớ theo tab, không theo tài khoản (tab mới vẫn thấy CR dở). */
+const hiddenKey = (projectId: string) => `ff-cr-chat:${projectId}:hidden`;
+const readHidden = (projectId: string): string | null => {
+  try {
+    return window.sessionStorage.getItem(hiddenKey(projectId));
+  } catch {
+    return null;
+  }
+};
+const writeHidden = (projectId: string, crId: string | null): void => {
+  try {
+    if (crId === null) window.sessionStorage.removeItem(hiddenKey(projectId));
+    else window.sessionStorage.setItem(hiddenKey(projectId), crId);
+  } catch {
+    /* chặn lưu — chỉ mất tiện ích nhớ theo tab */
   }
 };
 
@@ -127,6 +179,8 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
   const [sent, setSent] = useState<string | null>(null);
   const [busy, setBusy] = useState<CrChatBusy | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** 409 `CR_OWN_OPEN`: người này còn CR dở - `crId` là mã BE báo (`null` => tự tìm trong danh sách). Đi kèm `error`. */
+  const [ownOpen, setOwnOpen] = useState<{ crId: string | null } | null>(null);
   /** Vị trí đang chờ người dùng gõ hướng "Sửa lại". */
   const [redraftFor, setRedraftFor] = useState<string | null>(null);
   /** FLF-375: câu hỏi giữa chừng + câu AI trả lời (chỉ trong phiên xem, không ghi vào CR). */
@@ -138,8 +192,16 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
    * để "Gửi như câu trả lời" khi người dùng thật ra đang trả lời. Không tự huỷ: huỷ CR không quay lại được.
    */
   const [withdrawAsk, setWithdrawAsk] = useState<string[] | null>(null);
+  /**
+   * Câu trả lời ĐÃ gửi mà AI đọc là lời rút lại (`withdraw_suggested`, câu luật trên không bắt được) ⇒ dừng, chưa tự chạy
+   * bước kế; giữ chi tiết CR để "Gửi như câu trả lời" chỉ việc đi tiếp, không gửi lại.
+   */
+  const [withdrawSent, setWithdrawSent] = useState<CrDetail | null>(null);
   /** Đề xuất người dùng đã đồng ý, theo CR (khởi tạo từ localStorage khi mở CR). */
   const [acceptedByCr, setAcceptedByCr] = useState<Readonly<Record<string, ReadonlySet<string>>>>({});
+  /** FLF-480 (B17): CR còn mở nhưng người dùng đã bỏ khỏi khung chat bằng "Phiên mới" (vẫn mở ở BE: mỗi người một CR mở). */
+  const [hidden, setHidden] = useState<string | null>(() => (typeof window === "undefined" ? null : readHidden(projectId)));
+  const hiddenRef = useRef(hidden);
   const alive = useRef(true);
   const sendingRef = useRef(false);
   // CR vừa ghi bản nháp ⇒ trang tải lại Spine / tài liệu / version (giữ hàm mới nhất, không làm đổi `submit`)
@@ -177,7 +239,11 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
     [projectId]
   );
 
-  // CR đang mở = CR chưa nộp mới nhất **của mình** (danh sách BE trả mới nhất trước)
+  // CR đang mở = CR chưa nộp mới nhất **của mình** (danh sách BE trả mới nhất trước). `reloadSeq` / `preferCr` (E2E 24/11 #3):
+  // duyệt danh sách rút tạo CR mới, hay bấm "Mở trong khung chat" ở một CR cụ thể ⇒ nạp lại, ưu tiên CR được chỉ định nếu nó
+  // là CR đang mở của mình.
+  const [reloadSeq, setReloadSeq] = useState(0);
+  const [preferCr, setPreferCr] = useState<string | null>(null);
   useEffect(() => {
     // Chưa biết mình là ai ⇒ chờ, không nhận nhầm CR của người khác
     if (!enabled || !myUserId) return;
@@ -185,19 +251,97 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
     getReviewPackage(projectId)
       .then((r) => !cancelled && alive.current && setDraftLocked(r.data?.status === "pending"))
       .catch(() => undefined);
-    listCrs(projectId)
-      .then(async (res) => {
-        const open = (res.data ?? []).find((c) => CR_OPEN_STATUSES.includes(c.status) && c.created_by === myUserId);
-        if (!open) return;
-        const full = await getCr(projectId, open.cr_id);
-        if (!cancelled && alive.current && full.data) setDetail(full.data);
+    fetchOwnOpenCr(projectId, myUserId, preferCr)
+      .then((full) => {
+        if (cancelled || !alive.current) return;
+        const skip = hiddenRef.current;
+        // CR đang ẩn không tự quay lại khung chat (trừ khi người dùng chủ động mở lại: `preferCr`); CR ẩn đã đóng ⇒ thôi nhớ
+        if (full && full.change_request.cr_id === skip && preferCr !== skip) return;
+        if (skip && full?.change_request.cr_id !== skip) {
+          hiddenRef.current = null;
+          setHidden(null);
+          writeHidden(projectId, null);
+        }
+        if (full) setDetail(full);
       })
       .catch(() => undefined)
       .finally(() => !cancelled && alive.current && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [projectId, enabled, myUserId]);
+  }, [projectId, enabled, myUserId, reloadSeq, preferCr]);
+  /** Bỏ trạng thái ẩn (người dùng chủ động mở lại CR). */
+  const unhide = useCallback(() => {
+    hiddenRef.current = null;
+    setHidden(null);
+    writeHidden(projectId, null);
+  }, [projectId]);
+  const reloadOpen = useCallback(
+    (prefer?: string | null) => {
+      if (prefer !== undefined) setPreferCr(prefer);
+      if (prefer && prefer === hiddenRef.current) unhide();
+      setReloadSeq((n) => n + 1);
+    },
+    [unhide]
+  );
+
+  /**
+   * FLF-480 (B17): đọc lại CR đang mở. Tải lại trang lúc BE còn đang ghi ("Xác nhận & ghi") nạp CR ở `ready_to_submit`; BE ghi xong
+   * thành `written` nhưng chat không biết ⇒ vẫn "Sẵn sàng nộp", lệnh mới gộp vào CR cũ. Trả CR mới đọc được (`null` = CR đã đóng,
+   * hoặc không đọc được ⇒ giữ nguyên trạng thái hiện có).
+   */
+  const detailRef = useRef(detail);
+  const busyRef = useRef<CrChatBusy | null>(null);
+  useEffect(() => {
+    detailRef.current = detail;
+    busyRef.current = busy;
+    hiddenRef.current = hidden;
+  }, [detail, busy, hidden]);
+  const refreshOpen = useCallback(async (): Promise<CrDetail | null | undefined> => {
+    const cur = detailRef.current;
+    if (!cur) return undefined;
+    let fresh: CrDetail | null;
+    try {
+      fresh = (await getCr(projectId, cur.change_request.cr_id)).data ?? null;
+    } catch {
+      return undefined;
+    }
+    if (!alive.current || detailRef.current?.change_request.cr_id !== cur.change_request.cr_id) return undefined;
+    if (!fresh) return undefined;
+    if (CR_OPEN_STATUSES.includes(fresh.change_request.status)) {
+      if (fresh.change_request.status !== cur.change_request.status || fresh.change_request.updated_at !== cur.change_request.updated_at) setDetail(fresh);
+      return fresh;
+    }
+    // CR đã ghi / huỷ / nộp ở nơi khác ⇒ thôi coi là CR mở; ghi vào bản nháp thì báo trang tải lại tài liệu như lúc tự xác nhận
+    setDetail(null);
+    setRedraftFor(null);
+    if (fresh.change_request.status === "written") {
+      setSent(fresh.change_request.cr_id);
+      onWrittenRef.current?.(fresh.change_request.cr_id, cur.change_request.flag_ids ?? []);
+    }
+    return null;
+  }, [projectId]);
+
+  // CR đang ở bước BE có thể đang ghi (`ready_to_submit` / `verifying`) và không phải do lượt chạy này đang chờ ⇒ đọc lại sau vài
+  // giây (vài lần) và mỗi khi cửa sổ được focus
+  const watchedStatus = detail?.change_request.status;
+  const watchedCr = detail?.change_request.cr_id ?? null;
+  useEffect(() => {
+    if (!enabled || !watchedCr || (watchedStatus !== "ready_to_submit" && watchedStatus !== "verifying")) return;
+    const check = () => {
+      if (!sendingRef.current && !busyRef.current) void refreshOpen();
+    };
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      if (++tries > 6) return window.clearInterval(timer);
+      check();
+    }, 4000);
+    window.addEventListener("focus", check);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", check);
+    };
+  }, [enabled, watchedCr, watchedStatus, refreshOpen]);
 
   const isAccepted = useCallback(
     (l: CrLocation) => accepted.has(proposalKey(l)) || (detail !== null && inApprovedBatch(detail, l)),
@@ -228,13 +372,15 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
       if (needImpact(d)) return "impact";
       // P08 (CR #6): người dùng vừa trả lời câu làm rõ ⇒ đã quyết xong phần cần hỏi, chạy tiếp đề xuất luôn (không bắt bấm
       // "Tiếp tục - AI đề xuất sửa"); danh sách phần liên quan vẫn hiện trong chat
-      if (afterAnswer && c.status === "impact_review" && d.locations.length > 0) return "propose";
+      // ... trừ khi BE báo ước tính credit (CR lớn): dừng để người dùng thấy số credit rồi tự bấm "Tiếp tục"
+      if (afterAnswer && c.status === "impact_review" && d.locations.length > 0 && !d.propose_estimate) return "propose";
       // Lô đã duyệt ở bản xem trước: phần liên quan là đúng phần lô chạm tới ⇒ không dừng chờ "AI đề xuất sửa"
       if (c.status === "impact_review" && d.locations.length > 0 && fromApprovedPreview(d)) return "propose";
       if (c.status === "proposing" && d.locations.some(needsProposal)) return "propose";
       if ((c.status === "proposing" || c.status === "verifying") && allDecided(d, set)) return "verify";
       // 3.9: người dùng đã soạn lại / bỏ hết phần trượt và đồng ý mọi đề xuất ⇒ kiểm lại luôn
-      if (c.status === "manual_fix" && allDecided(d, set) && !d.locations.some(isFailing)) return "verify";
+      // Còn chỗ xung đột với người khác (chưa quyết) ⇒ chờ người dùng, không tự kiểm (kiểm sẽ báo "đã đổi" rồi AI soạn lại đè phần người khác vừa sửa)
+      if (c.status === "manual_fix" && allDecided(d, set) && !d.locations.some(isFailing) && !d.locations.some(hasOpenConflict)) return "verify";
       return null;
     },
     [accepted, allDecided, needImpact]
@@ -245,6 +391,7 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
     async <D extends CrDetail>(kind: CrChatBusy, fn: () => Promise<{ data: D | null }>): Promise<D | null> => {
       setBusy(kind);
       setError(null);
+      setOwnOpen(null);
       try {
         const res = await fn();
         if (alive.current && res.data) setDetail(res.data);
@@ -252,6 +399,10 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
       } catch (err) {
         if (!alive.current) return null;
         setError(errorText(err));
+        if (err instanceof ApiClientError && err.code === "CR_OWN_OPEN") {
+          const id = (err.meta as Partial<CrOwnOpenMeta> | undefined)?.cr_id;
+          setOwnOpen({ crId: typeof id === "string" ? id : null });
+        }
         if (crId) void getCr(projectId, crId).then((r) => alive.current && r.data && setDetail(r.data)).catch(() => undefined);
         return null;
       } finally {
@@ -324,6 +475,10 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
         if (detail.pending_questions.length === 1) {
           if (answersWithdraw([value])) return setWithdrawAsk([value]);
           const d = await call("answers", () => answerClarifications(projectId, c.cr_id, [value]));
+          if (d?.change_request.withdraw_suggested) {
+            setWithdrawSent(d);
+            return setWithdrawAsk([value]);
+          }
           await advance(d, accepted, null, true);
         } else {
           setError(t("multiQuestion"));
@@ -388,7 +543,20 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
     async (text: string) => {
       const value = text.trim();
       if (!value) return;
-      if (!detail) {
+      // FLF-480 (B17): trước khi gộp lệnh vào "CR đang mở", đọc lại trạng thái - CR có thể đã ghi / đóng ở nơi khác
+      let current: CrDetail | null = detail;
+      if (detail && !sendingRef.current) {
+        sendingRef.current = true;
+        try {
+          const fresh = await refreshOpen();
+          if (!alive.current) return;
+          if (fresh === null) current = null;
+          else if (fresh) current = fresh;
+        } finally {
+          sendingRef.current = false;
+        }
+      }
+      if (!current) {
         setSent(null);
         // Đọc lại trạng thái gói ngay lúc gửi (người khác có thể vừa gửi Lead duyệt); không đọc được ⇒ để BE quyết
         const locked = await getReviewPackage(projectId)
@@ -407,19 +575,53 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
       if (sendingRef.current) return;
       sendingRef.current = true;
       try {
-        await sendToCr(detail, value);
+        await sendToCr(current, value);
       } finally {
         sendingRef.current = false;
       }
     },
-    [detail, sendToCr, projectId, t]
+    [detail, sendToCr, refreshOpen, projectId, t]
   );
+
+  /**
+   * FLF-480 (B17), "Phiên mới": CR đã đóng ở nơi khác ⇒ `refreshOpen` tự dọn (báo ghi / tải lại tài liệu như thường); còn mở ⇒ ẩn
+   * khỏi khung chat (CR vẫn mở ở BE, lệnh mới gặp 409 `CR_OWN_OPEN` và hiện thẻ "mở lại").
+   */
+  const leaveOpen = async (): Promise<void> => {
+    const cur = detailRef.current;
+    if (cur) {
+      const fresh = await refreshOpen();
+      if (fresh === null) return;
+      const crId = cur.change_request.cr_id;
+      hiddenRef.current = crId;
+      setHidden(crId);
+      writeHidden(projectId, crId);
+      setPreferCr(null);
+      setDetail(null);
+    }
+    setPending(null);
+    setPendingSeed(null);
+    setPrefill(null);
+    setRedraftFor(null);
+    setReplies([]);
+    setWithdrawAsk(null);
+    setWithdrawSent(null);
+    setSent(null);
+    setError(null);
+    setOwnOpen(null);
+  };
 
   const withCr = <T,>(fn: (id: string, d: CrDetail) => T): T | undefined => (detail ? fn(detail.change_request.cr_id, detail) : undefined);
 
   return {
     loading,
     detail,
+    /** Nạp lại CR đang mở của mình (sau khi tạo CR từ danh sách rút); `prefer` = mở đúng CR đó nếu còn mở và của mình. */
+    reloadOpen,
+    /** FLF-480 (B17): "Phiên mới" ⇒ bỏ CR đang mở khỏi khung chat (xem `leaveOpen`). */
+    leaveOpen,
+    /** CR còn mở đã ẩn khỏi khung chat (để hiện dòng "Mở lại trong khung chat"); `null` = không có. */
+    hiddenOpen: detail ? null : hidden,
     pending,
     sent,
     busy,
@@ -437,7 +639,33 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
         : detail.change_request.status === "awaiting_answers"
           ? t("hintAnswer")
           : t("hintAmend", { crId: detail.change_request.cr_id }),
-    clearError: () => setError(null),
+    clearError: () => {
+      setError(null);
+      setOwnOpen(null);
+    },
+    ownOpen,
+    /** `CR_OWN_OPEN`: mở lại CR đang dở của chính mình (thay vì tạo CR mới). */
+    openOwn: async () => {
+      const id = ownOpen?.crId;
+      setBusy("create");
+      try {
+        const full = id ? (await getCr(projectId, id)).data : myUserId ? await fetchOwnOpenCr(projectId, myUserId) : null;
+        if (!alive.current) return;
+        if (!full) throw new Error("CR_OWN_OPEN_NOT_FOUND");
+        unhide();
+        setDetail(full);
+        setPending(null);
+        setPendingSeed(null);
+        setPrefill(null);
+        setSent(null);
+        setError(null);
+        setOwnOpen(null);
+      } catch (err) {
+        if (alive.current) setError(errorText(err));
+      } finally {
+        if (alive.current) setBusy(null);
+      }
+    },
     /**
      * Ẩn thẻ "CR-xxx đã ghi vào bản nháp" khi người dùng bắt đầu một lệnh sửa mới. Lệnh thêm / xoá use case đi vòng hỏi đáp +
      * bản xem trước riêng (FLF-318) không qua `send`, nên trang gọi hàm này ngay đầu mọi lệnh sửa.
@@ -452,14 +680,15 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
     prefill,
     setPrefill,
     /**
-     * FLF-318: bản xem trước thêm / xoá use case (vòng hỏi đáp như trước baseline) ⇒ "Tạo change request" mở thẻ chọn nguồn
-     * + người yêu cầu ngay trong chat, CR tạo ra kèm bản xem trước đó.
+     * "Tạo change request" từ một bản xem trước (thẻ chat hay hộp xem chi tiết) ⇒ mở thẻ chọn nguồn + người yêu cầu ngay trong
+     * chat, CR tạo ra kèm bản xem trước đó (FLF-318: lệnh thêm / xoá use case mang cả đoạn hỏi đáp làm mô tả).
+     * `previewId = null`: bản xem trước lỗi ⇒ CR đi từ câu lệnh.
      */
-    startFromPreview: (instruction: string, description: string, previewId: string) => {
+    startFromPreview: (instruction: string, description: string, previewId: string | null) => {
       setSent(null);
       setError(null);
       setPending(instruction.trim());
-      setPendingSeed({ previewId, description });
+      setPendingSeed(previewId ? { previewId, description } : null);
     },
     /** Đang chờ chọn nguồn cho một bản xem trước (thẻ trong chat nói rõ CR mang đúng các thay đổi đã xem). */
     pendingFromPreview: pendingSeed !== null,
@@ -482,27 +711,44 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
       void withCr(async (id) => {
         if (answersWithdraw(answers)) return setWithdrawAsk(answers);
         const d = await call("answers", () => answerClarifications(projectId, id, answers));
+        if (d?.change_request.withdraw_suggested) {
+          setWithdrawSent(d);
+          return setWithdrawAsk(answers);
+        }
         await advance(d, accepted, null, true);
       }),
     /** FLF-439: câu trả lời đang chờ xác nhận là rút lại (`null` = không hỏi). */
     withdrawAsk,
+    /** Câu hỏi "huỷ CR?" đến từ AI đọc câu trả lời đã gửi (CR có thể đã qua bước làm rõ). */
+    withdrawAfterAnswer: withdrawSent !== null,
     /** Đúng là rút lại ⇒ huỷ CR, lý do ghi nguyên câu người dùng gõ. */
     confirmWithdraw: () =>
       void withCr(async (id) => {
         const text = (withdrawAsk ?? []).map((a) => a.trim()).filter(Boolean).join(" / ");
         const d = await call("cancel", () => cancelCr(projectId, id, t("withdrawReason", { text })));
-        if (d) setWithdrawAsk(null);
+        if (d) {
+          setWithdrawAsk(null);
+          setWithdrawSent(null);
+        }
       }),
-    /** Không phải rút lại ⇒ gửi đúng các câu đó làm câu trả lời như bình thường. */
+    /** Không phải rút lại ⇒ gửi đúng các câu đó làm câu trả lời như bình thường (đã gửi rồi thì chỉ đi tiếp). */
     answerAnyway: () =>
       void withCr(async (id) => {
         const answers = withdrawAsk;
         if (!answers) return;
         setWithdrawAsk(null);
+        if (withdrawSent) {
+          const sent = withdrawSent;
+          setWithdrawSent(null);
+          return advance(sent, accepted, null, true);
+        }
         const d = await call("answers", () => answerClarifications(projectId, id, answers));
         await advance(d);
       }),
-    dismissWithdraw: () => setWithdrawAsk(null),
+    dismissWithdraw: () => {
+      setWithdrawAsk(null);
+      setWithdrawSent(null);
+    },
     addMaterialText: (name: string, text: string) => withCr((id) => call("material", () => addCrMaterialText(projectId, id, { name, text })).then((d) => d !== null)),
     addMaterialFile: (file: File) => withCr((id) => call("material", () => addCrMaterialFile(projectId, id, file))),
     removeMaterial: (materialId: string) => withCr((id) => call("material", () => deleteCrMaterial(projectId, id, materialId))),
@@ -558,6 +804,54 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
         );
         await advance(d);
       }),
+    /**
+     * "Giữ tất cả" hình gốc: ghi từng chỗ rồi chạy tiếp một lần (gọi `reject` lặp lại sẽ chạy tiếp sau mỗi chỗ). Một chỗ lỗi ⇒
+     * dừng, các chỗ đã ghi giữ nguyên, lỗi hiện như mọi thao tác khác.
+     */
+    rejectMany: (locs: readonly CrLocation[]) =>
+      void withCr(async (id) => {
+        let last: CrDetail | null = null;
+        for (const loc of locs) {
+          const d = await call("reject", () =>
+            patchLocation(projectId, id, loc.location_id, {
+              conclusion: "not_related",
+              reason: loc.found_by.includes("diagram") ? "Người yêu cầu giữ hình gốc của tài liệu" : "Người yêu cầu bỏ đề xuất này trong khung chat",
+            })
+          );
+          if (!d) return;
+          last = d;
+        }
+        if (last) await advance(last);
+      }),
+    /** C-4 "Vẫn làm": ghi ý định giữ yêu cầu, AI soạn lại theo đúng yêu cầu (BE soạn ngay trong request, tốn credit). */
+    proceed: (loc: CrLocation) =>
+      void withCr(async (id) => {
+        const d = await call("decide", () => patchLocation(projectId, id, loc.location_id, { action: "proceed" }));
+        await advance(d);
+      }),
+    /**
+     * C-5 "Giữ theo ý mình": chấp nhận cờ đỏ mới của chỗ này. Lựa chọn này cũng là sự đồng ý với đề xuất => ghi nhận luôn, rồi
+     * kiểm lại - cờ đỏ còn lại chặn Gửi duyệt ở gói.
+     */
+    keep: (loc: CrLocation) =>
+      void withCr(async (id) => {
+        const d = await call("decide", () => patchLocation(projectId, id, loc.location_id, { action: "keep" }));
+        if (!d) return;
+        const next = new Set(accepted);
+        const kept = d.locations.find((l) => l.location_id === loc.location_id);
+        if (kept) next.add(proposalKey(kept));
+        saveAccepted(id, next);
+        await advance(d, next);
+      }),
+    /** "Hoàn tác" CR đã ghi: BE tạo CR mới (nguồn hoàn tác, đã kiểm) => mở luôn trong khung chat. */
+    revert: async (fromCrId: string, requester: string) => {
+      const d = await call("revert", () => revertCr(projectId, fromCrId, { requester: requester.trim() }));
+      if (!d) return false;
+      setSent(null);
+      setRedraftFor(null);
+      await advance(d, new Set());
+      return true;
+    },
     canRedraft: detail ? CR_REDRAFT_STATUSES.includes(detail.change_request.status) && !detail.change_request.paused : false,
     startRedraft: (locId: string) => setRedraftFor(locId),
     cancelRedraft: () => setRedraftFor(null),
@@ -565,14 +859,17 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
     submit: () =>
       void withCr(async (id, before) => {
         const d = await call("submit", () => runCrAction(projectId, id, "submit"));
-        if (d && (d.change_request.status === "written" || d.change_request.status === "in_review")) {
+        if (d && (d.change_request.status === "written" || d.change_request.status === "released" || d.change_request.status === "in_review")) {
           writeStore(storageKey(projectId, id, "accepted"), null);
           writeStore(storageKey(projectId, id, "impact"), null);
           setSent(id);
           setDetail(null);
           setRedraftFor(null);
           // Cờ của nhóm chỉ đóng khi CR thật sự ghi vào bản nháp (`in_review` cũ chưa ghi gì)
-          onWrittenRef.current?.(id, d.change_request.status === "written" ? (before.change_request.flag_ids ?? []) : []);
+          onWrittenRef.current?.(id, d.change_request.status !== "in_review" ? (before.change_request.flag_ids ?? []) : []);
+        } else if (d && d.change_request.status === "manual_fix") {
+          // Kiểm lại lúc xác nhận thấy lỗi mới => chưa ghi gì; không báo thành công, chỉ ra chỗ phải xử lý
+          setError(t("submitManual"));
         }
       }),
   };

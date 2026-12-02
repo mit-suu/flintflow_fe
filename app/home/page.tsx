@@ -51,7 +51,11 @@ export default function HomePage() {
   const { reloadBalance } = useAppShell();
   // Viewer chỉ xem: không tạo/sửa/chuyển/xoá dự án hay thư mục (BE cũng chặn ghi với 403). Chưa biết vai trò ⇒ coi
   // như được — cùng quy ước với trang thanh toán, lỡ bấm thì BE vẫn chặn.
-  const canAuthor = useActiveOrganization()?.role !== "viewer";
+  const role = useActiveOrganization()?.role;
+  const canAuthor = role !== "viewer";
+  // FLF-480 (ChoViet #16): "Lưu trữ" / "Xoá vĩnh viễn" chỉ Lead làm được ở BE (`requireRole("lead")`) — ẩn cả hai
+  // với Analyst, không để bấm xong mới nhận 403.
+  const canDelete = role === "lead";
 
   const [tab, setTab] = useState<DashboardTab>("all");
   const [sortBy, setSortBy] = useState<ProjectSort>("updated");
@@ -241,9 +245,6 @@ export default function HomePage() {
     onHardDelete: openAction("delete"),
     onMoveToFolder: (project: Project) => setFolderTarget({ kind: "move", projects: [project] }),
     onChangeDocumentLanguage: openAction("documentLanguage"),
-    onChangeErdNotation: openAction("erdNotation"),
-    onChangeSequenceLevel: openAction("sequenceLevel"),
-    onChangeScreenTheme: openAction("screenTheme"),
     selectable: selectMode,
     selectedIds,
     onToggleSelect: (project: Project) =>
@@ -253,6 +254,7 @@ export default function HomePage() {
         return next;
       }),
     readOnly: !canAuthor,
+    canDelete,
   };
 
   const projectsBody = initialLoading || listLoading ? (
@@ -312,7 +314,12 @@ export default function HomePage() {
           </Button>
         )}
       </div>
-      {canAuthor && <CreateProjectForm variant="inline" onCreated={handleCreated} folderId={openFolder?._id} />}
+      {/* Form là phần con của khối rỗng: thụt hai bên để không tràn bằng tiêu đề, nhìn ra tầng cha / con */}
+      {canAuthor && (
+        <div className="sm:px-10 lg:px-16">
+          <CreateProjectForm variant="inline" onCreated={handleCreated} folderId={openFolder?._id} />
+        </div>
+      )}
     </div>
   );
 

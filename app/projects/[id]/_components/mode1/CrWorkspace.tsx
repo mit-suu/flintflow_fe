@@ -5,7 +5,8 @@ import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { CR_TERMINAL_STATUSES, type CrLocation } from "@/types/change-request";
 import PageSkeleton from "@/components/ui/PageSkeleton";
-import { useChangeRequest } from "../../hooks/mode1/useChangeRequest";
+import { AiWaitLine } from "@/components/ui/ai-activity";
+import { useChangeRequest, type CrBusy } from "../../hooks/mode1/useChangeRequest";
 import ChangeGroupPanel from "./ChangeGroupPanel";
 import ClarifyPanel from "./ClarifyPanel";
 import { MaterialList } from "./CrMaterials";
@@ -13,11 +14,14 @@ import CrTimeline from "./CrTimeline";
 import ImpactList from "./ImpactList";
 import { useMode1Labels } from "./i18n";
 import ReasonDialog from "./ReasonDialog";
-import { crListHref } from "./prefill";
+import { personLabel } from "@/lib/person-label";
 
 /** Vị trí AI cần (đề xuất lại): chưa kết luận, hoặc kiểm trượt mà không phải sửa tay — cùng luật `needsProposal` BE. */
 export const needsProposal = (l: CrLocation): boolean => !l.manual && (l.conclusion === null || (l.verify !== null && !l.verify.code_ok));
 
+
+/** Hành động đang chờ AI trả lời (khác ghi quyết định / đóng / huỷ). */
+const AI_BUSY: ReadonlySet<CrBusy> = new Set(["clarify", "propose", "verify", "revise", "resume", "answers", "material"]);
 
 interface CrWorkspaceProps {
   projectId: string;
@@ -38,6 +42,7 @@ interface CrWorkspaceProps {
  */
 export default function CrWorkspace({ projectId, crId, onChanged, readOnly = false, myUserId = null, orgRole = null }: CrWorkspaceProps) {
   const t = useTranslations("mode1.crWorkspace");
+  const tAi = useTranslations("aiActivity.labels");
   const L = useMode1Labels();
   const cr = useChangeRequest(projectId, crId);
   const [dialog, setDialog] = useState<"cancel" | "close" | null>(null);
@@ -77,11 +82,11 @@ export default function CrWorkspace({ projectId, crId, onChanged, readOnly = fal
   const canCancel = mine || orgRole === "lead";
   let next: ReactNode = null;
   if (!mine && (c.paused || (!terminal && c.status !== "in_review"))) {
-    next = <Step text={t("heldByOther", { who: c.created_by_name || c.requester, status: L.crStatus(c.status) })} />;
+    next = <Step text={t("heldByOther", { who: personLabel(c.created_by_name, c.created_by_email, c.requester) ?? "", status: L.crStatus(c.status) })} />;
   } else if (c.paused || (!terminal && c.status !== "in_review")) {
     next = (
       <Step text={t("inChatText", { status: L.crStatus(c.status) })}>
-        <Link href={`/projects/${projectId}`} className="px-4 py-2 rounded-[10px] btn-gradient-primary text-white text-body font-bold">
+        <Link href={`/projects/${projectId}?openCr=${encodeURIComponent(c.cr_id)}`} className="px-4 py-2 rounded-[10px] btn-gradient-primary text-white text-body font-bold">
           {t("openInChat")}
         </Link>
       </Step>
@@ -105,6 +110,17 @@ export default function CrWorkspace({ projectId, crId, onChanged, readOnly = fal
       ) : (
         <Step text={t("reviewText")} />
       );
+  } else if (c.status === "released") {
+    next = (
+      <Step
+        tone="ok"
+        text={c.result_doc_version ? t("releasedText", { version: c.result_doc_version, crId: c.cr_id }) : t("releasedNewText", { crId: c.cr_id })}
+      >
+        <Link href={`/projects/${projectId}`} className="px-4 py-2 rounded-[10px] bg-[#1F7A45] text-white text-body font-bold">
+          {t("viewDoc")}
+        </Link>
+      </Step>
+    );
   } else if (c.status === "written") {
     next = (
       <Step
@@ -129,13 +145,6 @@ export default function CrWorkspace({ projectId, crId, onChanged, readOnly = fal
     <div className="flex flex-col gap-4 max-w-[980px] w-full mx-auto">
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex-1 min-w-[260px]">
-          <p className="text-body">
-            <Link href={crListHref(projectId)} scroll={false} className="text-[#8A867E] hover:text-[#191817] font-semibold">
-              {t("breadcrumb")}
-            </Link>
-            <span className="text-[#D6D2CB]"> / </span>
-            <code className="font-bold text-[#6A62C4]">{c.cr_id}</code>
-          </p>
           <h2 className="text-title font-extrabold text-[#191817]">{c.title}</h2>
           <p className="text-body text-[#8A867E]">
             {L.crSource(c.source.kind)}
@@ -152,7 +161,10 @@ export default function CrWorkspace({ projectId, crId, onChanged, readOnly = fal
 
       <CrTimeline status={c.status} />
 
-      <p className="text-body text-[#33312D] whitespace-pre-wrap bg-white border border-[#ECEAE5] rounded-[14px] p-3.5">{c.description}</p>
+      {/* Mã CR đã ở tiêu đề popup, đường về danh sách ở trên; mô tả trùng tiêu đề thì không lặp lại */}
+      {c.description.trim() && c.description.trim() !== c.title.trim() && (
+        <p className="text-body text-on-surface whitespace-pre-wrap bg-surface-container-low rounded-card p-3.5">{c.description}</p>
+      )}
 
       {c.seed && (
         <p className="text-body text-[#554DB0] bg-[#F2F1FB] border border-[#DCD8F0] rounded-[12px] px-3.5 py-2.5" aria-label={t("seedAria")}>
@@ -179,6 +191,8 @@ export default function CrWorkspace({ projectId, crId, onChanged, readOnly = fal
         </div>
       )}
 
+      {cr.busy && AI_BUSY.has(cr.busy) && <AiWaitLine label={tAi("working")} kind="document" />}
+
       {next}
 
       {(c.clarifications.length > 0 || pending_questions.length > 0) && (
@@ -202,7 +216,7 @@ export default function CrWorkspace({ projectId, crId, onChanged, readOnly = fal
         </div>
       )}
 
-      {c.status === "in_review" || c.status === "written" || c.status === "rejected" ? (
+      {c.status === "in_review" || c.status === "written" || c.status === "released" || c.status === "rejected" ? (
         <ChangeGroupPanel
           groups={groups}
           locations={locations}

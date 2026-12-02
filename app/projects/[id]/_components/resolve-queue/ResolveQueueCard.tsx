@@ -196,7 +196,7 @@ export default function ResolveQueueCard({ controller: c, onShowSection }: Resol
                   <span className="flex-1 min-w-0">
                     <span className="block text-body font-bold text-on-surface">{t(groupCard ? `mode1.choice.${def.id}` : `choice.${view.kind}.${def.id}`)}</span>
                     <span className="block text-caption text-on-surface-variant">
-                      {t(groupCard ? `mode1.choiceHint.${def.id}` : `choiceHint.${view.kind}.${def.id}`)}
+                      {t(groupCard ? `mode1.choiceHint.${def.id}` : `choiceHint.${view.kind}.${def.hint ?? def.id}`)}
                       {credit && ` (${credit})`}
                     </span>
                   </span>

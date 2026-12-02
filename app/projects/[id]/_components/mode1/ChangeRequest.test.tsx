@@ -43,7 +43,7 @@ describe("CrWorkspace - popup chỉ xem (FLF-375: CR làm trong khung chat)", ()
     renderWithIntl(<CrWorkspace projectId={P} crId={change_request.cr_id} />);
 
     expect(await screen.findByText(/Mọi việc .* làm trong khung chat/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Mở trong khung chat" })).toHaveAttribute("href", `/projects/${P}`);
+    expect(screen.getByRole("link", { name: "Mở trong khung chat" })).toHaveAttribute("href", `/projects/${P}?openCr=${encodeURIComponent(change_request.cr_id)}`);
     for (const name of STEP_BUTTONS) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     // không sửa tay trong popup
     expect(screen.queryByRole("button", { name: /Sửa tay|Sửa trực tiếp/ })).not.toBeInTheDocument();
@@ -154,5 +154,30 @@ describe("CR của người khác (BF §3.2 / UC-45 A6, UC-48)", () => {
 
     renderWithIntl(<CrWorkspace projectId={P} crId={change_request.cr_id} myUserId="user-lead" orgRole="lead" />);
     expect(await screen.findByRole("button", { name: "Huỷ CR" })).toBeInTheDocument();
+  });
+
+  it("FLF-466: CR trạng thái released ⇒ hiện banner Đã phát hành trong bản chính thức", async () => {
+    const { change_request } = await newCr();
+    const target = S().crs.get(change_request.cr_id)!;
+    target.change_request.status = "released";
+    target.change_request.result_doc_version = "2.0";
+    renderWithIntl(<CrWorkspace projectId={P} crId={change_request.cr_id} myUserId={change_request.created_by} orgRole="lead" />);
+    expect(await screen.findByText(/Đã phát hành trong bản chính thức \(bản 2\.0\)/)).toBeInTheDocument();
+  });
+});
+
+describe("CrWorkspace - không lặp chữ", () => {
+  it("mô tả trùng tiêu đề ⇒ không hiện ô mô tả; mã CR chỉ nằm ở tiêu đề popup, không breadcrumb", async () => {
+    const { change_request } = await newCr("Xoá MSG70", "Xoá MSG70");
+    renderWithIntl(<CrWorkspace projectId={P} crId={change_request.cr_id} />);
+    expect(await screen.findByRole("heading", { name: "Xoá MSG70" })).toBeInTheDocument();
+    expect(screen.getAllByText("Xoá MSG70")).toHaveLength(1);
+    expect(screen.queryByText(change_request.cr_id)).not.toBeInTheDocument();
+  });
+
+  it("mô tả khác tiêu đề ⇒ vẫn hiện", async () => {
+    const { change_request } = await newCr();
+    renderWithIntl(<CrWorkspace projectId={P} crId={change_request.cr_id} />);
+    expect(await screen.findByText("Logging out must sign the user out of all devices.")).toBeInTheDocument();
   });
 });

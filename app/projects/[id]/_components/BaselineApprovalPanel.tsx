@@ -63,18 +63,24 @@ function ConfirmApproveModal({
 }) {
   const t = useTranslations("workspace.baseline");
   return (
-    <Modal open={open} onClose={onClose} title={fromSubmission ? t("confirmApproveTitle") : t("confirmLockTitle")}>
+    // Ký baseline đã gửi đi thì không thu hồi được: trong lúc chạy khoá mọi lối đóng (Huỷ, X, Esc, nền) và nói rõ đang chốt
+    <Modal open={open} onClose={onClose} locked={busy} title={fromSubmission ? t("confirmApproveTitle") : t("confirmLockTitle")}>
       <div className="flex flex-col gap-3">
         <p className="text-body text-on-surface">
           {t.rich("confirmBody", { b: (chunks) => <span className="font-bold">{chunks}</span> })}
         </p>
         <p className="text-body text-on-surface-variant">{t("confirmNote")}</p>
+        {busy && (
+          <p role="status" className="text-body text-on-surface-variant">
+            {t("lockingNote")}
+          </p>
+        )}
         <div className="flex items-center justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
             {t("cancel")}
           </Button>
           <Button loading={busy} onClick={() => void onConfirm()}>
-            {fromSubmission ? t("approveAndLock") : t("lockAndLock")}
+            {busy ? t("locking") : fromSubmission ? t("approveAndLock") : t("lockAndLock")}
           </Button>
         </div>
       </div>

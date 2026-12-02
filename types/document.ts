@@ -145,6 +145,10 @@ export interface DocxPrecheck {
   heading_overlap?: number;
 }
 
+export type ReferenceParseWarning = "pdf_no_text" | "images_skipped";
+
+export type ProjectDocumentKind = "reference" | "feedback";
+
 /** Tài liệu đính kèm của project (`/projects/:id/documents`). Không có `url` / `fileName`: file tải qua `downloadReferenceDocument`. */
 export interface ProjectDocument {
   _id: string;
@@ -156,11 +160,18 @@ export interface ProjectDocument {
   extension?: string | null;
   parseStatus: "pending" | "success" | "failed";
   parseError?: string | null;
+  /**
+   * FLF-449: điều BE biết chắc đã mất khi trích chữ - `images_skipped` (hình / sơ đồ trong .docx không được đọc), `pdf_no_text`
+   * (PDF không có lớp chữ, đi cùng `parseStatus: "failed"`). BE cũ / tài liệu cũ ⇒ thiếu hoặc `[]`.
+   */
+  parseWarnings?: ReferenceParseWarning[];
   tokenCount?: number | null;
   summary?: string | null;
   summaryStatus: "pending" | "success" | "failed";
   /** Số tài liệu `D<n>` (FLF-292). */
   docCode?: number | null;
+  /** FLF-509 (BF §3.6): `feedback` = tài liệu Phản hồi (UAT, ticket, review). BE cũ / tài liệu cũ thiếu ⇒ tài liệu tham khảo. */
+  kind?: ProjectDocumentKind;
   /** FLF-398: SHA-256 nội dung file — FE so lúc chọn tệp để báo "đã có trong dự án". Tài liệu cũ chưa có ⇒ `null`. */
   contentHash?: string | null;
   /** FLF-398: các bản cũ tài liệu này đã thay ("Thay bản cũ") — chỉ có ở `GET /documents`. */

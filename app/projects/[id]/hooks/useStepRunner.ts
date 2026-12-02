@@ -58,6 +58,11 @@ export interface RunnerState {
   /** Câu mô tả việc đang làm ("AI đang soạn nội dung · lô 1/2"). */
   detail: string | null;
   batch: { i: number; n: number } | null;
+  /** Mục tài liệu step đang soạn (stage mới nhất, do BE ánh xạ) — rỗng khi không có mục nào hoặc hết lượt. */
+  activeSectionIds: string[];
+  /** Thời gian dự kiến của stage hiện tại (`est_ms` BE gửi, nếu có) và mốc stage bắt đầu — để dòng chờ nói "sắp xong". */
+  stageEstMs?: number;
+  stageStartedAt?: number;
   /** Mốc bắt đầu lượt (ms) — component tự đếm đồng hồ, hook không tick mỗi giây. */
   startedAt: number | null;
   /** Lần cuối có tín hiệu thật từ BE — quá lâu ⇒ hiện "chậm hơn thường lệ" rồi "mất kết nối". */
@@ -132,6 +137,7 @@ export const initialRunnerState: RunnerState = {
   stage: null,
   detail: null,
   batch: null,
+  activeSectionIds: [],
   startedAt: null,
   lastEventAt: null,
   summary: [],
@@ -166,6 +172,9 @@ const STATUS_BY_EVENT: Partial<Record<StepEvent["type"], RunnerStatus>> = {
   gate_ready: "gate_ready",
   error: "error",
 };
+
+/** Hết lượt / tới cổng / lỗi / huỷ ⇒ bỏ mục đang quét và ước lượng của stage. */
+const IDLE_STAGE_FIELDS = { activeSectionIds: [] as string[], stageEstMs: undefined, stageStartedAt: undefined };
 
 const gateOf = (event: GateReadyEvent): RunnerGate => ({
   actions: event.actions,
@@ -242,11 +251,14 @@ export function stepRunnerReducer(state: RunnerState, action: RunnerAction): Run
             detail: event.detail_vi ?? event.label_vi,
             batch: event.batch ?? null,
             retry: null,
+            activeSectionIds: event.section_ids ?? [],
+            stageEstMs: event.est_ms,
+            stageStartedAt: event.est_ms === undefined ? undefined : at,
           };
         case "elicit":
           return { ...next, elicitText: appendElicit(state, event) };
         case "answer_needed":
-          return { ...next, questions: event.questions, busy: false, detail: runnerDetail("waitingAnswers", event.questions.length) };
+          return { ...next, ...IDLE_STAGE_FIELDS, questions: event.questions, busy: false, detail: runnerDetail("waitingAnswers", event.questions.length) };
         case "answer_received":
           return { ...next, questions: [], busy: true, detail: runnerDetail(event.count > 0 ? "readingAnswers" : "readingMessage") };
         case "draft_retry":
@@ -255,8 +267,8 @@ export function stepRunnerReducer(state: RunnerState, action: RunnerAction): Run
           return { ...next, summary: [...state.summary, ...(event.summary ?? [])] };
         case "gate_ready":
           // Bước im: server tự Accept ngay — chỉ vào nhật ký, không dựng thẻ cổng (bấm chip lúc này ăn 409 và làm gãy luồng)
-          if (event.auto) return { ...next, status: "drafting", busy: true, stage: null, detail: null, retry: null };
-          return { ...next, gate: gateOf(event), busy: false, stage: "gate", detail: null, retry: null };
+          if (event.auto) return { ...next, ...IDLE_STAGE_FIELDS, status: "drafting", busy: true, stage: null, detail: null, retry: null };
+          return { ...next, ...IDLE_STAGE_FIELDS, gate: gateOf(event), busy: false, stage: "gate", detail: null, retry: null };
         case "phase_progress":
           return {
             ...next,
@@ -269,11 +281,11 @@ export function stepRunnerReducer(state: RunnerState, action: RunnerAction): Run
         case "auto_accepted":
           // Bước tự hoàn tất: không phải một cổng chốt phải bấm — bỏ `gate_ready` của nó, chuỗi chạy tiếp (kể cả sang giai
           // đoạn kế trên cùng luồng khi cả giai đoạn tự qua); giữ thẻ lại thì user thấy cổng của một bước đã chốt.
-          return { ...next, status: "drafting", stage: null, detail: null, gate: null, busy: true, autoAccepted: [...state.autoAccepted, { step_id: event.step_id, reason_vi: event.reason_vi }] };
+          return { ...next, ...IDLE_STAGE_FIELDS, status: "drafting", stage: null, detail: null, gate: null, busy: true, autoAccepted: [...state.autoAccepted, { step_id: event.step_id, reason_vi: event.reason_vi }] };
         case "phase_gate":
           return { ...next, status: state.status, phaseGate: event };
         case "error":
-          return { ...next, error: { code: event.code, message: event.message }, busy: false };
+          return { ...next, ...IDLE_STAGE_FIELDS, error: { code: event.code, message: event.message }, busy: false };
         default:
           return next;
       }
@@ -293,11 +305,11 @@ export function stepRunnerReducer(state: RunnerState, action: RunnerAction): Run
     case "busy":
       return { ...state, busy: action.busy };
     case "failed":
-      return { ...state, status: "error", error: { code: action.code, message: action.message, ...(action.meta ? { meta: action.meta } : {}) }, busy: false };
+      return { ...state, ...IDLE_STAGE_FIELDS, status: "error", error: { code: action.code, message: action.message, ...(action.meta ? { meta: action.meta } : {}) }, busy: false };
     case "reconnecting":
       return { ...state, status: "reconnecting", detail: runnerDetail("reconnecting") };
     case "interrupted":
-      return { ...state, status: "interrupted", busy: false, detail: runnerDetail("interrupted") };
+      return { ...state, ...IDLE_STAGE_FIELDS, status: "interrupted", busy: false, detail: runnerDetail("interrupted") };
     case "restored": {
       const { state: run } = action;
       const at = action.at ?? Date.now();
@@ -323,7 +335,9 @@ export function stepRunnerReducer(state: RunnerState, action: RunnerAction): Run
       }
       if (run.status === "running" && run.alive) {
         const other = run.by && action.me && run.by !== action.me ? run.by_name || run.by : null;
-        return { ...base, status: STATUS_BY_STAGE[run.stage], busy: true, runBy: other };
+        // Dựng lại mục đang soạn từ stage mới nhất trong nhật ký của lượt
+        const lastStage = [...events].reverse().find((e): e is Extract<StepEvent, { type: "stage" }> => e.type === "stage");
+        return { ...base, status: STATUS_BY_STAGE[run.stage], busy: true, runBy: other, activeSectionIds: lastStage?.section_ids ?? [] };
       }
       if (run.status === "interrupted" || (run.status === "running" && !run.alive)) {
         // Lỗi của lượt (vd lượt chạy tiếp ở nền sau khi trả lời) hiện ở khối lỗi kèm nút làm lại
@@ -335,7 +349,7 @@ export function stepRunnerReducer(state: RunnerState, action: RunnerAction): Run
       return { ...state, events: [...action.events, ...state.events] };
     case "detached":
       // Luồng đóng lúc đang chờ trả lời (BE hết giờ chờ): câu hỏi vẫn trả lời được, chỉ là không còn SSE nữa
-      return { ...state, status: "needs_input", busy: false, source: "restored" };
+      return { ...state, ...IDLE_STAGE_FIELDS, status: "needs_input", busy: false, source: "restored" };
     case "reset":
       return initialRunnerState;
   }
@@ -364,8 +378,15 @@ export interface UseStepRunnerOptions {
    */
   onSpineChanged: (spineVersion?: number) => void;
   onGateDone?: (response: GateResponse) => void;
+  /**
+   * FLF-489: duyệt xong một bước chạy lại (lượt lẻ, hoặc cổng dựng lại mà BE báo `rerun`) thì quy trình dừng, không tự chạy
+   * bước tới lượt. Gọi khi không còn lượt sống nào khác để dựng lại; `nextStep` là bước tới lượt của dự án (null nếu hết).
+   */
+  onStoppedAfterRerun?: (doneStep: string, nextStep: string | null) => void;
   /** Sau `revision`: lời AI (`message_vi`) nói đã sửa gì — gọi trước khi bước chạy lại. */
   onRevisionMessage?: (message: string, stepId: string) => void;
+  /** FLF-482: BE báo lời sửa nằm ngoài mục của bước ⇒ mở Sửa tài liệu với câu user (sau khi thẻ cổng đã dựng lại). */
+  onRouteToChange?: (instruction: string, stepId: string) => void;
   /**
    * Không còn SSE (`source: "restored"`): lời AI của lượt chạy ở nền chỉ nằm trong transcript, không tới qua sự kiện `elicit`.
    * Lượt nền đổi trạng thái (hỏi tiếp / tới cổng / gián đoạn) ⇒ gọi để tải lại phiên chat, lời đáp hiện ngay thay vì phải
@@ -377,6 +398,11 @@ export interface UseStepRunnerOptions {
    * không chạy tiếp, tiến độ giữ nguyên (người dùng chạy lại từ chat khi muốn). Không hỏi khi chạy tiếp trong cùng đơn vị.
    */
   beforePhaseRun?: (next: string, from: string | null) => Promise<boolean>;
+  /**
+   * FLF-466: BE chặn `409 CREDIT_ACK_REQUIRED` (sau Approve Brief, sau chốt danh sách màn, sau thêm màn) ⇒ hiện thẻ credit rồi
+   * xác nhận với BE. Trả `true` ⇒ chạy lại đúng lượt vừa bị chặn; `false` ⇒ dừng, tiến độ giữ nguyên (không báo lỗi).
+   */
+  onCreditAckRequired?: () => Promise<boolean>;
   /** BF §3.2: userId người đang mở trang — để biết câu hỏi đang chờ có phải của mình không. */
   myUserId?: string | null;
 }
@@ -428,6 +454,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * và recompute cờ SAU `ops_applied`, waive cờ hay bật/tắt step cũng tăng version. Đọc lại version rồi chạy lại
  * đúng một lần; lệch thật (tab khác vừa ghi) thì lần hai cũng 409 và lúc đó mới báo lỗi.
  */
+const isCreditAckRequired = (err: unknown): boolean => err instanceof ApiClientError && err.code === "CREDIT_ACK_REQUIRED";
 const isVersionConflict = (err: unknown): boolean => err instanceof ApiClientError && err.code === "SPINE_VERSION_CONFLICT";
 
 /** Đơn vị giai đoạn (`S-4`, `S-5@S03`) — lượt hỏi gộp đầu giai đoạn; id bước luôn có dấu chấm (`S-4.1`). */
@@ -459,7 +486,7 @@ const trackAwaiting = () => {
   };
 };
 
-export function useStepRunner({ projectId, sessionId, getBaseVersion, onSpineChanged, onGateDone, onRevisionMessage, beforePhaseRun, onTranscriptChanged, myUserId = null }: UseStepRunnerOptions) {
+export function useStepRunner({ projectId, sessionId, getBaseVersion, onSpineChanged, onGateDone, onStoppedAfterRerun, onRevisionMessage, onRouteToChange, beforePhaseRun, onCreditAckRequired, onTranscriptChanged, myUserId = null }: UseStepRunnerOptions) {
   const [state, dispatch] = useReducer(stepRunnerReducer, initialRunnerState);
   const meRef = useRef<string | null>(myUserId);
   useEffect(() => {
@@ -481,6 +508,13 @@ export function useStepRunner({ projectId, sessionId, getBaseVersion, onSpineCha
   const answerLockRef = useRef(false);
   const gateLockRef = useRef(false);
 
+  const creditAckRef = useRef(onCreditAckRequired);
+  useEffect(() => {
+    creditAckRef.current = onCreditAckRequired;
+  }, [onCreditAckRequired]);
+  /** Lượt tự gọi lại sau khi xác nhận credit (ref vì hai hàm tham chiếu chính mình). */
+  const turnsRef = useRef<{ step?: (stepId: string, options?: { reopen?: boolean; standalone?: boolean; ackRetried?: boolean } & ChatStart) => Promise<void>; phase?: (phase: string, options?: ChatStart & { ackRetried?: boolean }) => Promise<void> }>({});
+
   // Callback của trang đổi theo mỗi lần render ⇒ giữ qua ref, không để nó dựng lại bộ canh chừng / `answer`
   const transcriptChangedRef = useRef(onTranscriptChanged);
   useEffect(() => {
@@ -491,7 +525,7 @@ export function useStepRunner({ projectId, sessionId, getBaseVersion, onSpineCha
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const runStepTurn = useCallback(
-    async (stepId: string, options: { reopen?: boolean; standalone?: boolean } & ChatStart = {}) => {
+    async (stepId: string, options: { reopen?: boolean; standalone?: boolean; ackRetried?: boolean } & ChatStart = {}) => {
       let baseVersion = getBaseVersion();
       if (!sessionId || baseVersion === null) {
         dispatch({ type: "failed", code: "NOT_PIPELINE_SESSION", message: "Chưa có phiên pipeline hoặc Spine chưa tải xong" });
@@ -502,11 +536,14 @@ export function useStepRunner({ projectId, sessionId, getBaseVersion, onSpineCha
       let sawGate = false;
       // Bước im (server tự Accept): luồng đóng ngay sau `gate_ready` mang `auto` — lượt chạy lẻ kết thúc ở đó
       let autoAccepted = false;
+      let needsAck = false;
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
       stepRef.current = stepId;
       if (options.standalone !== undefined) standaloneRef.current = options.standalone;
+      // FLF-489: lượt lẻ không thuộc chuỗi đang dừng ở cổng khác — bỏ giai đoạn cũ, kẻo duyệt bước chạy lại lại chạy tiếp chuỗi đó
+      if (options.standalone === true) phaseRef.current = null;
       dispatch({ type: "start", stepId });
 
       try {
@@ -580,6 +617,12 @@ export function useStepRunner({ projectId, sessionId, getBaseVersion, onSpineCha
                 continue;
               }
             }
+            // FLF-466: chưa xác nhận credit ⇒ không phải lỗi; hỏi người dùng rồi chạy lại đúng lượt này
+            if (isCreditAckRequired(err) && creditAckRef.current && !options.ackRetried) {
+              needsAck = true;
+              dispatch({ type: "reset" });
+              break;
+            }
             dispatch({ type: "failed", ...toFailure(err) });
             return;
           }
@@ -591,6 +634,7 @@ export function useStepRunner({ projectId, sessionId, getBaseVersion, onSpineCha
         if (!sawGate) onSpineChanged();
         if (abortRef.current === controller) abortRef.current = null;
       }
+      if (needsAck && (await creditAckRef.current?.())) await turnsRef.current.step?.(stepId, { ...options, ackRetried: true });
     },
     [projectId, sessionId, getBaseVersion, onSpineChanged]
   );
@@ -600,7 +644,7 @@ export function useStepRunner({ projectId, sessionId, getBaseVersion, onSpineCha
    * sự kiện của từng bước nên màn hình tiến trình không phải đổi gì.
    */
   const runPhaseTurn = useCallback(
-    async (phase: string, options: ChatStart = {}) => {
+    async (phase: string, options: ChatStart & { ackRetried?: boolean } = {}) => {
       const baseVersion = getBaseVersion();
       if (!sessionId || baseVersion === null) {
         dispatch({ type: "failed", code: "NOT_PIPELINE_SESSION", message: "Chưa có phiên pipeline hoặc Spine chưa tải xong" });
@@ -619,6 +663,7 @@ export function useStepRunner({ projectId, sessionId, getBaseVersion, onSpineCha
       let failed = false;
       // Sự kiện `error` cũng đóng luồng: giữ lại lỗi để hiện khối lỗi + nút thử lại, không reset về rảnh
       let sawError = false;
+      let needsAck = false;
       const awaiting = trackAwaiting();
       let started = false;
       const request = {
@@ -653,7 +698,13 @@ export function useStepRunner({ projectId, sessionId, getBaseVersion, onSpineCha
         });
       } catch (err) {
         failed = true;
-        if (!controller.signal.aborted) dispatch({ type: "failed", ...toFailure(err) });
+        if (controller.signal.aborted) {
+          // lượt đã bị huỷ: không báo gì
+        } else if (isCreditAckRequired(err) && creditAckRef.current && !options.ackRetried) {
+          // FLF-466: chưa xác nhận credit ⇒ không phải lỗi; hỏi người dùng rồi chạy lại đúng lượt này
+          needsAck = true;
+          dispatch({ type: "reset" });
+        } else dispatch({ type: "failed", ...toFailure(err) });
       } finally {
         if (!stoppedAtGate) phaseRef.current = null;
         // Giai đoạn đã xong: luồng đóng mà không có cổng chốt nào. Không trả về "rảnh" ở đây thì màn hình
@@ -670,9 +721,14 @@ export function useStepRunner({ projectId, sessionId, getBaseVersion, onSpineCha
         onSpineChanged();
         if (abortRef.current === controller) abortRef.current = null;
       }
+      if (needsAck && (await creditAckRef.current?.())) await turnsRef.current.phase?.(phase, { ...options, ackRetried: true });
     },
     [projectId, sessionId, getBaseVersion, onSpineChanged]
   );
+
+  useEffect(() => {
+    turnsRef.current = { step: runStepTurn, phase: runPhaseTurn };
+  }, [runStepTurn, runPhaseTurn]);
 
   /** Lối vào từ ngoài: lượt chạy trước (của tab này) chưa xong ⇒ bỏ qua, không mở luồng thứ hai (FLF-400). */
   const withRunLock = useCallback(async (turn: () => Promise<void>) => {
@@ -805,22 +861,32 @@ export function useStepRunner({ projectId, sessionId, getBaseVersion, onSpineCha
         if (action === "revision" && res.data?.message_vi?.trim()) onRevisionMessage?.(res.data.message_vi.trim(), stepId);
         // Từ đây là lượt chạy tiếp theo: nhả khoá duyệt để cổng kế tiếp (và câu hỏi giữa chừng) bấm được
         gateLockRef.current = false;
+        // FLF-489: lượt lẻ, hoặc BE báo bước vừa duyệt là bước chạy lại ⇒ không tự chạy tiếp quy trình
+        const stopHere = standaloneRef.current || res.data?.rerun === true;
         if (action === "regenerate" || action === "revision") {
           await runStepTurn(stepId);
-        } else if (phaseRef.current) {
+          const routed = action === "revision" ? res.data?.route_to_change?.instruction?.trim() : undefined;
+          if (routed) onRouteToChange?.(routed, stepId);
+        } else if (phaseRef.current && !standaloneRef.current) {
           // Đang chạy liền cả giai đoạn: duyệt xong là đi tiếp ngay. Duyệt cổng chốt CUỐI giai đoạn ⇒ tự chạy luôn
           // giai đoạn kế (FLF-221) — trước đây chuỗi chỉ trả "Đã xong giai đoạn" và user phải tự khởi động lại.
           const from = phaseRef.current;
           const nextUnit = (res.data?.next_step ? unitOfStep(res.data.next_step) : null) ?? from;
           dispatch({ type: "reset" });
           if (await allowPhaseRun(nextUnit, from)) await runPhaseTurn(nextUnit);
-        } else if (!standaloneRef.current && res.data?.next_step && (action === "accept" || action === "accept_as_is")) {
+        } else if (!stopHere && res.data?.next_step && (action === "accept" || action === "accept_as_is")) {
           // Cổng dựng lại sau reload (không còn chuỗi đang chạy): duyệt xong vẫn tự sang bước/giai đoạn kế (FLF-221)
           const nextUnit = unitOfStep(res.data.next_step);
           dispatch({ type: "reset" });
           if (nextUnit && (await allowPhaseRun(nextUnit, unitOfStep(stepId)))) await runPhaseTurn(nextUnit);
         } else {
+          phaseRef.current = null;
           dispatch({ type: "reset" });
+          // FLF-489: bước chạy lại duyệt xong thì dừng. Còn lượt sống khác của dự án (vd cổng bỏ dở) thì dựng lại; không có thì
+          // báo trang hiện thẻ "Tiếp tục".
+          if (stopHere && (action === "accept" || action === "accept_as_is")) {
+            if (!(await restore())) onStoppedAfterRerun?.(stepId, res.data?.next_step ?? null);
+          }
         }
         return "ok";
       } catch (err) {
@@ -864,7 +930,7 @@ export function useStepRunner({ projectId, sessionId, getBaseVersion, onSpineCha
         return "failed";
       }
     },
-    [projectId, sessionId, getBaseVersion, onSpineChanged, onGateDone, onRevisionMessage, runStepTurn, runPhaseTurn, restore, allowPhaseRun]
+    [projectId, sessionId, getBaseVersion, onSpineChanged, onGateDone, onStoppedAfterRerun, onRevisionMessage, onRouteToChange, runStepTurn, runPhaseTurn, restore, allowPhaseRun]
   );
 
   /** Huỷ lượt đang chạy: BE nhả khoá và abort request tới model; FE đóng stream (BUG-05). */

@@ -39,6 +39,13 @@ export const ENTITY_KEYS = [
 
 const isEntity = (name: string): boolean => (ENTITY_KEYS as readonly string[]).includes(name);
 
+/**
+ * Bộ sưu tập chỉ là sổ sách nội bộ của lô sửa (cờ, trạng thái bước áp, tiến độ, phiên làm việc, bản ký, lượt dùng,
+ * quyết định) — không phải nội dung tài liệu. FLF-480 (B11): ẩn khỏi bảng xem trước thay đổi.
+ */
+export const INTERNAL_COLLECTIONS = ["flags", "steps", "progress", "sessions", "baselines", "usage", "decisions"] as const;
+export const isInternalCollection = (name: string): boolean => (INTERNAL_COLLECTIONS as readonly string[]).includes(name);
+
 /** Mã luật có nhãn (`mode1.spine.rules.<mã>`): cờ tài liệu, luật kiểm đề xuất CR (3.7), luật engine thay đổi. */
 export const RULE_KEYS = [
   "section_empty",
@@ -79,12 +86,20 @@ export const RULE_KEYS = [
   // FLF-395: sau khi đổi mẫu
   "template_section_migration_missing",
   "section_reference_after_migration",
+  "duplicate_name",
+  "vague_wording",
+  "source_missing",
+  "content_type_missing",
+  "standard_section_missing",
   "import_title_content_mismatch",
   "verification_orphan",
   "import_needs_review",
   "original_diagram_stale",
   "accepted_as_is",
   "goal_not_covered",
+  "feature_no_goal",
+  "goal_no_kpi",
+  "domain_gap",
   "cr_consistency",
   "unconcluded",
   "element_missing",
@@ -181,7 +196,7 @@ const NAME_FIELDS = ["name", "term", "title", "heading"] as const;
 const DESCRIPTION_FIELDS = ["description", "statement", "definition", "text"] as const;
 const DOC_CODE_COLLECTIONS: ReadonlySet<string> = new Set(["use_cases", "business_rules", "messages", "nfrs"]);
 /** Field enum có nhãn (`mode1.spine.values.<nhóm>.<giá trị>`). `type` của actor cũ dùng chung nhãn với `kind`. */
-const ENUM_FIELDS: Readonly<Record<string, string>> = { kind: "kind", type: "kind", priority: "priority", category: "category", tier: "tier", status: "status" };
+const ENUM_FIELDS: Readonly<Record<string, string>> = { kind: "kind", type: "kind", priority: "priority", category: "category", tier: "tier", status: "status", platforms: "platform" };
 
 /** Tên mọi phần tử có tên trong Spine, theo bộ sưu tập: `{ actors: { A04: "Patron" } }`. */
 export type ElementNames = Readonly<Record<string, Readonly<Record<string, string>>>>;

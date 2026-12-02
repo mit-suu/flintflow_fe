@@ -5,6 +5,7 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import type { ChatMessage, KnowledgeCitation } from "@/types/chat";
 import { parseChatQuestion, replyContainsQuestion } from "@/lib/question-options";
 import { displayUserText } from "./user-text";
+import { AiWaitLine } from "@/components/ui/ai-activity";
 import KnowledgeAnswer from "./KnowledgeAnswer";
 
 type KnowledgeShape = { reply: string; grounded: boolean; citations: KnowledgeCitation[] };
@@ -29,10 +30,12 @@ interface ChatBubbleProps {
   hideBadge?: boolean;
   /** P05: câu hỏi trong tin này đã được trả lời (nội dung câu trả lời) ⇒ thu gọn, không trông như đang chờ. */
   answered?: string;
+  /** Bản xem trước này đã có bản mới hơn trong phiên ⇒ không còn "chờ xác nhận" (chỉ bản mới nhất còn dùng được). */
+  superseded?: boolean;
 }
 
 /** Nhãn của một tin AI — key trong `workspace.chatBubble.badge`, component dịch lúc render. */
-export type WriteBadgeKey = "chatOnly" | "pending" | "nothingWritten" | "applied" | "unchanged" | "knowledge" | "crCreated";
+export type WriteBadgeKey = "chatOnly" | "pending" | "superseded" | "nothingWritten" | "applied" | "unchanged" | "knowledge" | "crCreated";
 
 export interface WriteBadge {
   key: WriteBadgeKey;
@@ -95,8 +98,10 @@ export default function ChatBubble({
   isStreaming = false,
   hideBadge = false,
   answered,
+  superseded = false,
 }: ChatBubbleProps) {
   const t = useTranslations("workspace.chatBubble");
+  const tSteps = useTranslations("aiActivity.steps");
   const locale = useLocale();
   const format = useFormatter();
   const isUser = message.role === "user";
@@ -155,7 +160,8 @@ export default function ChatBubble({
   };
 
   const parsed = parseAiMessage(message.content);
-  const writeBadge = hideBadge ? null : writeBadgeOf(message);
+  const badgeOfMessage = hideBadge ? null : writeBadgeOf(message);
+  const writeBadge: WriteBadge | null = superseded && badgeOfMessage?.key === "pending" ? { ...badgeOfMessage, key: "superseded" } : badgeOfMessage;
 
   // Smooth continuous typewriter ticker for streaming
   const [displayedReply, setDisplayedReply] = useState(parsed.reply);
@@ -360,9 +366,8 @@ export default function ChatBubble({
             ) : activeReply ? (
               renderMarkdown(activeReply, isStreaming)
             ) : isStreaming ? (
-              <div className="flex items-center gap-2 py-1.5 text-[#6B6862] text-body">
-                <span className="w-2 h-2 rounded-full bg-[#6A62C4] animate-ping" />
-              </div>
+              // Chưa có chữ đầu: một dòng "Đang suy nghĩ" có ánh sáng chạy + ba chấm (kiểu ChatGPT); chữ về là thay bằng lời đáp
+              <AiWaitLine label={tSteps("thinking")} kind="chat" showTimer={false} className="py-1.5" />
             ) : null}
           </div>
 

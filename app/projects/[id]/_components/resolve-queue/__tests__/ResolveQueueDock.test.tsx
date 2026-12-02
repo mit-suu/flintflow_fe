@@ -33,6 +33,16 @@ describe("ResolveQueueDock", () => {
     expect(screen.getByRole("button", { name: /Mục 2\.1 Actors/ })).toBeInTheDocument();
   });
 
+  it("dải thu gọn có chấm đỏ / vàng kèm số cờ của hàng; không có cờ thì không có chấm", async () => {
+    const { unmount } = renderWithIntl(<Harness initial={queueOf(RED, GROUP, A1)} handlers={makeHandlers()} />);
+    expect(await screen.findByLabelText("1 cờ đỏ - chặn gửi duyệt và phát hành")).toHaveTextContent("1");
+    expect(screen.getByLabelText("3 cờ vàng - nên xem, không chặn")).toHaveTextContent("3");
+    unmount();
+    renderWithIntl(<Harness initial={queueOf(A1)} handlers={makeHandlers()} />);
+    expect(await screen.findByText("1 việc chờ bạn quyết")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/cờ đỏ|cờ vàng/)).not.toBeInTheDocument();
+  });
+
   it("chọn Đúng ghi op xác nhận, thêm một dòng chat rồi sang việc kế sau khi tải lại hàng", async () => {
     const handlers = makeHandlers();
     renderWithIntl(<Harness initial={queueOf(A1, A2)} reloads={[queueOf(A2)]} handlers={handlers} />);

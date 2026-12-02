@@ -58,6 +58,8 @@ export const makeHandlers = (): MockHandlers => ({
   markPlaceholder: vi.fn().mockResolvedValue(true),
   keepFlag: vi.fn().mockResolvedValue(undefined),
   waiveFlag: vi.fn().mockResolvedValue(undefined),
+  removeGuidance: vi.fn().mockResolvedValue(undefined),
+  keepGuidance: vi.fn().mockResolvedValue(undefined),
   startEditing: vi.fn().mockReturnValue(true),
   postChatLine: vi.fn(),
   showSection: vi.fn(),

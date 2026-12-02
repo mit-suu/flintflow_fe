@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import type { Flag } from "@/types/spine";
+import type { RedrawReport } from "../flag-rules";
 import Mode1FlagsPanel from "./Mode1FlagsPanel";
 import ReviewPackagePanel from "./ReviewPackagePanel";
 import AutoPassedChip from "../AutoPassedChip";
@@ -21,14 +22,16 @@ interface Mode1WorkspaceToolsProps {
   orgRole?: OrgRole | null;
   /** Đổi giá trị ⇒ tải lại gói thay đổi (vd CR vừa ghi bản nháp mới ở khung chat). */
   refreshToken?: number;
-  /** Change request đang soạn ở khung chat (chưa ghi bản nháp) — khoá gửi duyệt / phát hành (xem `ReviewPackagePanel`). */
-  crInProgress?: string | null;
   /** Tên mục dễ đọc theo `section_id` cho thẻ mục thiếu sau đổi mẫu. */
   sectionName?: (sectionId: string) => string;
   /** Hoàn tác / khôi phục đổi mẫu xong: tải lại project (mẫu, ngôn ngữ, `template_update`) ngoài Spine / tài liệu. */
   onTemplateChanged?: () => void;
   /** Trạng thái đổi mẫu (dùng chung với menu ⋯ của header); bỏ trống ⇒ không có thẻ trạng thái đổi mẫu. */
   templateAvailability?: TemplateChangeAvailability;
+  /** FLF-493: vẽ lại sơ đồ của cờ `diagram_stale` / `render_error` (không truyền ⇒ cờ sơ đồ chỉ có "Tạo CR"). */
+  onRedraw?: (flags: Flag[]) => Promise<RedrawReport | void>;
+  /** FLF-514: bấm thẻ cờ ⇒ cuộn tài liệu tới mục của cờ. */
+  onShowSection?: (sectionId: string) => void;
 }
 
 /**
@@ -42,10 +45,11 @@ export default function Mode1WorkspaceTools({
   readOnly = false,
   orgRole = null,
   refreshToken = 0,
-  crInProgress = null,
   sectionName = (id) => id,
   onTemplateChanged,
   templateAvailability,
+  onRedraw,
+  onShowSection,
 }: Mode1WorkspaceToolsProps) {
   const t = useTranslations("mode1.workspaceTools");
 
@@ -53,7 +57,7 @@ export default function Mode1WorkspaceTools({
     <div className="flex flex-col gap-5">
       <section className="flex flex-col gap-2">
         <h4 className="text-body font-extrabold text-on-surface">{t("flagsTitle")}</h4>
-        <Mode1FlagsPanel projectId={projectId} flags={flags} readOnly={readOnly} />
+        <Mode1FlagsPanel projectId={projectId} flags={flags} readOnly={readOnly} onRedraw={onRedraw} onShowSection={onShowSection} />
       </section>
 
       {/* FLF-395: lần đổi mẫu kẹt, hoàn tác, mục thiếu sau đổi mẫu — lối vào "Đổi mẫu" ở menu ⋯ của header */}
@@ -68,8 +72,8 @@ export default function Mode1WorkspaceTools({
         projectId={projectId}
         refreshToken={refreshToken}
         role={readOnly ? "viewer" : orgRole}
-        crInProgress={crInProgress}
         migrationMissing={openMigrationMissing(flags).length}
+        redFlags={flags.filter((f) => f.level === "red" && !f.resolved_at && !f.waived_by_user)}
         onChanged={onSpineChanged}
       />
     </div>
