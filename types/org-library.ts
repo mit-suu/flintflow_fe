@@ -88,7 +88,7 @@ export interface TemplateProposal {
   /** Heading của khung sau khi đổi tên. */
   headings: string[];
   replaced_names: ProposalReplacedName[];
-  created_by: { id: string; name: string | null };
+  created_by: { id: string; name: string | null; email: string | null };
   created_at: string;
   template_id: string | null;
   version: number | null;

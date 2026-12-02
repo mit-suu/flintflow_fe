@@ -96,6 +96,8 @@ export interface Cr {
   created_by: string;
   /** Tên người tạo CR (BA giữ đề xuất) — BF §3.2 "treo ở người đó". */
   created_by_name?: string | null;
+  /** Email người tạo CR, hiện cạnh tên để phân biệt người trùng tên. */
+  created_by_email?: string | null;
   submitted_at: IsoDateTime | null;
   decided_by: string | null;
   closed_reason: string | null;

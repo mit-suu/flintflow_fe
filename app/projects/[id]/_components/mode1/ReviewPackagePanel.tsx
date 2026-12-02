@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { AlertTriangle, Lock } from "lucide-react";
 import { ApiClientError } from "@/lib/api/client";
 import { getSpine } from "@/lib/api/spine";
 import { getReviewPackage, releaseDocument, requestPackageChanges, submitReviewPackage } from "@/lib/api/versions";
 import type { ReviewPackage } from "@/types/doc-version";
+import PersonName from "@/components/ui/PersonName";
 import type { Flag } from "@/types/spine";
 import type { OrgRole } from "@/types/organization";
 import { useMode1Labels } from "./i18n";
@@ -26,6 +27,34 @@ interface ReviewPackagePanelProps {
   migrationMissing?: number;
   /** FLF-507: cờ đỏ đang mở (BE tính) — liệt kê trong thẻ "chưa gửi duyệt / phát hành được" kèm lối tạo CR từng cờ. */
   redFlags?: Flag[];
+}
+
+/** Chip mã CR / loại thay đổi: không xuống dòng (trước đây "CR-001" gãy thành hai dòng ở panel hẹp). */
+const CHIP = "shrink-0 whitespace-nowrap px-2 py-0.5 rounded-[6px] text-caption font-bold";
+
+/** Một nhóm mục của gói (CR, thay đổi hệ thống): nhãn nhỏ kèm số mục, danh sách bên dưới. */
+function PackageGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h4 className="text-caption font-bold text-[#8A867E]">{title}</h4>
+      {children}
+    </div>
+  );
+}
+
+/** Một mục của gói: thẻ phẳng, dòng trên chip + tiêu đề (cắt một dòng, đủ chữ ở tooltip), dòng dưới người ghi (tên + email). */
+function PackageRow({ chip, title, person }: { chip: ReactNode; title: string; person: ReactNode }) {
+  return (
+    <li className="flex flex-col gap-1 rounded-[10px] bg-white px-3 py-2.5">
+      <div className="flex min-w-0 items-start gap-2">
+        {chip}
+        <span className="min-w-0 flex-1 line-clamp-2 text-body text-[#191817]" title={title}>
+          {title}
+        </span>
+      </div>
+      <div className="flex min-w-0 text-caption text-[#6B6862]">{person}</div>
+    </li>
+  );
 }
 
 /** Số cờ đỏ hiện trong thẻ chặn; phần còn lại xem ở danh sách cờ phía trên panel. */
@@ -158,26 +187,22 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
       {count > 0 ? (
         <>
         {pkg.change_requests.length > 0 && (
-        <ul className="flex flex-col gap-1" aria-label={t("listAria")}>
-          {pkg.change_requests.map((cr) => (
-            <li key={cr.cr_id} className="flex items-start gap-2 text-body rounded-[10px] border border-[#ECEAE5] bg-white px-2.5 py-2">
-              {/* Panel hẹp: mã CR không xuống dòng; tiêu đề cắt một dòng (đủ chữ ở tooltip), người yêu cầu xuống dòng dưới nên không bị cắt */}
-              <Link
-                href={crHref(projectId, cr.cr_id)}
-                scroll={false}
-                className="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded bg-[#F0EEEA] text-[#4B4842] text-caption font-bold hover:bg-[#E4E1DC]"
-              >
-                {cr.cr_id}
-              </Link>
-              <span className="min-w-0 flex-1 flex flex-col">
-                <span className="truncate text-[#191817]" title={L.humanizeText(cr.title)}>
-                  {L.humanizeText(cr.title)}
-                </span>
-                {cr.requester && <span className="truncate text-caption text-[#8A867E]">{cr.requester}</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
+          <PackageGroup title={t("crGroupTitle", { count: pkg.change_requests.length })}>
+            <ul className="flex flex-col gap-1.5" aria-label={t("listAria")}>
+              {pkg.change_requests.map((cr) => (
+                <PackageRow
+                  key={cr.cr_id}
+                  chip={
+                    <Link href={crHref(projectId, cr.cr_id)} scroll={false} className={`${CHIP} bg-[#F2F1FB] text-[#554DB0] hover:bg-[#E6E3F7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A62C4]`}>
+                      {cr.cr_id}
+                    </Link>
+                  }
+                  title={L.humanizeText(cr.title)}
+                  person={<PersonName name={cr.created_by_name} email={cr.created_by_email} fallback={cr.requester} />}
+                />
+              ))}
+            </ul>
+          </PackageGroup>
         )}
         {pkg.tracked_unavailable_reason && (
           <p role="note" className="text-caption text-[#8A867E]">
@@ -185,18 +210,18 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
           </p>
         )}
         {systemChanges.length > 0 && (
-          <div className="flex flex-col gap-1">
-            <h4 className="text-caption font-bold text-[#8A867E]">{t("systemChanges.title")}</h4>
-            <ul className="flex flex-col gap-1" aria-label={t("systemChanges.aria")}>
+          <PackageGroup title={t("systemChanges.titleCount", { count: systemChanges.length })}>
+            <ul className="flex flex-col gap-1.5" aria-label={t("systemChanges.aria")}>
               {systemChanges.map((sc) => (
-                <li key={sc.ref} className="flex items-center gap-2 text-body">
-                  <span className="px-1.5 py-0.5 rounded bg-[#F0EEEA] text-[#4B4842] font-semibold whitespace-nowrap">{t(`systemChanges.type.${sc.type}`)}</span>
-                  <span className="truncate min-w-0 flex-1 text-[#191817]">{L.humanizeText(sc.summary)}</span>
-                  <span className="ml-auto text-caption text-[#8A867E] whitespace-nowrap">{sc.created_by}</span>
-                </li>
+                <PackageRow
+                  key={sc.ref}
+                  chip={<span className={`${CHIP} bg-[#F0EEEA] text-[#4B4842]`}>{t(`systemChanges.type.${sc.type}`)}</span>}
+                  title={L.humanizeText(sc.summary)}
+                  person={<PersonName name={sc.created_by_name} email={sc.created_by_email} />}
+                />
               ))}
             </ul>
-          </div>
+          </PackageGroup>
         )}
         </>
       ) : (

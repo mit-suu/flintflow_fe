@@ -67,6 +67,9 @@ export interface ReviewPackageCr {
   cr_id: string;
   title: string;
   requester: string;
+  /** Tên + email tài khoản đã tạo CR; tài khoản không còn ⇒ `null` (hiện `requester`). */
+  created_by_name: string | null;
+  created_by_email: string | null;
   source: { kind: string; ref: string | null };
   result_doc_version: string | null;
   written_at: IsoDateTime;
@@ -80,6 +83,9 @@ export interface ReviewPackageSystemChange {
   ref: string;
   summary: string;
   created_by: string;
+  /** Tên + email tài khoản đã ghi; tài khoản không còn ⇒ `null`. Không hiện `created_by` (mã thô). */
+  created_by_name: string | null;
+  created_by_email: string | null;
   created_at: IsoDateTime;
 }
 

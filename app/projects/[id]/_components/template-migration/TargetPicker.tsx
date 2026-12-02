@@ -277,79 +277,88 @@ export default function TargetPicker({ orgId, canPublish, busy, preselect, previ
         {fileShown && (
           <>
             <p className="text-caption text-on-surface-muted leading-relaxed">{canPublish ? t("fileHelpLead") : t("fileHelpAnalyst")}</p>
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="flex flex-col gap-1">
-                <span className="text-caption font-bold text-on-surface-medium">{t("fileLabel")}</span>
-                <div className="flex items-center gap-2">
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                    hidden
-                    aria-label={t("fileLabel")}
-                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                  />
-                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => fileRef.current?.click()}>
-                    {t("chooseFile")}
-                  </Button>
-                  <span className="text-body text-on-surface-variant truncate max-w-[240px]">{file ? file.name : t("noFile")}</span>
-                </div>
+            {/* Xếp dọc theo thứ tự làm: chọn file → (Lead) đăng thư viện + tên → nút dùng file ở cuối, canh phải */}
+            <div className="flex flex-col gap-1.5">
+              <span className="text-caption font-bold text-on-surface-medium">{t("fileLabel")}</span>
+              <div className="flex items-center gap-3 rounded-control bg-surface-container-lowest px-3 py-2">
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  hidden
+                  aria-label={t("fileLabel")}
+                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                />
+                <Icon name="file" size={16} className="shrink-0 text-on-surface-muted" />
+                <span className={`min-w-0 flex-1 truncate text-body ${file ? "text-on-surface" : "text-on-surface-muted"}`} title={file?.name}>
+                  {file ? file.name : t("noFile")}
+                </span>
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => fileRef.current?.click()}>
+                  {t("chooseFile")}
+                </Button>
               </div>
-              {canPublish && (
-                <label className="inline-flex items-center gap-2 text-caption font-bold text-on-surface-variant cursor-pointer">
-                  <input type="checkbox" checked={publish} disabled={busy} onChange={(e) => setPublish(e.target.checked)} />
-                  {t("publish")}
-                </label>
-              )}
-              {canPublish && publish && usable.length > 0 && (
-                <label htmlFor={familyPickId} className="flex flex-col gap-1 text-caption font-bold text-on-surface-medium">
-                  {t("familyLabel")}
-                  <select
-                    id={familyPickId}
-                    value={familyId}
-                    disabled={busy}
-                    onChange={(e) => setFamilyId(e.target.value)}
-                    className="h-9 w-[240px] max-w-full rounded-control bg-surface-container-lowest px-2 text-body font-normal text-on-surface outline-none focus:ring-2 focus:ring-primary/30"
-                  >
-                    <option value="">{t("familyNew")}</option>
-                    {usable.map((tpl) => (
-                      <option key={tpl.id} value={tpl.id}>
-                        {t("familyNext", { name: tpl.name })}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {canPublish && publish && !familyId && (
-                <label htmlFor={nameId} className="flex flex-col gap-1 text-caption font-bold text-on-surface-medium">
-                  {t("nameLabel")}
-                  <input
-                    id={nameId}
-                    value={name}
-                    maxLength={120}
-                    disabled={busy}
-                    onChange={(e) => setName(e.target.value)}
-                    className="h-9 w-[240px] max-w-full rounded-control bg-surface-container-lowest px-3 text-body font-normal text-on-surface outline-none focus:ring-2 focus:ring-primary/30"
-                  />
-                </label>
+            </div>
+            {canPublish && (
+              <label className="inline-flex items-center gap-2 self-start text-body font-semibold text-on-surface-variant cursor-pointer">
+                <input type="checkbox" checked={publish} disabled={busy} onChange={(e) => setPublish(e.target.checked)} className="cursor-pointer" />
+                {t("publish")}
+              </label>
+            )}
+            {canPublish && publish && (
+              <div className={`grid gap-3 ${usable.length > 0 && !familyId ? "sm:grid-cols-2" : ""}`}>
+                {/* Hai cột chỉ khi có đủ ô "Đăng vào" và ô tên; còn một ô thì rộng hết khung */}
+                {usable.length > 0 && (
+                  <label htmlFor={familyPickId} className="flex flex-col gap-1.5 text-caption font-bold text-on-surface-medium">
+                    {t("familyLabel")}
+                    <select
+                      id={familyPickId}
+                      value={familyId}
+                      disabled={busy}
+                      onChange={(e) => setFamilyId(e.target.value)}
+                      className="h-9 w-full rounded-control bg-surface-container-lowest px-2 text-body font-normal text-on-surface outline-none focus:ring-2 focus:ring-primary/30"
+                    >
+                      <option value="">{t("familyNew")}</option>
+                      {usable.map((tpl) => (
+                        <option key={tpl.id} value={tpl.id}>
+                          {t("familyNext", { name: tpl.name })}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {!familyId && (
+                  <label htmlFor={nameId} className="flex flex-col gap-1.5 text-caption font-bold text-on-surface-medium">
+                    {t("nameLabel")}
+                    <input
+                      id={nameId}
+                      value={name}
+                      maxLength={120}
+                      disabled={busy}
+                      onChange={(e) => setName(e.target.value)}
+                      className="h-9 w-full rounded-control bg-surface-container-lowest px-3 text-body font-normal text-on-surface outline-none focus:ring-2 focus:ring-primary/30"
+                    />
+                  </label>
+                )}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              {publishNeedsName && (
+                <p className="mr-auto text-caption text-on-surface-muted flex items-center gap-1">
+                  <Icon name="info" size={14} />
+                  {t("nameRequired")}
+                </p>
               )}
               <Button
                 size="sm"
-                variant="secondary"
-                icon="upload"
+                iconRight="arrow-right"
                 disabled={!file || publishNeedsName}
                 loading={busy}
                 onClick={() => file && onStart({ kind: "file", file, ...(canPublish && publish ? { publish_to_org: true, ...(familyId ? { template_id: familyId } : { name: name.trim() }) } : {}) })}
               >
-                {t("useFile")}
+                {/* Bấm chỉ đọc file + lưu mẫu (đăng thư viện ngay nếu có tích) rồi sang bước xem lại; tài liệu chưa đổi */}
+                {canPublish && publish ? t("useFilePublish") : t("useFile")}
               </Button>
             </div>
-            {publishNeedsName && (
-              <p className="text-caption text-on-surface-muted flex items-center gap-1">
-                <Icon name="info" size={14} />
-                {t("nameRequired")}
-              </p>
-            )}
           </>
         )}
       </section>

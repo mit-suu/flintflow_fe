@@ -24,7 +24,7 @@ const proposal: TemplateProposal = {
     { key: "B0001", original: "9 Lumen Integration", generic: "9 {Customer name} Integration", reason: null },
     { key: "B0002", original: "9 Team Notes", generic: null, reason: "Internal notes" },
   ],
-  created_by: { id: "u1", name: "Bình" },
+  created_by: { id: "u1", name: "Bình", email: "binh@acme.vn" },
   created_at: "2026-11-17T00:00:00.000Z",
   template_id: null,
   version: null,

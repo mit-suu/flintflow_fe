@@ -14,6 +14,7 @@ import CrTimeline from "./CrTimeline";
 import ImpactList from "./ImpactList";
 import { useMode1Labels } from "./i18n";
 import ReasonDialog from "./ReasonDialog";
+import { personLabel } from "@/lib/person-label";
 
 /** Vị trí AI cần (đề xuất lại): chưa kết luận, hoặc kiểm trượt mà không phải sửa tay — cùng luật `needsProposal` BE. */
 export const needsProposal = (l: CrLocation): boolean => !l.manual && (l.conclusion === null || (l.verify !== null && !l.verify.code_ok));
@@ -81,7 +82,7 @@ export default function CrWorkspace({ projectId, crId, onChanged, readOnly = fal
   const canCancel = mine || orgRole === "lead";
   let next: ReactNode = null;
   if (!mine && (c.paused || (!terminal && c.status !== "in_review"))) {
-    next = <Step text={t("heldByOther", { who: c.created_by_name || c.requester, status: L.crStatus(c.status) })} />;
+    next = <Step text={t("heldByOther", { who: personLabel(c.created_by_name, c.created_by_email, c.requester) ?? "", status: L.crStatus(c.status) })} />;
   } else if (c.paused || (!terminal && c.status !== "in_review")) {
     next = (
       <Step text={t("inChatText", { status: L.crStatus(c.status) })}>

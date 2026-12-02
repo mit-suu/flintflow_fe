@@ -16,6 +16,7 @@ import { diffLines, type DiffToken } from "@/lib/word-diff";
 import PausedBanner from "./PausedBanner";
 import CrTimeline from "./CrTimeline";
 import { removedOfAll } from "./content-removal";
+import { personLabel } from "@/lib/person-label";
 
 function UserBubble({ children }: { children: ReactNode }) {
   return <div className="self-end max-w-[85%] bg-primary-soft text-on-surface rounded-[14px] rounded-br-[4px] px-3 py-2 text-body whitespace-pre-wrap">{children}</div>;
@@ -652,7 +653,7 @@ function ReadyToSubmit({ c, locations, chat, myUserId }: { c: CrDetail["change_r
   return (
     <AiBubble step={t("readyStep")} label={t("readyLabel")}>
       {notMine ? (
-        <p className="text-[#8A6D1F]">{t("notRequester", { who: c.created_by_name ?? c.requester })}</p>
+        <p className="text-[#8A6D1F]">{t("notRequester", { who: personLabel(c.created_by_name, c.created_by_email, c.requester) ?? "" })}</p>
       ) : (
         <>
           <p>{t("readyText")}</p>
