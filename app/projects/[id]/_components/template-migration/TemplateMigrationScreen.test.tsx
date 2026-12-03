@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api/client";
 import { renderWithIntl } from "@/test/intl";
@@ -39,6 +39,12 @@ const flags: Flag[] = [
 
 beforeEach(() => vi.clearAllMocks());
 
+/** Thẻ mục cũ ở tab Ghép mục (kéo được, Enter mở "Chuyển tới…"). */
+const findCard = async (title: string) => {
+  await screen.findByRole("region", { name: "Tài liệu hiện tại" });
+  return [...document.querySelectorAll<HTMLElement>("[data-card]")].find((el) => el.textContent?.includes(title))!;
+};
+
 describe("TemplateMigrationScreen", () => {
   it("xem lại thay đổi → áp dụng (chốt ready rồi áp dụng) → báo mục thiếu + hoàn tác", async () => {
     const decisions = migrationFixture();
@@ -52,7 +58,8 @@ describe("TemplateMigrationScreen", () => {
     const onChanged = vi.fn();
 
     renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" flags={flags} sectionName={(id) => id} orgRole="lead" onChanged={onChanged} />);
-    fireEvent.change(await screen.findByLabelText(/Ghi chú triển khai/), { target: { value: "keep_custom" } });
+    fireEvent.keyDown(await findCard("Ghi chú triển khai"), { key: "Enter" });
+    fireEvent.click(within(screen.getByRole("dialog", { name: /Chuyển “Ghi chú triển khai” tới/ })).getByRole("button", { name: "Mục giữ riêng" }));
     await waitFor(() => expect(api.patchMigrationDecisions).toHaveBeenCalledWith("p1", "m1", { decisions: [{ id: "e:o1", choice: "keep_custom" }] }));
     fireEvent.click(await screen.findByRole("button", { name: "Tiếp tục" }));
     fireEvent.click(await screen.findByRole("button", { name: "Áp dụng mẫu mới" }));
@@ -151,10 +158,11 @@ describe("TemplateMigrationScreen", () => {
     const legacy = { ...base, groups: { ...base.groups, extra: base.groups.extra.map((e) => ({ ...e, choices: ["keep_custom", "drop_from_print", "delete", "move_to:n1"] })) } };
     open(legacy);
     const { unmount } = renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" flags={flags} sectionName={(id) => id} orgRole="lead" />);
-    const select = await screen.findByLabelText(/Ghi chú triển khai/);
-    const values = Array.from((select as HTMLSelectElement).options).map((o) => o.value);
-    expect(values).toEqual(expect.arrayContaining(["keep_custom", "drop_from_print"]));
-    expect(values).not.toContain("delete");
+    fireEvent.keyDown(await findCard("Ghi chú triển khai"), { key: "Enter" });
+    const picker = within(screen.getByRole("dialog", { name: /Chuyển “Ghi chú triển khai” tới/ }));
+    expect(picker.getByRole("button", { name: "Mục giữ riêng" })).toBeInTheDocument();
+    expect(picker.getByRole("button", { name: "Không in ra" })).toBeInTheDocument();
+    expect(picker.queryByRole("button", { name: /Xoá/ })).toBeNull();
     unmount();
 
     const applied = migrationFixture({ state: "applied", applied_at: "2026-11-11T02:00:00.000Z", previous_standard: true, to: { ...base.to, template_id: null, standard: true, name: "Mẫu chuẩn FlintFlow" } });

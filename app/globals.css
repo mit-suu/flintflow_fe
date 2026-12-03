@@ -47,6 +47,15 @@
   --color-accent-gold-text: #7a5f14; /* chữ vàng trên `accent-gold-soft`: 5.5:1 — sắc cũ #8a6d1f chỉ 4.4:1, chữ chìm vào nền */
   --color-accent-gold-border: #f0dfb4;
 
+  /* Đổi mẫu — màn Xem lại: nền thẻ gợi ý chưa chắc (vàng) / chưa có chỗ (đỏ), bản đậm khi thẻ đang chọn; thanh chọn tối nổi ở đáy */
+  --color-review-guess: #f9edce;
+  --color-review-guess-strong: #f2dfae;
+  --color-review-none: #f9e1e1;
+  --color-review-none-strong: #f1cfcf;
+  --color-review-selbar: #2b2a28;
+  --color-review-table-head: #ece8f8;
+  --color-review-picked: #f3f0fb;
+
   /* ── Success / Green ── */
   --color-success: #1f7a45;
   --color-success-light: #7bd89e;
