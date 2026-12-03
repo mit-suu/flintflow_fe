@@ -50,6 +50,20 @@ export interface SpineProject {
   /** FLF-337: section đã bấm "Chấp nhận, không hỏi lại" — bản sửa chỉ chạm chúng tự qua. Spine cũ thiếu ⇒ `[]`. */
   skip_confirm_sections?: string[];
   release_scope: ReleaseScope;
+  /** Giới hạn của sản phẩm (mẫu IEEE 29148). Spine cũ vắng. */
+  limitations?: string[];
+  /** Cách nhóm yêu cầu chức năng lúc in (29148 §9.6); vắng hoặc `feature` ⇒ theo tính năng. */
+  req_organization?: RequirementOrganization;
+  /** Nhóm in khi `req_organization` là user_class / mode / stimulus; `function_ids` trỏ function có thật. */
+  org_groups?: OrgGroup[];
+}
+
+export type RequirementOrganization = "feature" | "user_class" | "mode" | "stimulus";
+
+export interface OrgGroup {
+  key: string;
+  label: string;
+  function_ids: string[];
 }
 
 export interface Progress {
@@ -160,7 +174,16 @@ export interface SpineFunction {
   priority: Priority | null;
 }
 
-export type NfrCategory = "interface" | "usability" | "reliability" | "performance" | "other";
+export type NfrCategory =
+  | "interface"
+  | "usability"
+  | "reliability"
+  | "performance"
+  | "security"
+  | "availability"
+  | "maintainability"
+  | "portability"
+  | "other";
 export type NfrKind = "quantitative" | "descriptive";
 
 export interface Nfr {

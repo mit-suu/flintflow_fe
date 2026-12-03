@@ -38,6 +38,13 @@ const EXTRA_RULES = [
   "source_missing",
   "content_type_missing",
   "standard_section_missing",
+  // 29148 5.2.7: luật câu chữ, vàng và bỏ qua được
+  "loophole",
+  "absolute_claim",
+  "tbd_left",
+  "must_not_shall",
+  "compound_requirement",
+  "statement_stale",
 ] as const;
 
 export type FlagRuleTitleKey = FlagRuleId | (typeof EXTRA_RULES)[number];
