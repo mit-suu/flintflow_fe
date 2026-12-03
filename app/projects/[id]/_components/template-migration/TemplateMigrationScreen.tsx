@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import type { OrgRole } from "@/types/organization";
@@ -11,7 +11,7 @@ import { useTemplateMigration } from "../../hooks/useTemplateMigration";
 import type { MigrationTargetQuery } from "./href";
 import { migrationMissingLabel, openMigrationMissing } from "./missing-flags";
 import MissingSectionsCard from "./MissingSectionsCard";
-import ReviewStep from "./ReviewStep";
+import ReviewShell from "./review/ReviewShell";
 import RevertMigrationButton from "./RevertMigrationButton";
 import SummaryStep from "./SummaryStep";
 import UntranslatedNotice from "./UntranslatedNotice";
@@ -32,6 +32,8 @@ interface TemplateMigrationScreenProps {
   onChanged?: () => void;
   /** Mẫu + bản dự án đang theo (`GET /projects/:id` → `template_current`) — bước chọn mẫu không cho chọn lại đúng bản đó. */
   currentTemplate?: TemplateCurrent | null;
+  /** Báo đang ở bước Xem lại (màn toàn trang) để popup mở rộng cỡ. */
+  onWideChange?: (wide: boolean) => void;
 }
 
 const STEPS = ["target", "review", "apply"] as const;
@@ -50,7 +52,7 @@ const stepOf = (m: Migration | null, viewApply: boolean): Step | "applying" | "f
  * đổi ngược: Giữ / Hoàn tác) → áp dụng từ dàn tiêu đề tài liệu sau khi đổi. Mọi bước đọc/ghi qua `useTemplateMigration` (BE là nguồn sự
  * thật); 409 dữ liệu đổi giữa chừng đưa về bước xem lại kèm thông báo.
  */
-export default function TemplateMigrationScreen({ projectId, orgId, orgRole, flags, sectionName, preselect = null, onChanged, currentTemplate = null }: TemplateMigrationScreenProps) {
+export default function TemplateMigrationScreen({ projectId, orgId, orgRole, flags, sectionName, preselect = null, onChanged, currentTemplate = null, onWideChange }: TemplateMigrationScreenProps) {
   const t = useTranslations("mode1.templateMigration");
   const m = useTemplateMigration(projectId, { detail: true, fallbackError: t("actionFailed") });
   // Có đích điền sẵn (nút Cập nhật của thông báo) mà chưa có lần đổi mẫu mở ⇒ vào thẳng bước chọn mẫu, không hiện kết quả cũ
@@ -58,13 +60,15 @@ export default function TemplateMigrationScreen({ projectId, orgId, orgRole, fla
   const [viewApply, setViewApply] = useState(false);
   const isLead = orgRole === "lead";
 
-  if (m.loading) return <p className="text-body text-on-surface-muted">{t("loading")}</p>;
-
   const current = m.current;
   // 409 STALE đưa lần đổi mẫu về bước xem lại: không giữ màn Áp dụng
   const base = stepOf(current, viewApply && !m.stale);
   const step = pickAgain && base === "applied" ? "target" : base;
   const stepIndex = STEPS.indexOf(step as Step);
+  const wide = !m.loading && step === "review" && current !== null;
+  useEffect(() => onWideChange?.(wide), [wide, onWideChange]);
+
+  if (m.loading) return <p className="text-body text-on-surface-muted">{t("loading")}</p>;
 
   /** Mọi thay đổi trạng thái đều báo ra ngoài để thẻ công cụ và project đọc lại (hai nơi giữ trạng thái riêng). */
   const afterChange = async (run: () => Promise<Migration | null>) => {
@@ -78,7 +82,8 @@ export default function TemplateMigrationScreen({ projectId, orgId, orgRole, fla
 
   return (
     <div className="flex flex-col gap-5">
-      {stepIndex >= 0 && (
+      {/* Bước Xem lại có header dính riêng (kèm 3 bước) */}
+      {stepIndex >= 0 && step !== "review" && (
         <ol aria-label={t("stepsLabel")} className="flex flex-wrap gap-2">
           {STEPS.map((s, i) => (
             <li
@@ -117,21 +122,21 @@ export default function TemplateMigrationScreen({ projectId, orgId, orgRole, fla
       )}
 
       {step === "review" && current && (
-        <ReviewStep
+        <ReviewShell
           migration={current}
           busy={m.busy !== null}
           // Mọi thao tác ở bước xem lại giữ người dùng ở bước này (kể cả sau khi 409 STALE đưa về đây)
           onDecide={(change) => {
             setViewApply(false);
-            void m.decide(change);
+            return m.decide(change);
           }}
           onEditPairs={(edits) => {
             setViewApply(false);
-            void m.editPairs(edits);
+            return m.editPairs(edits);
           }}
           onEditMapping={(edits) => {
             setViewApply(false);
-            void m.editMapping(edits);
+            return m.editMapping(edits);
           }}
           onContinue={() => {
             m.clearNotices();

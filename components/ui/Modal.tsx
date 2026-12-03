@@ -11,8 +11,9 @@ interface ModalProps {
   onClose: () => void;
   title: string;
   children: React.ReactNode;
-  /** `lg` cho dialog chứa lưới thẻ (chọn source mode); `xl` cho màn làm việc trong popup (gap report, change request mode 1). */
-  size?: "md" | "lg" | "xl";
+  /** `lg` cho dialog chứa lưới thẻ (chọn source mode); `xl` cho màn làm việc trong popup (gap report, change request mode 1);
+   *  `full` cho màn làm việc toàn trang trong popup (Xem lại khi đổi mẫu): gần kín màn hình, chiều cao cố định. */
+  size?: "md" | "lg" | "xl" | "full";
   /** Việc không huỷ được đang chạy (vd ký baseline): tắt nút X, Esc và bấm nền để người dùng không tưởng là đã huỷ. */
   locked?: boolean;
 }
@@ -59,7 +60,7 @@ export default function Modal({ open, onClose, title, children, size = "md", loc
         aria-modal="true"
         aria-labelledby={titleId}
         className={`bg-surface-container-lowest rounded-dialog p-6 sm:p-7 w-full max-h-[calc(100vh-32px)] ff-scroll overflow-y-auto shadow-[0_30px_80px_rgba(25,24,23,0.3)] ${
-          size === "xl" ? "max-w-[1080px]" : size === "lg" ? "max-w-[760px]" : "max-w-[480px]"
+          size === "full" ? "max-w-[min(1440px,calc(100vw-32px))] h-[calc(100vh-32px)]" : size === "xl" ? "max-w-[1080px]" : size === "lg" ? "max-w-[760px]" : "max-w-[480px]"
         } outline-none`}
         onClick={(e) => e.stopPropagation()}
       >

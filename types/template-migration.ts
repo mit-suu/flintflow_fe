@@ -24,6 +24,28 @@ export interface NewHeading {
   auto_confirmed?: boolean;
   guidance?: string;
   level?: number;
+  /** Mục chưa chắc (`auto_confirmed`): tối đa 3 loại nội dung khác theo điểm tên, giảm dần. Bản ghi cũ không có. */
+  alternatives?: HeadingAlternative[];
+}
+
+/** Loại nội dung thay thế cho một heading của mẫu mới; `matched_title` = tên chuẩn khớp với chữ heading (FE dựng câu lý do). */
+export interface HeadingAlternative {
+  section_id: string;
+  score: number;
+  matched_title: string;
+}
+
+/** Style heading cấp 1-3 của file mẫu đích (đọc từ styles.xml). Giá trị không đặt ⇒ `null`. */
+export interface HeadingStyle {
+  level: 1 | 2 | 3;
+  font: string | null;
+  size_pt: number | null;
+  /** Hex hoa không `#`. */
+  color: string | null;
+  bold: boolean;
+  italic: boolean;
+  caps: boolean;
+  indent_cm: number | null;
 }
 
 export interface TranslationSummary {
@@ -227,7 +249,7 @@ export interface Migration {
   reverse_of: string | null;
   from: { template_ref: { template_id: string; version: number } | null; /** Đang theo mẫu chuẩn FlintFlow. */ standard?: boolean; language: string; template_family: string | null; headings: OldHeading[] };
   /** `standard` = đích là mẫu chuẩn FlintFlow ⇒ `template_id = null`. */
-  to: { template_id: string | null; standard?: boolean; version: number; name: string; visibility: "org" | "project"; language: string; template_family: string | null; headings: NewHeading[] };
+  to: { template_id: string | null; standard?: boolean; version: number; name: string; visibility: "org" | "project"; language: string; template_family: string | null; headings: NewHeading[]; /** Bản ghi cũ / file không đọc được ⇒ thiếu. */ heading_styles?: HeadingStyle[] };
   pairing: MigrationPairing;
   groups: MigrationGroups;
   decisions: MigrationDecision[];

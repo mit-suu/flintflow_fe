@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import Modal from "@/components/ui/Modal";
 import type { OrgRole } from "@/types/organization";
@@ -33,10 +34,11 @@ export default function TemplateMigrationPopup({ projectId, orgId, orgRole, flag
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  const [wide, setWide] = useState(false);
   if (params?.get("panel") !== "template" || readOnly) return null;
   const close = () => router.replace(pathname ?? `/projects/${projectId}`, { scroll: false });
   return (
-    <Modal open onClose={close} title={t("templateTitle")} size="xl">
+    <Modal open onClose={close} title={t("templateTitle")} size={wide ? "full" : "xl"}>
       <TemplateMigrationScreen
         projectId={projectId}
         orgId={orgId}
@@ -46,6 +48,7 @@ export default function TemplateMigrationPopup({ projectId, orgId, orgRole, flag
         preselect={readMigrationTarget(new URLSearchParams(params.toString()))}
         onChanged={onChanged}
         currentTemplate={current}
+        onWideChange={setWide}
       />
     </Modal>
   );
