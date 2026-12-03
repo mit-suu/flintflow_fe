@@ -146,7 +146,8 @@
     },
     "header": {
       "login": "Sign in",
-      "tryFree": "Try it free"
+      "tryFree": "Try it free",
+      "tryFreeShort": "Try it"
     },
     "hero": {
       "eyebrow": "AI Business Analyst",
@@ -156,8 +157,8 @@
       "primaryCta": "Start for free",
       "secondaryCta": "See the workspace",
       "facts": {
-        "modes": "3 ways to start a project",
-        "phases": "12 phases, every step approved by you",
+        "modes": "4 ways to start a project",
+        "phases": "12 phases, approved at the level you choose",
         "export": "Export .docx in the required template"
       }
     },
@@ -215,6 +216,7 @@
     "modes": {
       "eyebrow": "Ways to start",
       "title": "Start from whatever you already have.",
+      "subline": "Just drop your file in the right slot. FlintFlow works out which way the project goes.",
       "items": {
         "fpt": {
           "title": "New, on the FlintFlow standard template",
@@ -231,6 +233,14 @@
           "tags": {
             "sections": "Only the required sections",
             "inPlace": "Filled into the original file"
+          }
+        },
+        "unfinished": {
+          "title": "Complete an unfinished SRS",
+          "body": "Drop an SRS that is missing sections and turn on the option to add what the FlintFlow standard template has. FlintFlow drafts the missing sections into that same file and keeps your formatting.",
+          "tags": {
+            "missing": "Only the missing parts",
+            "keepStyle": "Keeps your formatting"
           }
         },
         "existing": {
@@ -287,7 +297,8 @@
           "cta": "Start for free",
           "features": {
             "credits": "{count, number} credits per month",
-            "modes": "All three ways to start a project",
+            "limits": "Up to {projects} projects, {members} members",
+            "modes": "All four ways to start a project",
             "export": "Word export"
           }
         },
@@ -297,7 +308,8 @@
           "features": {
             "credits": "{count, number} credits per month",
             "everything": "Everything in Free",
-            "upgrade": "Change plan right inside the app"
+            "limits": "Up to {projects} projects, {members} members",
+            "upgrade": "A Lead changes the plan inside the app"
           }
         }
       }
@@ -708,7 +720,7 @@
         "body": "The project stays without a template; you can apply one later."
       },
       "skeleton_headings_pending": {
-        "title": "{count, plural, one {# section} other {# sections}} awaiting review for the skeleton template",
+        "title": "{count, plural, one {# section} other {# sections}} awaiting review for the template saved from a project",
         "body": "Sections the BA added or named differently from the standard only enter the organization template once reviewed."
       },
       "template_migration_failed": {
@@ -814,7 +826,8 @@
       "clearSearch": "Clear search",
       "soon": "Coming soon",
       "account": "Account",
-      "dismiss": "Dismiss error"
+      "dismiss": "Dismiss error",
+      "askLeadTopUp": "Ask a Lead to top up credits"
     },
     "shell": {
       "nav": "Main navigation",
@@ -1045,7 +1058,7 @@
         "crowsfootDetail": "Entities are boxes and relationships are lines with a crow's foot (many), bar (one) and circle (optional) at the ends.",
         "idef1x": "IDEF1X",
         "idef1xDetail": "Entity boxes joined by lines with a solid dot on the many side; dashed for non-identifying relationships, an open diamond when optional.",
-        "detail": "Applies to the whole project. Existing ERD diagrams are redrawn right away in the new notation; the Spine content does not change.",
+        "detail": "Applies to the whole project. Existing ERD diagrams are redrawn right away in the new notation; the document content does not change.",
         "cta": "Change notation",
         "busy": "Changing…",
         "failed": "Could not change the ERD notation"
@@ -1057,7 +1070,7 @@
         "systemDetail": "Actors talk to the system as a black box (System Sequence Diagram). Suits an SRS for the customer.",
         "component": "Component",
         "componentDetail": "Actor → screen (boundary) → controller (control) → entity, in Visual Paradigm notation. More detail; functions without component flows stay at system level until they are drafted again.",
-        "detail": "Applies to the whole project. Existing sequence diagrams are redrawn right away at the new level; the Spine content does not change.",
+        "detail": "Applies to the whole project. Existing sequence diagrams are redrawn right away at the new level; the document content does not change.",
         "cta": "Change level",
         "busy": "Changing…",
         "failed": "Could not change the sequence diagram level"
@@ -1090,6 +1103,11 @@
         "originalSummary": "Screens with an original picture: {total} · using a mockup: {mockup}",
         "redrawAll": "Redraw all…",
         "useOriginalAll": "Use original pictures for all",
+        "confirmOriginal": {
+          "title": "Use original pictures for {count, plural, one {# screen} other {# screens}}?",
+          "body": "{count, plural, one {# screen} other {# screens}} now using mockups will go back to the original picture when the document is exported. To use mockups again, they have to be redrawn.",
+          "confirm": "Use original pictures"
+        },
         "originalRestored": "All screens now use their original pictures.",
         "cta": "Save",
         "busy": "Saving and redrawing…",
@@ -1121,6 +1139,7 @@
       "stopped": "Stopped - translated {count, plural, one {# item} other {# items}}; {remaining} still show the original text.",
       "stalled": "No more items could be translated - {remaining} still show the original text. Try again in a few minutes.",
       "insufficientCredit": "Not enough credits to keep translating. Top up, then run it again.",
+      "insufficientCreditShort": "Not enough credits to keep translating.",
       "runningElsewhere": "This document is being translated in another run - wait for it to finish, then try again.",
       "unreadable": "Couldn't translate right now - the AI returned a result that could not be read. Try again in a few minutes.",
       "runFailed": "Could not translate the document",
@@ -1297,7 +1316,7 @@
     "integrations": {
       "title": "Integrations",
       "googleDocs": "Google Docs",
-      "googleDocsBody": "Export documents, import Google Docs, AI assistant",
+      "googleDocsBody": "Export documents to Google Docs, import an SRS from Google Docs",
       "loading": "Checking connection…",
       "loadFailed": "Could not load the Google connection status.",
       "connected": "Connected",
@@ -1459,7 +1478,7 @@
           "results": "{count, plural, =0 {No results} one {# result} other {# results}}",
           "latest": "Latest: version {version}",
           "draftOnly": "Nothing published yet",
-          "pendingHint": "Review them in the “sections to review” card of the project that produced this skeleton.",
+          "pendingHint": "Review them in the “sections to review” card of the project that produced this template.",
           "newTemplate": "Upload a new template",
           "newNameLabel": "Template name",
           "pickFile": "Choose .docx file",
@@ -1510,6 +1529,11 @@
         "sendToLead": "Send to Lead",
         "saveToLibrary": "Save to library",
         "dontSave": "Don't save",
+        "declineConfirm": {
+          "title": "Do not save this structure as a template?",
+          "body": "This structure will not be proposed again.",
+          "confirm": "Do not save"
+        },
         "sentNotice": "This structure was sent to your Lead for approval.",
         "savedNotice": "Saved to the template library. This project now follows that template.",
         "declinedNotice": "Not saved. This structure will not be proposed again.",
@@ -1536,6 +1560,12 @@
         "alreadyDecided": "This proposal has already been handled.",
         "approve": "Approve",
         "reject": "Reject",
+        "rejectConfirm": {
+          "title": "Reject this template proposal?",
+          "body": "The project carries on without a template, and this same structure will not be proposed again."
+        },
+        "listFailed": "Could not load the template proposals.",
+        "cardLoadFailed": "Could not load the template proposal for this project.",
         "approvedNotice": "The template from project \"{project}\" was added to the library.",
         "rejectedNotice": "The template from project \"{project}\" was rejected.",
         "noneWaiting": "No proposals are waiting for you.",
@@ -1591,10 +1621,10 @@
       "toolsHint": "Proper names, glossary and screen queue",
       "toolsAria": "Tools",
       "briefSummary": "Brief summary",
-      "assumptions": "Assumptions awaiting confirmation (B-2.1)",
-      "briefNotes": "Brief notes (B-2.2)",
+      "assumptions": "Assumptions awaiting confirmation",
+      "briefNotes": "Brief notes",
       "namesGlossary": "Proper names & glossary",
-      "screenQueue": "Screen queue (S-5)"
+      "screenQueue": "Screen queue"
     },
     "header": {
       "projects": "Projects",
@@ -1663,7 +1693,7 @@
         "pending": "not yet",
         "skipped": "skipped"
       },
-      "dormantTitle": "{count, plural, one {# screen left for later (placeholder)} other {# screens left for later (placeholder)}} - each screen has {steps} S-5 steps, opened only when the screen has functions. Add features/functions to the screen to run these steps.",
+      "dormantTitle": "{count, plural, one {# screen left for later} other {# screens left for later}}, each with {steps} detail steps, opened only when the screen has functions. Add features/functions to the screen to run these steps.",
       "dormant": "{count, plural, one {+# screen left for later} other {+# screens left for later}}",
       "templateSections": "→ {sections}",
       "templateSectionsTitle": "Writes template sections: {sections}"
@@ -1837,8 +1867,9 @@
     },
     "screenQueue": {
       "aria": "Screen queue",
-      "empty": "No screens yet (settled at S-4.1).",
-      "markPlaceholder": "Leave for later (placeholder)",
+      "empty": "No screens yet. The screen list is settled at the screen list sign-off step.",
+      "markPlaceholder": "Leave this screen for later",
+      "markPlaceholderHint": "This screen only has its name in the document and is not drafted in detail.",
       "status": {
         "pending": "Pending",
         "in_progress": "In progress",
@@ -1848,8 +1879,8 @@
     },
     "questionStepper": {
       "counter": "Question {current} / {total}",
-      "multi": "✦ Multiple choice",
-      "single": "◉ Single choice",
+      "multi": "Multiple choice",
+      "single": "Single choice",
       "questionN": "Q{n}",
       "close": "Close (Esc)",
       "suggestMulti": "Suggested answers (pick one or more):",
@@ -1895,12 +1926,12 @@
       "knowledgeDisabled": "Knowledge questions are turned off on the server."
     },
     "runnerErrors": {
-      "notPipelineSession": "No pipeline session yet, or the Spine hasn't finished loading",
+      "notPipelineSession": "No working session yet, or the document hasn't finished loading",
       "streamClosed": "The connection to the step closed midway. Please run it again."
     },
     "hookErrors": {
       "docLoadFailed": "Could not load the document",
-      "spineNotReady": "The Spine hasn't finished loading - try again in a moment.",
+      "spineNotReady": "The document hasn't finished loading - try again in a moment.",
       "flagsLoadFailed": "Could not load the flag list",
       "waiveFailed": "Could not dismiss this issue. Please try again.",
       "keepFailed": "Could not record the keep reason. Please try again.",
@@ -2349,9 +2380,9 @@
       "modeCoaching": "Coaching mode",
       "unconfirmed": "{count, plural, one {# assumption} other {# assumptions}} awaiting confirmation",
       "missing": "No {label} yet - go back to the matching step to add it.",
-      "missingVision": "vision (B-1.1)",
-      "missingGoals": "goals (B-1.1)",
-      "missingNotes": "notes (B-0.1 → B-1.6)",
+      "missingVision": "vision",
+      "missingGoals": "goals",
+      "missingNotes": "notes",
       "vision": "Vision",
       "goals": "Goals",
       "notesBySection": "Notes by document section",
@@ -4017,7 +4048,7 @@
     "page": {
       "eyebrow": "System error",
       "title": "Something went wrong",
-      "body": "FlintFlow ran into a problem showing this page. Your data is safe - try again, or go back to the home page.",
+      "body": "FlintFlow ran into a problem showing this page. Try again, or go back to the home page.",
       "retry": "Try again",
       "home": "Go to home page",
       "digest": "Error code: {digest}"
@@ -4030,7 +4061,7 @@
     "TEMPLATE_MIGRATION_INVALID_STATE": "The template change is no longer on this step. Reload to see the latest state.",
     "TEMPLATE_MIGRATION_UNDECIDED": "Some sections still need a choice before you can continue.",
     "TEMPLATE_MIGRATION_APPLYING": "The project is changing its template, so no change can be written to the document right now (confirming a change request, releasing, editing in chat). Wait for the template change to finish and try again.",
-    "TEMPLATE_MIGRATION_REVERT_BLOCKED": "Changes were written after the template change, so it cannot be undone. Use Change template to go back to the previous template.",
+    "TEMPLATE_MIGRATION_REVERT_BLOCKED": "Changes were written after the template change, so it cannot be undone. To go back to the previous template, switch to it.",
     "TEMPLATE_MIGRATION_LINKS_BROKEN": "Cannot apply because links between sections would break.",
     "TEMPLATE_MIGRATION_SPINE_REJECTED": "Cannot apply because the content after the template change is not valid.",
     "TEMPLATE_MIGRATION_TARGET_UNAVAILABLE": "The target template's file is no longer in storage. Pick another template.",
@@ -4044,8 +4075,8 @@
     "ORG_TEMPLATE_VERSION_CONFLICT": "Someone just published a new version of this template. Reload and try again.",
     "ORG_TEMPLATE_NOT_FOUND": "Organization template not found.",
     "ORG_TEMPLATE_VERSION_NOT_FOUND": "This version of the template was not found.",
-    "SKELETON_CONFLICT": "Someone else just reviewed the skeleton template. Reload to see it.",
-    "SKELETON_NOT_FOUND": "The project has no auto-saved skeleton template.",
+    "SKELETON_CONFLICT": "Someone else just reviewed the template. Reload to see it.",
+    "SKELETON_NOT_FOUND": "This project has no template saved from the project yet.",
     "SKELETON_SUGGEST_FAILED": "Could not suggest generic names. Try again later.",
     "IMPORT_FILE_REJECTED": "This file could not be read.",
     "FLAG_NOT_OPEN": "A flag in this group was just handled. Reload the list and try again.",
@@ -4137,7 +4168,7 @@
       "projects": "Projects",
       "projectsHint": "{count} active in the last 7 days",
       "baseline": "Baselines",
-      "baselineHint": "Since S-9 baselines were enabled",
+      "baselineHint": "Counted since baselines were enabled",
       "aiCallsToday": "AI calls today",
       "aiCallsHint": "7-day failure rate: {rate}% of {calls} calls",
       "chartTitle": "AI calls per day",
@@ -4308,6 +4339,29 @@
     }
   },
   "mode1": {
+    "composerChips": {
+      "fromFlag": "From flag:",
+      "fromFlagLabel": "From flag",
+      "fromFlags": "From {count} flags",
+      "expand": "Click to see it in full",
+      "collapse": "Click to collapse",
+      "removeFlag": "Remove flag {title} from the request",
+      "removedAll": "Flag removed. Click \"Create CR\" on the flag in the right panel to attach it again.",
+      "metaSection": "Section: {section}",
+      "metaKind": "Type: {kind}",
+      "replying": "Replying to:",
+      "cancelReply": "Cancel reply"
+    },
+    "crSteps": {
+      "aria": "Change request progress",
+      "clarify": "Clarify the request",
+      "impact": "Find the places to change",
+      "propose": "Write a proposal for each place",
+      "verify": "Check consistency",
+      "review": "Waiting for your review",
+      "answered": "{count, plural, one {answered # question} other {answered # questions}}",
+      "locations": "{count, plural, one {# place} other {# places}}"
+    },
     "crThread": {
       "busy": {
         "create": "Opening the change request…",
@@ -4329,10 +4383,11 @@
         "decide": "Saving your choice…"
       },
       "approved": {
-        "step": "Approved changes ({count} parts)",
+        "step": "Changes approved in the preview",
         "label": "Changes approved in the preview",
-        "intro": "Exactly the changes you approved in the preview - no need to review each part again. Open an item to see the details.",
-        "busy": "Preparing the changes you approved…"
+        "busy": "Preparing the changes you approved…",
+        "summary": "You approved {total, plural, one {# change} other {# changes}} in the preview. <strong>{ready, plural, one {# part is} other {# parts are}} approved</strong> and will be written to the document when the CR completes.",
+        "summaryFailing": "<bad>{count, plural, one {# part needs} other {# parts need}} fixing</bad> because the automatic check did not pass."
       },
       "batch": {
         "listAria": "Proposal list",
@@ -4340,9 +4395,9 @@
         "collapse": "Collapse {title}",
         "detailAria": "Proposal details {id}",
         "ownAria": "Needs your separate review",
-        "ownTitle": "⚠ Needs your separate review ({count})",
+        "ownTitle": "Needs your separate review ({count})",
         "acceptAll": "Accept all ({count})",
-        "perRowHint": "Redo a part: click ▸",
+        "perRowHint": "Redo a part: click its row",
         "viewAllOnDocument": "View changes on the document",
         "acceptRow": "Accept {title}",
         "rejectRow": "Drop {title}"
@@ -4373,13 +4428,13 @@
       },
       "edit": {
         "tablistAria": "How to edit {id}",
-        "tabAi": "✨ Ask AI to redraft"
+        "tabAi": "Ask AI to redraft"
       },
       "loc": {
         "aria": "Proposal {id}",
         "failed": "Failed",
         "missing": "No proposal yet",
-        "accepted": "✓ Accepted",
+        "accepted": "Accepted",
         "waiting": "Your call",
         "missingHint": "AI has not proposed anything for this part. Ask AI to draft it, write the content yourself, or skip it if this part needs no change.",
         "reason": "Reason: {reason}",
@@ -4403,12 +4458,20 @@
         "keep": "Keep my version",
         "keepHint": "Keeping this adds a new red flag to the document, and that flag blocks Submit for review until it is resolved.",
         "keptNote": "You kept your version - the remaining red flag will block Submit for review.",
-        "viewOnDocument": "View on document"
+        "viewOnDocument": "View on document",
+        "needsFix": "Needs fixing:",
+        "autoCheck": "Automatic check: {reason}",
+        "aiFix": "Let AI fix this part",
+        "fixOther": "Type another direction",
+        "dropPart": "Drop this part",
+        "fixInstruction": "Fix this part so it passes the automatic check: {reasons}",
+        "fixInstructionPlain": "Fix this part so it passes the automatic check."
       },
       "dropped": {
         "summary": "{count, plural, one {# part not edited (unrelated or dropped by you)} other {# parts not edited (unrelated or dropped by you)}}",
         "recheckDiagram": "Re-check - replace with the redrawn diagram if the figure is out of date",
-        "bringBack": "Bring back - ask AI to draft a proposal"
+        "bringBack": "Bring back - ask AI to draft a proposal",
+        "noReason": "no reason given"
       },
       "errorClose": "Dismiss error",
       "rootAria": "Edit the document via chat",
@@ -4436,7 +4499,7 @@
       "openOwnAny": "Open the unfinished change request",
       "proposeStep": "③ Proposed edits - {settled}/{total} settled",
       "proposeLabel": "Proposed edits",
-      "proposeHint": "Accept every part that passed the checks at once with \"Accept all\"; click ▸ to view, redo or drop a part. Once all are settled, the system checks them automatically.",
+      "proposeHint": "Accept every part that passed the checks at once with \"Accept all\"; click a row to view, redo or drop that part. Once all are settled, the system checks them automatically.",
       "proposeNone": "AI found no part that needs editing. Open the list below to bring back any part you still want to edit.",
       "manualStep": "④ Check - needs your action",
       "manualLabel": "Needs fixing",
@@ -4448,7 +4511,7 @@
       "verifyNow": "Check again now",
       "readyStep": "④ Check passed",
       "readyLabel": "Ready to send",
-      "readyText": "✓ All proposals passed the check. Confirm to write them to the shared draft now - the Lead approves the whole package at release.",
+      "readyText": "All proposals passed the check. Confirm to write them to the shared draft now - the Lead approves the whole package at release.",
       "submit": "Confirm & write to draft",
       "readyMore": "Want more edits? Keep typing in the chat box - new edits are merged into {crId}.",
       "removesContent": "This change removes content: {items}. Removing content always needs your confirmation, even at the Milestones only review level.",
@@ -4472,7 +4535,6 @@
         "atProposal": "① When the AI drafted",
         "current": "② Now ({who})",
         "yours": "③ Your proposal",
-        "request": "Original request: “{request}”",
         "redraft": "Let the AI redraft on the current content",
         "drop": "Drop the request",
         "redraftInstruction": "Apply the original request to the current content and keep what {who} just changed. Original request: {request}. If the request touches exactly the part that was just changed, ask me instead of choosing.",
@@ -4480,7 +4542,16 @@
         "titleTimed": "{title} was changed by {who} at {when}, after the AI drafted your proposal ({since}). Your proposal has not been written.",
         "legend": "Coloured like Track Changes: strikethrough = removed, highlighted = added (compared with ①).",
         "question": "The AI asks",
-        "answerOther": "Answer differently…"
+        "answerOther": "Answer differently…",
+        "notWritten": "Your proposal has not been written. Original request: “{request}”.",
+        "askAgain": "AI asks again: {question}",
+        "cardTitle": "{who} edited {title} after AI drafted your proposal",
+        "cardTitleTimed": "{who} edited {title} at {when}, after AI drafted the proposal ({since})",
+        "cardCurrent": "② {who}'s edit",
+        "cardYours": "③ Yours",
+        "cardLegend": "Highlighted = text added compared with ①.",
+        "cardDrop": "Drop this request",
+        "request": "Original request: “{request}”"
       },
       "conflictStep": "Someone just edited the same place",
       "conflictLabel": "Places edited by someone else while waiting",
@@ -4493,6 +4564,13 @@
         "cancelCr": "Cancel {crId}",
         "answer": "No, send it as my answer",
         "dismiss": "Let me answer again"
+      },
+      "rejectNote": {
+        "title": "Why drop it? (optional)",
+        "placeholder": "For example: this part is unrelated to the request",
+        "hint": "Reviewers can read this note. You can leave it empty.",
+        "cancel": "Cancel",
+        "confirm": "Drop proposal"
       }
     },
     "crDocView": {
@@ -4555,12 +4633,6 @@
       "readyText": "Every location has a conclusion and passed the check. Confirm to write to the shared draft now; mark any location you do not want changed as “not related” first.",
       "readyButton": "Confirm & write to draft",
       "readyBusy": "Writing…",
-      "noGroupsText": "There are no change groups to review - every location was concluded as \"unrelated\". Revise the CR to re-conclude each location, or close the CR.",
-      "allRejectedText": "Every group was rejected. Revise the CR (re-lock the elements, AI proposes again) or close the CR.",
-      "closeCr": "Close CR",
-      "reviseButton": "Revise CR",
-      "reviseBusy": "Re-locking…",
-      "reviewText": "Legacy change request: approve or reject each group. When the last group is decided and at least one is approved ⇒ the changes are written to the draft.",
       "writtenText": "Written to the draft (version {version}) - download the marked-up copy (Track Changes + comments, author {crId}) under Versions; submit the whole package to the Lead under Change package.",
       "writtenNewText": "Written to a new version - download the marked-up copy (Track Changes + comments, author {crId}) under Versions.",
       "releasedText": "Released in an official version (version {version}) - download the clean or marked-up copy (author {crId}) under Versions.",
@@ -4580,9 +4652,7 @@
       "errorClose": "Dismiss error",
       "missingInfoAria": "Missing information",
       "missingInfoTitle": "Some information is missing - AI will make assumptions and flag them on each proposal for the reviewer to confirm:",
-      "closeTitle": "Close change request",
       "cancelTitle": "Cancel change request",
-      "closeDescription": "Every group was rejected. Closing the CR unlocks all blocks and moves the CR to rejected.",
       "cancelDescription": "Cancelling unlocks every block the CR holds. Nothing is written to the document.",
       "heldByOther": "This change request belongs to {who} and is at “{status}” - the proposal stays with them; only they can answer, accept and confirm it. You can only view it here; to change something else, type your own edit in the chat to open a new change request.",
       "inChatText": "This change request is at “{status}”. Everything (answering questions, accepting, typing how to change, confirming) happens in the chat on the left - this view is read-only.",
@@ -4632,6 +4702,9 @@
       },
       "loading": "Loading change requests",
       "empty": "No change requests here yet.",
+      "retry": "Retry",
+      "emptyHint": "To change the document, type your request in the chat and choose \"Edit document\" - a change request is created from it.",
+      "backToChat": "Back to chat",
       "paused": "Paused",
       "writtenTo": " · written to version {version}",
       "needsReview": {
@@ -4665,10 +4738,13 @@
       "paste": "+ Paste text",
       "reading": "Reading document…",
       "attach": "+ Attach file",
+      "pasteLink": "Paste text",
+      "attachLink": "Attach file",
+      "asEvidence": "as evidence, you still need to pick an answer",
       "fileAria": "Choose a supporting document file",
       "accept": ".docx, .pdf, .txt, .md or an image (images cost 1 credit for AI to read)",
       "assumptionsAria": "Assumptions to confirm",
-      "assumptionsTitle": "⚠ Assumptions to confirm - not stated in the documents or answers:"
+      "assumptionsTitle": "Assumptions to confirm - not stated in the documents or answers:"
     },
     "crPrefill": {
       "title": "Want to edit the document? Create a change request",
@@ -4734,38 +4810,31 @@
       }
     },
     "clarify": {
-      "round": "Round {round}",
-      "unknown": "Unknown - AI will make an assumption",
       "aria": "Answer the clarifying questions",
-      "need": "AI needs more information before locating and writing the content (round {round}/{max}):",
-      "needConfirm": "The change request conflicts with what the document says now - choose how to handle it before going on (round {round}):",
-      "hint": "Pick a suggestion or type your own answer. If you don't know, click “Skip” - AI will make an assumption and flag it for the reviewer to confirm."
+      "needChoose": "AI needs you to choose",
+      "questionOf": "Question {i}/{n}",
+      "optionsAria": "Options",
+      "other": "Other...",
+      "otherAria": "Other answer",
+      "otherPlaceholder": "Type your answer",
+      "fromAttachedOption": "Follow the document just attached",
+      "fromAttached": "Follow the document just attached: {name}",
+      "attached": "Added:",
+      "removeAttached": "Remove document {name}",
+      "skip": "Skip",
+      "next": "Next",
+      "submit": "Send answers",
+      "skipped": "Skipped",
+      "keptBlank": "Keep as it is",
+      "afterNote": "Once you answer, AI finds the places to change and writes the proposals. For any question you skip, AI records an assumption for the reviewer to confirm."
     },
     "reasonDialog": {
       "reasonAria": "Reason",
       "placeholder": "Reason (at least {min} characters)",
-      "back": "Back",
-      "busy": "Processing…"
+      "back": "Back"
     },
     "changeGroups": {
-      "title": "Change groups ({count})",
-      "decision": {
-        "pending": "Pending review",
-        "approved": "Approved",
-        "rejected": "Rejected"
-      },
-      "aria": "Group {id}",
-      "assumed": "This group has {count, plural, one {# assumption} other {# assumptions}} made by AI - confirm with the requester before approving, or state it in the reason.",
-      "reason": "Reason: {reason} · ",
-      "approveAria": "Reason for approving {id}",
-      "rejectAria": "Reason for rejecting {id}",
-      "approvePlaceholder": "Reason for approving (at least {min} characters)",
-      "rejectPlaceholder": "Reason for rejecting (at least {min} characters)",
-      "cancel": "Cancel",
-      "confirmApprove": "Confirm approval",
-      "confirmReject": "Confirm rejection",
-      "reject": "Reject",
-      "approve": "Approve"
+      "title": "Recorded changes ({count})"
     },
     "fieldChanges": {
       "none": "No fields changed.",
@@ -4787,7 +4856,7 @@
       "title": "Original figure - {kinds}",
       "titleFallback": "Original figure of the document",
       "aria": "Replace original figure",
-      "replace": "🖼 Replace the original figure with a diagram FlintFlow redraws from the new data",
+      "replace": "Replace the original figure with a diagram FlintFlow redraws from the new data",
       "caption": " (“{caption}”)",
       "decline": "Not accepting ⇒ your original figure is kept; the document gets a yellow flag “Original figure out of date”.",
       "group": {
@@ -5056,9 +5125,9 @@
         "original_diagram_stale": "Original diagram out of sync with data",
         "accepted_as_is": "Accepted as is",
         "goal_not_covered": "Goal not covered",
-      "feature_no_goal": "Feature serves no goal",
-      "goal_no_kpi": "Goal has no KPI",
-      "domain_gap": "Common domain function missing",
+        "feature_no_goal": "Feature serves no goal",
+        "goal_no_kpi": "Goal has no KPI",
+        "domain_gap": "Common domain function missing",
         "cr_consistency": "Inconsistent after the edit",
         "unconcluded": "No conclusion yet",
         "element_missing": "Item no longer in the document",
@@ -5292,7 +5361,7 @@
       "codes": {
         "INSUFFICIENT_CREDIT": "Not enough credit for this AI step - top up and try again.",
         "SPINE_VERSION_CONFLICT": "The data was just changed in another session - reloaded, please try again.",
-        "PROJECT_MODE_MISMATCH": "This project is not an SRS upload project (mode 1).",
+        "PROJECT_MODE_MISMATCH": "This project is not an SRS upload project.",
         "IMPORT_STAMP_FOREIGN_PROJECT": "This file was exported from another project - it cannot be imported into this one.",
         "IMPORT_NEEDS_LATEST_CONFIRM": "Please confirm this is the latest version first.",
         "CR_REQUIRES_BASELINE": "Finish the import (baseline 0.1) before creating a change request.",
@@ -5374,6 +5443,9 @@
       "blockedFlagsAria": "Blocking red flags",
       "blockedFlagsMore": "+{count} more red flags - see the flag list above.",
       "createCr": "Create CR",
+      "retry": "Retry",
+      "confirmSubmitQuestion": "Send the whole package of {count, plural, one {# change} other {# changes}} to the Lead for review? The draft is locked (no new change request can be created or confirmed) until the Lead approves the package or requests changes.",
+      "confirmSubmit": "Confirm and send",
       "submit": "Submit whole package to Lead",
       "resubmit": "Resubmit to Lead",
       "sending": "Sending…",
@@ -5603,6 +5675,8 @@
       "summarize": "Read with AI",
       "summarizing": "Reading…",
       "summarizeFailed": "Could not read the document",
+      "confirmDelete": "Delete \"{name}\" from the project? This cannot be undone.",
+      "confirmDeleteAria": "Confirm document deletion",
       "confirmSummarizeAria": "Confirm credits before the AI reads the document",
       "confirmSummarize": "The AI reads and summarizes this document for ~{credits} credits. Run?"
     },
@@ -5684,6 +5758,11 @@
       "appliedNote": "The document now follows template {name} (version {version}).",
       "changeAgain": "Choose another template",
       "cancelMigration": "Cancel template change",
+      "cancelConfirm": {
+        "title": "Cancel this template change?",
+        "body": "The choices you made in this template change will be lost. The document stays as it is now.",
+        "keep": "Continue template change"
+      },
       "banner": {
         "aria": "Template has a new version",
         "message": "«{name}» has version {version} (this project follows version {current}).",
@@ -5777,12 +5856,12 @@
         "confirmQuestion": "Undoing returns the template, base file, language and content to the state before this template change. Continue?",
         "keep": "Do not undo",
         "confirm": "Undo",
-        "blocked": "Changes were written after the template change, so it cannot be undone. Use Change template to go back to the previous template; every written change request is kept.",
+        "blocked": "Changes were written after the template change, so it cannot be undone. To go back to the previous template, switch to it. Every written change request is kept.",
         "reason": {
           "not_latest": "Only the latest template change can be undone.",
           "migration_open": "Another template change is still in progress, so this one cannot be undone yet.",
           "running": "The template change is running and cannot be undone yet.",
-          "has_later_changes": "Changes were written after the template change, so it cannot be undone. Use Change template to go back to the previous template; every written change request is kept."
+          "has_later_changes": "Changes were written after the template change, so it cannot be undone. To go back to the previous template, switch to it. Every written change request is kept."
         }
       },
       "revertingElsewhere": "This template change is being undone. Wait for it to finish, then reload.",
@@ -5818,9 +5897,9 @@
         "editedTitle": "Edited since the last change ({count})",
         "editedMeta": "{count} edits",
         "keep": "Keep",
-        "discard": "Discard",
+        "discard": "Revert",
         "keepAll": "Keep all",
-        "discardAll": "Discard all",
+        "discardAll": "Revert all",
         "undecided": "{count} items to confirm",
         "continue": "Continue",
         "split": "Split section",
@@ -5856,7 +5935,7 @@
         "best_fit_distribute": "The requirements in this section fit different sections of the new template",
         "same_data": "“{target}” already prints this data, merged in so it is not printed twice",
         "kept_for_data": "No section of the new template fits and this section has data, so it is kept as its own section",
-        "needs_ai": "Fits “{target}” best, but moving it there needs AI (uses credits), so it is not preselected — pick it if you want, otherwise it stays its own section",
+        "needs_ai": "Fits “{target}” best, but moving it there needs AI (uses credits), so it is not preselected - pick it if you want, otherwise it stays its own section",
         "partial_slot": "“{target}” covers only part of this section. Keeping the pair prints the whole section under “{target}”; pick another place below if you prefer"
       },
       "consequence": {

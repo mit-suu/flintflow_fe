@@ -44,9 +44,10 @@ export default function SiteHeader() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-50 flex justify-center px-4 pt-4 sm:px-6 sm:pt-5">
-      <div className="flex w-full max-w-[1120px] items-center gap-3 rounded-full bg-surface-container-lowest/90 py-2.5 pl-7 pr-2.5 shadow-[0_1px_2px_rgba(25,24,23,0.04),0_10px_30px_rgba(25,24,23,0.07)] backdrop-blur-lg">
-        <Logo variant="wordmark" sizeClassName="h-[18px] w-auto" theme="light" href="/" className="mr-4" />
+    <header className="sticky top-0 z-50 flex justify-center px-3 pt-3 sm:px-6 sm:pt-5">
+      <div className="flex w-full max-w-[1120px] items-center gap-2 rounded-full bg-surface-container-lowest/90 py-2 pl-3 pr-2 max-[359px]:gap-1 max-[359px]:pl-2.5 shadow-[0_1px_2px_rgba(25,24,23,0.04),0_10px_30px_rgba(25,24,23,0.07)] backdrop-blur-lg sm:gap-3 sm:py-2.5 sm:pl-7 sm:pr-2.5">
+        <Logo variant="icon" sizeClassName="size-7" theme="light" href="/" className="sm:hidden" />
+        <Logo variant="wordmark" sizeClassName="h-[18px] w-auto" theme="light" href="/" className="mr-4 hidden sm:block" />
         <nav aria-label={t("a11y.mainNav")} className="mx-auto hidden items-center gap-0.5 rounded-full bg-surface-sidebar p-1 md:flex">
           {NAV_LINKS.map((link) => {
             const current = link.href === active;
@@ -66,20 +67,21 @@ export default function SiteHeader() {
             );
           })}
         </nav>
-        <div className="ml-auto flex items-center gap-1.5 md:ml-0">
+        <div className="ml-auto flex items-center gap-1 max-[359px]:gap-0.5 sm:gap-1.5 md:ml-0">
           <LocaleSwitcher />
           <Link
             href="/login"
-            className="hidden rounded-full px-4 py-2.5 text-[13px] font-bold text-on-surface transition-colors hover:bg-surface-sidebar sm:inline-flex"
+            className="inline-flex whitespace-nowrap rounded-full px-2 py-2.5 max-[359px]:px-1.5 text-[13px] font-bold text-on-surface transition-colors hover:bg-surface-sidebar sm:px-4"
           >
             {t("header.login")}
           </Link>
           <Link
             href="/register"
-            className="inline-flex items-center gap-1.5 rounded-full bg-primary py-2.5 pl-5 pr-4 text-[13px] font-bold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 py-2.5 max-[359px]:px-3 text-[13px] sm:pl-5 sm:pr-4 font-bold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
-            {t("header.tryFree")}
-            <ArrowRight className="size-3.5" />
+            <span className="sm:hidden">{t("header.tryFreeShort")}</span>
+            <span className="hidden sm:inline">{t("header.tryFree")}</span>
+            <ArrowRight className="hidden size-3.5 sm:block" />
           </Link>
         </div>
       </div>

@@ -29,6 +29,13 @@ describe("TemplateUpdateBanner", () => {
     fetchSpy.mockRestore();
   });
 
+  it("có lý do chặn (bản nháp chờ duyệt) ⇒ ẩn nút cập nhật, hiện lý do, vẫn còn Để sau", () => {
+    renderWithIntl(<TemplateUpdateBanner projectId="p1" update={update} canEdit onUpdate={() => {}} blockedReason="Bản nháp đang chờ Lead duyệt" />);
+    expect(screen.queryByRole("button", { name: "Xem bản mới" })).not.toBeInTheDocument();
+    expect(screen.getByText("Bản nháp đang chờ Lead duyệt")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Để sau" })).toBeInTheDocument();
+  });
+
   it("không hiện cho người không sửa được hoặc khi không có bản mới", () => {
     const { container, rerender } = renderWithIntl(<TemplateUpdateBanner projectId="p1" update={update} canEdit={false} onUpdate={() => {}} />);
     expect(container).toBeEmptyDOMElement();

@@ -51,7 +51,7 @@ describe("useNotificationText (T25)", () => {
       body: "2 dự án đang theo bản cũ. Mở dự án để cập nhật sang mẫu mới hoặc để sau.",
     });
     expect(textIn("en")(published).title).toBe("The organization template has version 2");
-    expect(textIn("en")(note("skeleton_headings_pending", { pending: 3 })).title).toBe("3 sections awaiting review for the skeleton template");
+    expect(textIn("en")(note("skeleton_headings_pending", { pending: 3 })).title).toBe("3 sections awaiting review for the template saved from a project");
     expect(textIn("vi")(note("template_version_published", null))).toEqual({ title: "Tiêu đề đã lưu", body: "Nội dung đã lưu" });
   });
 

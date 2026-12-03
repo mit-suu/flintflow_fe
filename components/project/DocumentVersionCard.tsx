@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
 import type { DocumentUploadChoice, DocumentVersionCandidate } from "@/types/document";
 
@@ -25,7 +26,7 @@ export default function DocumentVersionCard({ fileName, candidates, onChoose, bu
   const why = (c: DocumentVersionCandidate) => (c.reason === "same_name" ? t("sameName") : t("similar", { percent: Math.round(c.similarity * 100) }));
 
   return (
-    <section role="dialog" aria-label={t("aria")} className="rounded-control border border-outline-variant bg-surface-container-lowest p-4 flex flex-col gap-3">
+    <section role="dialog" aria-label={t("aria")} className="rounded-card bg-surface-container-low p-4 flex flex-col gap-3">
       <div className="flex items-start gap-2">
         <Icon name="file" size={20} />
         <div className="flex-1 min-w-0">
@@ -50,20 +51,15 @@ export default function DocumentVersionCard({ fileName, candidates, onChoose, bu
         </fieldset>
       )}
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={() => onChoose(null)} disabled={busy} className="px-3 py-1.5 rounded-full text-body font-bold text-on-surface-muted cursor-pointer disabled:opacity-50">
+        <Button size="sm" variant="ghost" onClick={() => onChoose(null)} disabled={busy}>
           {t("skip")}
-        </button>
-        <button type="button" onClick={() => onChoose({ keepBoth: true })} disabled={busy} className="px-3 py-1.5 rounded-full text-body font-bold border border-outline-variant text-on-surface cursor-pointer disabled:opacity-50">
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => onChoose({ keepBoth: true })} disabled={busy}>
           {t("keepBoth")}
-        </button>
-        <button
-          type="button"
-          onClick={() => onChoose({ replaceDocumentId: selected })}
-          disabled={busy || !selected}
-          className="px-3 py-1.5 rounded-full text-body font-bold btn-gradient-primary text-white cursor-pointer disabled:opacity-50"
-        >
+        </Button>
+        <Button size="sm" onClick={() => onChoose({ replaceDocumentId: selected })} disabled={busy || !selected}>
           {t("replace")}
-        </button>
+        </Button>
       </div>
     </section>
   );

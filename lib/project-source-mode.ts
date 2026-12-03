@@ -36,7 +36,7 @@ export const SOURCE_MODE_OPTIONS = [
     // BE vẫn là `fpt` (mẫu SRS gốc của FPT); với người dùng đây là mẫu chuẩn FlintFlow
     value: "fpt",
     key: "fpt",
-    icon: "sparkle",
+    icon: "pencil",
     tone: "primary",
   },
 ] as const satisfies readonly SourceModeOption[];

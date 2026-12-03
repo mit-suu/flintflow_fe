@@ -64,7 +64,7 @@ export const makeHandlers = (): MockHandlers => ({
   postChatLine: vi.fn(),
   showSection: vi.fn(),
   isLocked: vi.fn().mockReturnValue(false),
-  createCrFromFlags: vi.fn().mockResolvedValue("CR-001"),
+  createCrFromFlags: vi.fn().mockReturnValue(true),
 });
 
 interface HarnessProps {

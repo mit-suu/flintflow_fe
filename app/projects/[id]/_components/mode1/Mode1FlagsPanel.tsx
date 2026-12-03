@@ -70,7 +70,7 @@ export default function Mode1FlagsPanel({ projectId, flags, readOnly = false, on
         type="button"
         disabled={redrawing.size > 0}
         onClick={() => void redraw([f])}
-        className="ml-auto text-caption font-bold text-[#6A62C4] hover:underline shrink-0 cursor-pointer disabled:opacity-50"
+        className="ml-auto text-caption font-bold text-primary hover:underline shrink-0 cursor-pointer disabled:opacity-50"
       >
         {redrawing.has(f.id) ? tf("redrawing") : tf("redraw")}
       </button>
@@ -79,7 +79,7 @@ export default function Mode1FlagsPanel({ projectId, flags, readOnly = false, on
     readOnly ? null : (
       <Link
         href={flagCrHref(f)}
-        className={`${canRedraw && isRedrawable(f) ? "" : "ml-auto "}text-caption font-bold text-[#6A62C4] hover:underline shrink-0`}
+        className={`${canRedraw && isRedrawable(f) ? "" : "ml-auto "}text-caption font-bold text-primary hover:underline shrink-0`}
       >
         {t("createCr")}
       </Link>
@@ -107,31 +107,31 @@ export default function Mode1FlagsPanel({ projectId, flags, readOnly = false, on
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-caption text-[#8A867E] leading-relaxed">{t("intro")}</p>
+      <p className="text-caption text-on-surface-muted leading-relaxed">{t("intro")}</p>
 
       <section className="flex flex-col gap-2" aria-label={t("redAria")}>
         <div className="flex items-center justify-between gap-2">
-          <h4 className="text-body font-extrabold text-[#191817]">{t("redTitle", { count: red.length })}</h4>
+          <h4 className="text-body font-extrabold text-on-surface">{t("redTitle", { count: red.length })}</h4>
           {canRedraw && redrawable.length > 1 && (
             <button
               type="button"
               disabled={redrawing.size > 0}
               onClick={() => void redraw(redrawable)}
-              className="text-caption font-bold text-[#6A62C4] hover:underline cursor-pointer disabled:opacity-50"
+              className="text-caption font-bold text-primary hover:underline cursor-pointer disabled:opacity-50"
             >
               {redrawing.size > 0 ? tf("redrawing") : tf("redrawAll")}
             </button>
           )}
         </div>
         {red.length === 0 ? (
-          <p className="text-body text-[#1F7A45]">{t("noRed")}</p>
+          <p className="text-body text-success">{t("noRed")}</p>
         ) : (
           <ul className="flex flex-col gap-1.5">
             {red.map((f) => (
-              <li key={f.id} {...cardProps(f, "flex flex-col gap-1 bg-[#FDEDED] border border-[#F2CACA] rounded-[10px] px-2.5 py-1.5")}>
+              <li key={f.id} {...cardProps(f, "flex flex-col gap-1 bg-error-container rounded-control px-2.5 py-1.5")}>
                 {message(f)}
                 <span className="flex items-center gap-2">
-                  <span className="text-caption text-[#8A4141]" title={f.rule_id}>
+                  <span className="text-caption text-on-error-container" title={f.rule_id}>
                     {L.ruleLabel(f.rule_id)}
                   </span>
                   {redrawButton(f)}
@@ -142,7 +142,7 @@ export default function Mode1FlagsPanel({ projectId, flags, readOnly = false, on
           </ul>
         )}
         {redrawLines().length > 0 && (
-          <div role="status" className="rounded-[10px] bg-[#FDEDED] px-2.5 py-1.5 text-caption text-[#8A4141] flex flex-col gap-0.5">
+          <div role="status" className="rounded-control bg-error-container px-2.5 py-1.5 text-caption text-on-error-container flex flex-col gap-0.5">
             {redrawLines().map((line) => (
               <p key={line}>{line}</p>
             ))}
@@ -152,10 +152,10 @@ export default function Mode1FlagsPanel({ projectId, flags, readOnly = false, on
 
       {emptyTemplate.length > 0 && (
         <section className="flex flex-col gap-2" aria-label={t("emptyTemplateAria")}>
-          <h4 className="text-body font-extrabold text-[#191817]">{t("emptyTemplateTitle", { count: emptyTemplate.length })}</h4>
+          <h4 className="text-body font-extrabold text-on-surface">{t("emptyTemplateTitle", { count: emptyTemplate.length })}</h4>
           <ul className="flex flex-col gap-1.5">
             {emptyTemplate.map((f) => (
-              <li key={f.id} {...cardProps(f, "flex flex-col gap-1 bg-accent-gold-soft border border-accent-gold-border rounded-[10px] px-2.5 py-1.5")}>
+              <li key={f.id} {...cardProps(f, "flex flex-col gap-1 bg-accent-gold-soft rounded-control px-2.5 py-1.5")}>
                 {message(f)}
                 <span className="flex items-center gap-2">
                   <span className="text-caption text-accent-gold-text" title={f.rule_id}>
@@ -169,7 +169,7 @@ export default function Mode1FlagsPanel({ projectId, flags, readOnly = false, on
         </section>
       )}
 
-      {yellow.length > 0 && <p className="text-caption text-[#8A6D1F]">{t("yellowNote", { count: yellow.length })}</p>}
+      {yellow.length > 0 && <p className="text-caption text-accent-gold-text">{t("yellowNote", { count: yellow.length })}</p>}
     </div>
   );
 }

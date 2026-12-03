@@ -40,6 +40,12 @@ describe("CreditGateCard (FLF-332 - cổng cứng xác nhận credit)", () => {
     expect(screen.getByRole("link", { name: "Nạp thêm" })).toHaveAttribute("href", "/home/billing");
   });
 
+  it("Analyst (canTopUp=false) ⇒ không có link nạp, có dòng nhờ Lead", () => {
+    renderWithIntl(<CreditGateCard {...base} available={10} canTopUp={false} onRun={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.queryByRole("link", { name: "Nạp thêm" })).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("Nhờ Lead nạp thêm credit");
+  });
+
   it("không biết số dư ⇒ không hiện dòng khả dụng, không cảnh báo", () => {
     renderWithIntl(<CreditGateCard {...base} available={null} onRun={vi.fn()} onCancel={vi.fn()} />);
     expect(screen.queryByText(/Khả dụng/)).toBeNull();

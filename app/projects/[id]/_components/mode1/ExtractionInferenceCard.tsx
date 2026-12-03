@@ -21,7 +21,7 @@ const List = ({ title, items, tone }: { title: string; items: string[]; tone: st
   items.length ? (
     <div className="flex flex-col gap-0.5">
       <span className={`text-caption font-bold ${tone}`}>{title}</span>
-      <ul className="list-disc pl-4 text-caption text-[#4B4842]">
+      <ul className="list-disc pl-4 text-caption text-on-surface-medium">
         {items.map((x) => (
           <li key={x}>{x}</li>
         ))}
@@ -39,45 +39,45 @@ export default function ExtractionInferenceCard({ itemId, inference, chosen, onC
   const optionBody = (o: ExtractionOption, i: number) => (
     <div className="flex-1 min-w-0 flex flex-col gap-1">
       <span className="flex flex-wrap items-center gap-2">
-        <span className="text-body font-bold text-[#191817]">{o.label}</span>
-        {inference.recommended === i && <span className="px-2 py-0.5 rounded-full text-caption font-bold bg-[#E9F7EE] text-[#1F7A45]">{t("recommended")}</span>}
+        <span className="text-body font-bold text-on-surface">{o.label}</span>
+        {inference.recommended === i && <span className="px-2 py-0.5 rounded-full text-caption font-bold bg-success-soft text-success">{t("recommended")}</span>}
       </span>
-      {o.description && <span className="text-caption text-[#4B4842]">{o.description}</span>}
+      {o.description && <span className="text-caption text-on-surface-medium">{o.description}</span>}
       <div className="grid gap-1.5 sm:grid-cols-3">
-        <List title={t("pros")} items={o.pros} tone="text-[#1F7A45]" />
-        <List title={t("cons")} items={o.cons} tone="text-[#B03030]" />
-        <List title={t("risks")} items={o.risks} tone="text-[#8A6D1F]" />
+        <List title={t("pros")} items={o.pros} tone="text-success" />
+        <List title={t("cons")} items={o.cons} tone="text-error" />
+        <List title={t("risks")} items={o.risks} tone="text-accent-gold-text" />
       </div>
     </div>
   );
 
   return (
-    <div className="rounded-[10px] bg-[#F6F5F2] border border-[#ECEAE5] p-2.5 flex flex-col gap-2">
+    <div className="rounded-control bg-surface-container-low p-2.5 flex flex-col gap-2">
       <div className="flex flex-col gap-0.5">
-        <span className="text-caption font-bold text-[#4B4842]">{t("symptom")}</span>
-        <p className="text-body text-[#191817]">{inference.symptom}</p>
-        <p className="text-caption text-[#8A867E] italic">
+        <span className="text-caption font-bold text-on-surface-medium">{t("symptom")}</span>
+        <p className="text-body text-on-surface">{inference.symptom}</p>
+        <p className="text-caption text-on-surface-muted italic">
           “{inference.symptom_quote}” - {source}
         </p>
       </div>
       {inference.root_cause && (
-        <p className="text-caption text-[#4B4842]">
+        <p className="text-caption text-on-surface-medium">
           <span className="font-bold">{t("rootCause")}:</span> {inference.root_cause}
         </p>
       )}
       {inference.rationale && (
-        <p className="text-caption text-[#4B4842]">
+        <p className="text-caption text-on-surface-medium">
           <span className="font-bold">{t("rationale")}:</span> {inference.rationale}
         </p>
       )}
-      {inference.serves_goal && <p className="text-caption text-[#554DB0]">{t("servesGoal", { goal: inference.serves_goal })}</p>}
+      {inference.serves_goal && <p className="text-caption text-primary-hover">{t("servesGoal", { goal: inference.serves_goal })}</p>}
 
       {readOnly ? (
-        chosen !== null && inference.options[chosen] ? <p className="text-caption font-bold text-[#191817]">{t("chosen", { label: inference.options[chosen].label })}</p> : null
+        chosen !== null && inference.options[chosen] ? <p className="text-caption font-bold text-on-surface">{t("chosen", { label: inference.options[chosen].label })}</p> : null
       ) : (
         <div role="radiogroup" aria-label={t("optionsAria", { id: itemId })} className="flex flex-col gap-1.5">
           {inference.options.map((o, i) => (
-            <label key={`${itemId}-${i}`} className={`flex items-start gap-2 rounded-[8px] border bg-white px-2.5 py-2 cursor-pointer ${chosen === i ? "border-[#191817]" : "border-[#ECEAE5]"}`}>
+            <label key={`${itemId}-${i}`} className={`flex items-start gap-2 rounded-control px-2.5 py-2 cursor-pointer ${chosen === i ? "bg-primary-soft" : "bg-surface-container-lowest"}`}>
               <input type="radio" name={`inference-${itemId}`} aria-label={o.label} checked={chosen === i} onChange={() => onChoose?.(i)} className="mt-1" />
               {optionBody(o, i)}
             </label>
@@ -85,9 +85,9 @@ export default function ExtractionInferenceCard({ itemId, inference, chosen, onC
         </div>
       )}
       {inference.recommended !== null && inference.recommendation_reason ? (
-        <p className="text-caption text-[#1F7A45]">{t("recommendationReason", { reason: inference.recommendation_reason })}</p>
+        <p className="text-caption text-success">{t("recommendationReason", { reason: inference.recommendation_reason })}</p>
       ) : (
-        !readOnly && <p className="text-caption text-[#8A867E]">{t("noRecommendation")}</p>
+        !readOnly && <p className="text-caption text-on-surface-muted">{t("noRecommendation")}</p>
       )}
     </div>
   );

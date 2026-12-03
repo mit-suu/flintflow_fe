@@ -507,7 +507,7 @@ export default function HomePage() {
       </Modal>
 
       <AddToFolderDialog folder={addTarget} folderIds={new Set(folderById.keys())} onClose={() => setAddTarget(null)} onAdded={reload} />
-      <ProjectActionDialogs target={actionTarget} onClose={() => setActionTarget(null)} onDone={reload} onCreditsSpent={reloadBalance} />
+      <ProjectActionDialogs target={actionTarget} onClose={() => setActionTarget(null)} onDone={reload} onCreditsSpent={reloadBalance} canTopUp={role === "lead"} />
       <FolderDialogs
         target={folderTarget}
         folders={folders}

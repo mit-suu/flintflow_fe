@@ -33,14 +33,14 @@ describe("UploadStep - kéo thả / chọn file .docx (UC-20, 1.1)", () => {
     const target = zone();
 
     fireEvent.dragOver(target);
-    expect(target.className).toContain("border-[#6A62C4] bg-[#F2F1FB]");
+    expect(target.className).toContain("border-primary bg-primary-soft");
     fireEvent.dragLeave(target);
-    expect(target.className).not.toContain("bg-[#F2F1FB]");
+    expect(target.className).not.toContain("bg-primary-soft");
 
     const file = docx("SRS_keo_tha.docx");
     drop(target, file);
     expect(onUpload).toHaveBeenCalledWith(file);
-    expect(target.className).not.toContain("bg-[#F2F1FB]");
+    expect(target.className).not.toContain("bg-primary-soft");
   });
 
   it("file lớn hơn 40 MB (kéo thả hoặc chọn) ⇒ báo lỗi nêu MB + cách nén ảnh, không gọi upload; chọn lại file hợp lệ thì xoá lỗi", () => {

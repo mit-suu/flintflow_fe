@@ -129,21 +129,21 @@ export default function VersionsPanel({
     <div className="flex flex-col gap-4">
       {!readOnly && (
       <section className="flex flex-col gap-2">
-        <h3 className="font-extrabold text-[#191817] text-body">{t("releaseTitle")}</h3>
-        <p className="text-body text-[#8A867E] leading-relaxed">{t("releaseHint")}</p>
+        <h3 className="font-extrabold text-on-surface text-body">{t("releaseTitle")}</h3>
+        <p className="text-body text-on-surface-muted leading-relaxed">{t("releaseHint")}</p>
         {confirming ? (
-          <div className="flex flex-col gap-2 bg-[#F2F1FB] border border-[#DCD8F0] rounded-[10px] p-3 text-body text-[#554DB0]">
+          <div className="flex flex-col gap-2 bg-primary-soft rounded-control p-3 text-body text-primary-hover">
             <p>{t("confirmQuestion", { version: latest?.version ?? "" })}</p>
-            {alreadyReleased && <p className="text-[#8A6D1F]">{t("alreadyReleased")}</p>}
+            {alreadyReleased && <p className="text-accent-gold-text">{t("alreadyReleased")}</p>}
             <div className="flex gap-2 justify-end">
-              <button type="button" onClick={() => setConfirming(false)} disabled={busy === "release"} className="px-3 py-1 rounded-[8px] border border-[#DCD8F0] bg-white font-semibold">
+              <button type="button" onClick={() => setConfirming(false)} disabled={busy === "release"} className="px-3 py-1 rounded-control bg-primary-soft font-semibold">
                 {t("cancel")}
               </button>
               <button
                 type="button"
                 onClick={() => void release()}
                 disabled={busy === "release"}
-                className="px-3 py-1 rounded-[8px] bg-[#6A62C4] text-white font-bold disabled:opacity-50"
+                className="px-3 py-1 rounded-control bg-primary text-on-primary font-bold disabled:opacity-50"
               >
                 {busy === "release" ? t("releasing") : t("confirmRelease")}
               </button>
@@ -155,14 +155,14 @@ export default function VersionsPanel({
             onClick={() => setConfirming(true)}
             disabled={releaseBlockedReason !== null}
             title={releaseBlockedReason ?? undefined}
-            className="px-4 py-2 rounded-[10px] btn-gradient-primary text-white text-body font-bold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            className="px-4 py-2 rounded-control bg-primary text-on-primary hover:bg-primary-hover text-body font-bold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
             {t("release")}
           </button>
         )}
-        {releaseBlockedReason && !confirming && <p className="text-body text-[#8A6D1F]">{releaseBlockedReason}</p>}
+        {releaseBlockedReason && !confirming && <p className="text-body text-accent-gold-text">{releaseBlockedReason}</p>}
         {error && (
-          <div role="alert" className="text-body text-[#B03030] bg-[#FDEDED] border border-[#F2CACA] rounded-[10px] px-3 py-2">
+          <div role="alert" className="text-body text-error bg-error-container rounded-control px-3 py-2">
             {error}
             {blockingFlags.length > 0 && (
               <ul className="list-disc pl-4 mt-1">
@@ -177,15 +177,15 @@ export default function VersionsPanel({
       )}
 
       <section className="flex flex-col gap-2">
-        <h3 className="font-extrabold text-[#191817] text-body">{t("listTitle")}</h3>
+        <h3 className="font-extrabold text-on-surface text-body">{t("listTitle")}</h3>
         {/* readOnly ẩn mục Release (nơi hiện lỗi) — lỗi tải vẫn phải thấy */}
         {readOnly && error && (
-          <div role="alert" className="text-body text-[#B03030] bg-[#FDEDED] border border-[#F2CACA] rounded-[10px] px-3 py-2">
+          <div role="alert" className="text-body text-error bg-error-container rounded-control px-3 py-2">
             {error}
           </div>
         )}
         {incomplete && (
-          <div role="alert" className="bg-accent-gold-soft border border-accent-gold-border rounded-control p-3 text-body text-accent-gold-text leading-relaxed flex flex-col items-start gap-1.5">
+          <div role="alert" className="bg-accent-gold-soft rounded-control p-3 text-body text-accent-gold-text leading-relaxed flex flex-col items-start gap-1.5">
             <span>
               {incomplete.count === null
                 ? incomplete.message
@@ -218,31 +218,31 @@ export default function VersionsPanel({
             return (
               <li
                 key={v.version}
-                className={`rounded-[12px] border px-3 py-2.5 flex flex-col gap-1.5 ${selected === v.version ? "border-[#6A62C4] bg-[#F2F1FB]" : "border-[#ECEAE5] bg-white"}`}
+                className={`rounded-control px-3 py-2.5 flex flex-col gap-1.5 ${selected === v.version ? "bg-primary-soft" : "bg-surface-container-low"}`}
               >
                 <div className="flex items-center gap-2">
                   {onSelect ? (
-                    <button type="button" onClick={() => onSelect(v.version)} className="font-extrabold text-[#191817] text-heading hover:underline" aria-label={t("viewVersion", { version: v.version })}>
+                    <button type="button" onClick={() => onSelect(v.version)} className="font-extrabold text-on-surface text-heading hover:underline" aria-label={t("viewVersion", { version: v.version })}>
                       {v.version}
                     </button>
                   ) : (
-                    <span className="font-extrabold text-[#191817] text-heading">{v.version}</span>
+                    <span className="font-extrabold text-on-surface text-heading">{v.version}</span>
                   )}
                   <span
                     className={`px-2 py-0.5 rounded-full text-caption font-bold ${
-                      release ? "bg-[#E9F7EE] text-[#1F7A45]" : v.kind === "imported" ? "bg-[#F0EEEA] text-[#4B4842]" : "bg-[#FBF4E4] text-[#8A6D1F]"
+                      release ? "bg-success-soft text-success" : v.kind === "imported" ? "bg-surface-container-high text-on-surface-medium" : "bg-accent-gold-soft text-accent-gold-text"
                     }`}
                   >
                     {/* FLF-318: dự án tạo SRS đã chốt — bản gốc 1.0 là bản Lead ký, không có file upload */}
                     {v.kind === "imported" && release && !v.has_original_file ? L.signedBaseline() : L.versionKind(v.kind)}
                   </span>
-                  <span className="ml-auto text-caption text-[#A8A49C]">{L.formatDateTime(v.created_at)}</span>
+                  <span className="ml-auto text-caption text-on-surface-subtle">{L.formatDateTime(v.created_at)}</span>
                 </div>
-                {v.system_change && <p className="text-caption text-[#6B6862] leading-relaxed">{L.humanizeText(v.system_change.summary)}</p>}
+                {v.system_change && <p className="text-caption text-on-surface-variant leading-relaxed">{L.humanizeText(v.system_change.summary)}</p>}
                 {v.cr_ids.length > 0 && (
                   <div className="flex flex-wrap gap-1 text-caption">
                     {v.cr_ids.map((id) => (
-                      <Link key={id} href={crHref(projectId, id)} scroll={false} className="px-1.5 py-0.5 rounded bg-[#F0EEEA] text-[#4B4842] font-semibold hover:bg-[#E4E1DC]">
+                      <Link key={id} href={crHref(projectId, id)} scroll={false} className="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-medium font-semibold hover:bg-outline">
                         {id}
                       </Link>
                     ))}
@@ -253,7 +253,7 @@ export default function VersionsPanel({
                     type="button"
                     onClick={() => void download(v.version, "auto")}
                     disabled={busy !== null}
-                    className="px-2.5 py-1 rounded-[8px] border border-[#E4E1DC] bg-white text-body font-bold text-[#191817] hover:bg-[#FAF9F7] disabled:opacity-50"
+                    className="px-2.5 py-1 rounded-control bg-surface-container-high text-body font-bold text-on-surface hover:bg-surface-container-highest disabled:opacity-50"
                   >
                     {busy === `download:${v.version}:auto:docx`
                       ? t("downloading")
@@ -271,7 +271,7 @@ export default function VersionsPanel({
                     onClick={() => void download(v.version, "auto", "pdf")}
                     disabled={busy !== null}
                     title={t("downloadPdfTitle")}
-                    className="px-2.5 py-1 rounded-[8px] border border-[#E4E1DC] bg-white text-body font-semibold text-[#6B6862] hover:bg-[#FAF9F7] disabled:opacity-50"
+                    className="px-2.5 py-1 rounded-control bg-surface-container-high text-body font-semibold text-on-surface-variant hover:bg-surface-container-highest disabled:opacity-50"
                   >
                     {busy === `download:${v.version}:auto:pdf` ? t("creatingPdf") : t("downloadPdf")}
                   </button>
@@ -282,7 +282,7 @@ export default function VersionsPanel({
                       onClick={() => void download(v.version, "auto", "docx", otherLanguage)}
                       disabled={busy !== null}
                       title={t("downloadInLanguageTitle", { language: tLanguage(otherLanguage) })}
-                      className="px-2.5 py-1 rounded-[8px] border border-[#E4E1DC] bg-white text-body font-semibold text-[#6B6862] hover:bg-[#FAF9F7] disabled:opacity-50"
+                      className="px-2.5 py-1 rounded-control bg-surface-container-high text-body font-semibold text-on-surface-variant hover:bg-surface-container-highest disabled:opacity-50"
                     >
                       {busy === `download:${v.version}:auto:docx:${otherLanguage}` ? t("downloading") : t("downloadInLanguage", { language: tLanguage(otherLanguage) })}
                     </button>
@@ -293,14 +293,14 @@ export default function VersionsPanel({
                       onClick={() => void download(v.version, "original")}
                       disabled={busy !== null}
                       title={t("originalFileTitle")}
-                      className="px-2.5 py-1 rounded-[8px] border border-[#E4E1DC] bg-white text-body font-semibold text-[#6B6862] hover:bg-[#FAF9F7] disabled:opacity-50"
+                      className="px-2.5 py-1 rounded-control bg-surface-container-high text-body font-semibold text-on-surface-variant hover:bg-surface-container-highest disabled:opacity-50"
                     >
                       {busy === `download:${v.version}:original:docx` ? t("downloading") : t("downloadOriginalFile")}
                     </button>
                   )}
                   {/* BPMN 3.14 (mode 1 v3): bản có đánh dấu của CR — Track Changes + comment, tác giả là mã CR */}
                   {!v.has_tracked_file && v.tracked_unavailable_reason && (
-                    <span role="note" className="text-caption text-[#8A867E]">
+                    <span role="note" className="text-caption text-on-surface-muted">
                       {t(`trackedUnavailable.${v.tracked_unavailable_reason}`)}
                     </span>
                   )}
@@ -316,7 +316,7 @@ export default function VersionsPanel({
                           ? t("trackedTitle", { base: trackedBase, authors: v.cr_ids.join(", ") })
                           : t("trackedTitlePrevious", { authors: v.cr_ids.join(", ") })
                       }
-                      className="px-2.5 py-1 rounded-[8px] border border-[#DCD8F0] bg-[#F2F1FB] text-body font-bold text-[#554DB0] hover:bg-[#E8E6F7] disabled:opacity-50"
+                      className="px-2.5 py-1 rounded-control bg-primary-soft text-body font-bold text-primary-hover hover:bg-primary-fixed disabled:opacity-50"
                     >
                       {busy === `download:${v.version}:tracked:docx` ? t("downloading") : t("downloadTracked")}
                     </button>

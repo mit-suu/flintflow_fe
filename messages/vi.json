@@ -146,7 +146,8 @@
     },
     "header": {
       "login": "Đăng nhập",
-      "tryFree": "Dùng thử miễn phí"
+      "tryFree": "Dùng thử miễn phí",
+      "tryFreeShort": "Dùng thử"
     },
     "hero": {
       "eyebrow": "AI Business Analyst",
@@ -156,8 +157,8 @@
       "primaryCta": "Bắt đầu miễn phí",
       "secondaryCta": "Xem workspace",
       "facts": {
-        "modes": "3 cách bắt đầu một dự án",
-        "phases": "12 giai đoạn, bước nào cũng do bạn duyệt",
+        "modes": "4 cách bắt đầu một dự án",
+        "phases": "12 giai đoạn, duyệt ở mức bạn chọn",
         "export": "Xuất .docx theo đúng mẫu"
       }
     },
@@ -215,6 +216,7 @@
     "modes": {
       "eyebrow": "Cách bắt đầu",
       "title": "Bắt đầu từ chỗ bạn đang có.",
+      "subline": "Bạn chỉ cần thả file vào đúng ô. FlintFlow tự nhận ra dự án sẽ đi theo cách nào.",
       "items": {
         "fpt": {
           "title": "Tạo mới theo mẫu chuẩn FlintFlow",
@@ -231,6 +233,14 @@
           "tags": {
             "sections": "Chỉ section mẫu cần",
             "inPlace": "Điền vào file gốc"
+          }
+        },
+        "unfinished": {
+          "title": "Hoàn thiện SRS dang dở",
+          "body": "Thả file SRS còn thiếu phần rồi bật tuỳ chọn bổ sung theo mẫu chuẩn FlintFlow. FlintFlow soạn các mục còn thiếu vào chính file đó, giữ kiểu trình bày của bạn.",
+          "tags": {
+            "missing": "Chỉ soạn phần thiếu",
+            "keepStyle": "Giữ kiểu trình bày"
           }
         },
         "existing": {
@@ -287,7 +297,8 @@
           "cta": "Bắt đầu miễn phí",
           "features": {
             "credits": "{count, number} credit mỗi tháng",
-            "modes": "Đủ cả ba cách bắt đầu dự án",
+            "limits": "Tối đa {projects} dự án, {members} thành viên",
+            "modes": "Đủ cả bốn cách bắt đầu dự án",
             "export": "Xuất file Word"
           }
         },
@@ -297,7 +308,8 @@
           "features": {
             "credits": "{count, number} credit mỗi tháng",
             "everything": "Mọi thứ trong gói Free",
-            "upgrade": "Nâng gói ngay trong app"
+            "limits": "Tối đa {projects} dự án, {members} thành viên",
+            "upgrade": "Lead nâng gói ngay trong app"
           }
         }
       }
@@ -708,7 +720,7 @@
         "body": "Dự án tiếp tục không có mẫu; bạn có thể tự áp một mẫu sau."
       },
       "skeleton_headings_pending": {
-        "title": "Có {count} mục chờ duyệt cho mẫu khung",
+        "title": "Có {count} mục chờ duyệt cho mẫu lưu từ dự án",
         "body": "Mục do BA tự đặt hoặc tên mục khác tên chuẩn chỉ vào mẫu của tổ chức sau khi được duyệt."
       },
       "template_migration_failed": {
@@ -814,7 +826,8 @@
       "clearSearch": "Xoá tìm kiếm",
       "soon": "Sắp có",
       "account": "Tài khoản",
-      "dismiss": "Đóng thông báo lỗi"
+      "dismiss": "Đóng thông báo lỗi",
+      "askLeadTopUp": "Nhờ Lead nạp thêm credit"
     },
     "shell": {
       "nav": "Điều hướng chính",
@@ -1045,7 +1058,7 @@
         "crowsfootDetail": "Thực thể là hộp, quan hệ là đường nối có chân chim (nhiều), vạch (một) và vòng tròn (tuỳ chọn) ở hai đầu.",
         "idef1x": "IDEF1X",
         "idef1xDetail": "Hộp thực thể nối bằng đường có chấm đặc ở phía nhiều; nét đứt cho quan hệ không định danh, thoi rỗng khi tuỳ chọn.",
-        "detail": "Áp dụng cho cả dự án. Hình ERD đã có sẽ được vẽ lại ngay theo ký pháp mới; nội dung Spine không đổi.",
+        "detail": "Áp dụng cho cả dự án. Hình ERD đã có sẽ được vẽ lại ngay theo ký pháp mới; nội dung tài liệu không đổi.",
         "cta": "Đổi ký pháp",
         "busy": "Đang đổi…",
         "failed": "Không thể đổi ký pháp ERD"
@@ -1057,7 +1070,7 @@
         "systemDetail": "Actor trao đổi với hệ thống như một hộp đen (System Sequence Diagram). Hợp với SRS gửi khách hàng.",
         "component": "Thành phần",
         "componentDetail": "Actor → màn hình (boundary) → bộ điều khiển (control) → thực thể (entity) theo ký pháp Visual Paradigm. Chi tiết hơn; chức năng chưa có luồng thành phần vẫn vẽ mức hệ thống tới khi soạn lại.",
-        "detail": "Áp dụng cho cả dự án. Sơ đồ tuần tự đã có sẽ được vẽ lại ngay theo mức mới; nội dung Spine không đổi.",
+        "detail": "Áp dụng cho cả dự án. Sơ đồ tuần tự đã có sẽ được vẽ lại ngay theo mức mới; nội dung tài liệu không đổi.",
         "cta": "Đổi mức",
         "busy": "Đang đổi…",
         "failed": "Không thể đổi mức Sequence Diagram"
@@ -1090,6 +1103,11 @@
         "originalSummary": "Màn có ảnh gốc: {total} · đang dùng mockup: {mockup}",
         "redrawAll": "Vẽ lại tất cả…",
         "useOriginalAll": "Dùng ảnh gốc cho tất cả",
+        "confirmOriginal": {
+          "title": "Dùng ảnh gốc cho {count} màn?",
+          "body": "{count} màn đang dùng mockup sẽ chuyển về ảnh gốc khi xuất tài liệu. Muốn dùng mockup lại phải vẽ lại.",
+          "confirm": "Dùng ảnh gốc"
+        },
         "originalRestored": "Đã chuyển mọi màn về ảnh gốc.",
         "cta": "Lưu",
         "busy": "Đang lưu và vẽ lại…",
@@ -1121,6 +1139,7 @@
       "stopped": "Đã dừng - đã dịch {count, plural, other {# mục}}, còn {remaining} mục giữ chữ gốc.",
       "stalled": "Không dịch thêm được mục nào - còn {remaining} mục giữ chữ gốc. Thử lại sau ít phút.",
       "insufficientCredit": "Không đủ credit để dịch tiếp. Nạp thêm credit rồi chạy lại.",
+      "insufficientCreditShort": "Không đủ credit để dịch tiếp.",
       "runningElsewhere": "Tài liệu đang được dịch ở một lượt khác - đợi lượt đó xong rồi thử lại.",
       "unreadable": "Chưa dịch được lúc này - AI trả kết quả không đọc được. Thử lại sau ít phút.",
       "runFailed": "Không dịch được tài liệu",
@@ -1297,7 +1316,7 @@
     "integrations": {
       "title": "Tích hợp",
       "googleDocs": "Google Docs",
-      "googleDocsBody": "Xuất tài liệu, nhập Google Doc, trợ lý AI",
+      "googleDocsBody": "Xuất tài liệu sang Google Docs, nhập file SRS từ Google Docs",
       "loading": "Đang kiểm tra kết nối…",
       "loadFailed": "Không tải được trạng thái kết nối Google.",
       "connected": "Đã kết nối",
@@ -1459,7 +1478,7 @@
           "results": "{count, plural, =0 {Không có kết quả} other {# kết quả}}",
           "latest": "Bản mới nhất: {version}",
           "draftOnly": "Chưa đăng bản nào",
-          "pendingHint": "Duyệt trong thẻ “mục chờ duyệt” của dự án đã tạo ra khung này.",
+          "pendingHint": "Duyệt trong thẻ “mục chờ duyệt” của dự án đã tạo ra mẫu này.",
           "newTemplate": "Tải mẫu mới",
           "newNameLabel": "Tên mẫu",
           "pickFile": "Chọn file .docx",
@@ -1510,6 +1529,11 @@
         "sendToLead": "Gửi Lead duyệt",
         "saveToLibrary": "Lưu vào thư viện",
         "dontSave": "Không lưu",
+        "declineConfirm": {
+          "title": "Không lưu cấu trúc này thành mẫu?",
+          "body": "Cấu trúc này sẽ không được đề xuất lại.",
+          "confirm": "Không lưu"
+        },
         "sentNotice": "Đã gửi cấu trúc này cho Lead duyệt.",
         "savedNotice": "Đã lưu vào thư viện mẫu. Dự án này giờ theo mẫu đó.",
         "declinedNotice": "Đã không lưu. Cấu trúc này sẽ không được đề xuất lại.",
@@ -1536,6 +1560,12 @@
         "alreadyDecided": "Đề xuất này đã được xử lý.",
         "approve": "Duyệt",
         "reject": "Từ chối",
+        "rejectConfirm": {
+          "title": "Từ chối đề xuất mẫu này?",
+          "body": "Dự án tiếp tục không có mẫu, và cùng cấu trúc này sẽ không được đề xuất lại."
+        },
+        "listFailed": "Không tải được danh sách đề xuất mẫu.",
+        "cardLoadFailed": "Không tải được đề xuất lưu mẫu của dự án này.",
         "approvedNotice": "Đã đưa mẫu từ dự án \"{project}\" vào thư viện.",
         "rejectedNotice": "Đã từ chối mẫu từ dự án \"{project}\".",
         "noneWaiting": "Không có đề xuất nào đang chờ bạn.",
@@ -1591,10 +1621,10 @@
       "toolsHint": "Tên riêng, thuật ngữ và hàng đợi màn",
       "toolsAria": "Công cụ",
       "briefSummary": "Tóm tắt Brief",
-      "assumptions": "Giả định chờ xác nhận (B-2.1)",
-      "briefNotes": "Ghi chú Brief (B-2.2)",
+      "assumptions": "Giả định chờ xác nhận",
+      "briefNotes": "Ghi chú Brief",
       "namesGlossary": "Tên riêng & thuật ngữ",
-      "screenQueue": "Hàng đợi màn (S-5)"
+      "screenQueue": "Hàng đợi màn hình"
     },
     "header": {
       "projects": "Dự án",
@@ -1663,7 +1693,7 @@
         "pending": "chưa tới",
         "skipped": "bỏ qua"
       },
-      "dormantTitle": "{count} màn đang để lại (placeholder) - mỗi màn có {steps} bước S-5, chỉ mở khi màn có function. Thêm feature/function cho màn để chạy các bước này.",
+      "dormantTitle": "{count} màn đang để lại sau, mỗi màn có {steps} bước soạn chi tiết và chỉ mở khi màn có function. Thêm feature/function cho màn để chạy các bước này.",
       "dormant": "+{count} màn để lại",
       "templateSections": "→ {sections}",
       "templateSectionsTitle": "Soạn mục của mẫu: {sections}"
@@ -1837,8 +1867,9 @@
     },
     "screenQueue": {
       "aria": "Hàng đợi màn hình",
-      "empty": "Chưa có màn hình (chốt ở S-4.1).",
-      "markPlaceholder": "Để lại (placeholder)",
+      "empty": "Chưa có màn hình nào. Danh sách màn hình được chốt ở bước chốt danh sách màn.",
+      "markPlaceholder": "Để màn này lại sau",
+      "markPlaceholderHint": "Màn này chỉ có tên trong tài liệu, chưa được soạn chi tiết.",
       "status": {
         "pending": "Chờ",
         "in_progress": "Đang làm",
@@ -1848,8 +1879,8 @@
     },
     "questionStepper": {
       "counter": "Câu hỏi {current} / {total}",
-      "multi": "✦ Chọn nhiều",
-      "single": "◉ Chọn 1",
+      "multi": "Chọn nhiều",
+      "single": "Chọn 1",
       "questionN": "Câu {n}",
       "close": "Đóng (Esc)",
       "suggestMulti": "Gợi ý câu trả lời mẫu (chọn 1 hoặc nhiều đáp án):",
@@ -1895,12 +1926,12 @@
       "knowledgeDisabled": "Tính năng hỏi kiến thức đang tắt trên máy chủ."
     },
     "runnerErrors": {
-      "notPipelineSession": "Chưa có phiên pipeline hoặc Spine chưa tải xong",
+      "notPipelineSession": "Chưa có phiên làm việc hoặc tài liệu chưa tải xong",
       "streamClosed": "Kết nối tới step bị đóng giữa chừng. Vui lòng chạy lại."
     },
     "hookErrors": {
       "docLoadFailed": "Không tải được tài liệu",
-      "spineNotReady": "Spine chưa tải xong - thử lại sau giây lát.",
+      "spineNotReady": "Tài liệu chưa tải xong - thử lại sau giây lát.",
       "flagsLoadFailed": "Không tải được danh sách cờ",
       "waiveFailed": "Chưa bỏ qua được vấn đề này. Vui lòng thử lại.",
       "keepFailed": "Chưa ghi được lý do giữ nguyên. Vui lòng thử lại.",
@@ -2349,9 +2380,9 @@
       "modeCoaching": "Chế độ kèm cặp",
       "unconfirmed": "{count} giả định chờ xác nhận",
       "missing": "Chưa có {label} - quay lại bước tương ứng để ghi.",
-      "missingVision": "tầm nhìn (B-1.1)",
-      "missingGoals": "mục tiêu (B-1.1)",
-      "missingNotes": "ghi chú nào (B-0.1 → B-1.6)",
+      "missingVision": "tầm nhìn",
+      "missingGoals": "mục tiêu",
+      "missingNotes": "ghi chú nào",
       "vision": "Tầm nhìn",
       "goals": "Mục tiêu",
       "notesBySection": "Ghi chú theo mục tài liệu",
@@ -4017,7 +4048,7 @@
     "page": {
       "eyebrow": "Lỗi hệ thống",
       "title": "Đã có lỗi xảy ra",
-      "body": "FlintFlow gặp sự cố khi hiển thị trang này. Dữ liệu của bạn vẫn an toàn - hãy thử lại, hoặc về trang chủ.",
+      "body": "FlintFlow gặp sự cố khi hiển thị trang này. Hãy thử lại, hoặc về trang chủ.",
       "retry": "Thử lại",
       "home": "Về trang chủ",
       "digest": "Mã lỗi: {digest}"
@@ -4030,7 +4061,7 @@
     "TEMPLATE_MIGRATION_INVALID_STATE": "Lần đổi mẫu không còn ở bước này. Tải lại để xem trạng thái mới nhất.",
     "TEMPLATE_MIGRATION_UNDECIDED": "Còn mục cần chọn cách xử lý trước khi tiếp tục.",
     "TEMPLATE_MIGRATION_APPLYING": "Dự án đang đổi mẫu nên chưa ghi được thay đổi nào vào tài liệu (xác nhận change request, phát hành, sửa trong chat). Chờ đổi mẫu xong rồi thử lại.",
-    "TEMPLATE_MIGRATION_REVERT_BLOCKED": "Đã có thay đổi ghi sau lần đổi mẫu nên không hoàn tác được. Dùng Đổi mẫu để quay về mẫu trước.",
+    "TEMPLATE_MIGRATION_REVERT_BLOCKED": "Đã có thay đổi ghi sau lần đổi mẫu nên không hoàn tác được. Để quay về mẫu trước, hãy đổi sang mẫu đó.",
     "TEMPLATE_MIGRATION_LINKS_BROKEN": "Không áp dụng được vì liên kết giữa các mục sẽ bị gãy.",
     "TEMPLATE_MIGRATION_SPINE_REJECTED": "Không áp dụng được vì nội dung sau khi đổi mẫu không hợp lệ.",
     "TEMPLATE_MIGRATION_TARGET_UNAVAILABLE": "File của mẫu đích không còn trên kho lưu trữ. Chọn mẫu khác.",
@@ -4044,8 +4075,8 @@
     "ORG_TEMPLATE_VERSION_CONFLICT": "Có người vừa đăng bản mới của mẫu này. Tải lại rồi thử lại.",
     "ORG_TEMPLATE_NOT_FOUND": "Không tìm thấy mẫu của tổ chức.",
     "ORG_TEMPLATE_VERSION_NOT_FOUND": "Không tìm thấy bản này của mẫu.",
-    "SKELETON_CONFLICT": "Mẫu khung vừa được người khác duyệt. Tải lại để xem.",
-    "SKELETON_NOT_FOUND": "Dự án chưa có mẫu khung tự lưu.",
+    "SKELETON_CONFLICT": "Mẫu vừa được người khác duyệt. Tải lại để xem.",
+    "SKELETON_NOT_FOUND": "Dự án chưa có mẫu nào được lưu từ dự án.",
     "SKELETON_SUGGEST_FAILED": "Không gợi ý được tên chung. Thử lại sau.",
     "IMPORT_FILE_REJECTED": "Không đọc được file này.",
     "FLAG_NOT_OPEN": "Có cờ trong nhóm vừa được xử lý. Tải lại danh sách rồi thử lại.",
@@ -4137,7 +4168,7 @@
       "projects": "Dự án",
       "projectsHint": "{count} hoạt động trong 7 ngày",
       "baseline": "Baseline",
-      "baselineHint": "Có từ khi bật S-9 baseline",
+      "baselineHint": "Tính từ khi bật tính năng baseline",
       "aiCallsToday": "Lượt gọi AI hôm nay",
       "aiCallsHint": "Lỗi 7 ngày: {rate}% / {calls} lượt",
       "chartTitle": "Lượt gọi AI theo ngày",
@@ -4308,6 +4339,29 @@
     }
   },
   "mode1": {
+    "composerChips": {
+      "fromFlag": "Từ cờ:",
+      "fromFlagLabel": "Từ cờ",
+      "fromFlags": "Từ {count} cờ",
+      "expand": "Bấm để xem đầy đủ",
+      "collapse": "Bấm để thu lại",
+      "removeFlag": "Gỡ cờ {title} khỏi yêu cầu",
+      "removedAll": "Đã gỡ cờ. Bấm \"Tạo CR\" ở cờ trong panel phải để gắn lại.",
+      "metaSection": "Mục: {section}",
+      "metaKind": "Loại: {kind}",
+      "replying": "Đang trả lời:",
+      "cancelReply": "Huỷ trả lời"
+    },
+    "crSteps": {
+      "aria": "Tiến trình change request",
+      "clarify": "Làm rõ yêu cầu",
+      "impact": "Tìm vị trí cần sửa",
+      "propose": "Viết đề xuất cho từng vị trí",
+      "verify": "Kiểm tra nhất quán",
+      "review": "Chờ bạn duyệt",
+      "answered": "đã trả lời {count} câu",
+      "locations": "{count} vị trí"
+    },
     "crThread": {
       "busy": {
         "create": "Đang mở change request…",
@@ -4329,10 +4383,11 @@
         "decide": "Đang lưu lựa chọn của bạn…"
       },
       "approved": {
-        "step": "Thay đổi đã duyệt ({count} phần)",
+        "step": "Thay đổi đã duyệt ở bản xem trước",
         "label": "Thay đổi đã duyệt ở bản xem trước",
-        "intro": "Đúng các thay đổi bạn đã duyệt ở bản xem trước - không cần duyệt lại từng phần. Mở từng mục để xem chi tiết.",
-        "busy": "Đang chuẩn bị đúng các thay đổi đã duyệt…"
+        "busy": "Đang chuẩn bị đúng các thay đổi đã duyệt…",
+        "summary": "Bạn đã duyệt {total} thay đổi trong bản xem trước. <strong>{ready} phần đã duyệt sẵn</strong>, sẽ ghi vào tài liệu khi CR hoàn tất.",
+        "summaryFailing": "<bad>{count} phần cần sửa</bad> vì kiểm tra tự động chưa qua."
       },
       "batch": {
         "listAria": "Danh sách đề xuất",
@@ -4340,9 +4395,9 @@
         "collapse": "Thu gọn {title}",
         "detailAria": "Chi tiết đề xuất {id}",
         "ownAria": "Cần bạn xem riêng",
-        "ownTitle": "⚠ Cần bạn xem riêng ({count})",
+        "ownTitle": "Cần bạn xem riêng ({count})",
         "acceptAll": "Đồng ý tất cả ({count})",
-        "perRowHint": "Sửa lại một phần: bấm ▸",
+        "perRowHint": "Sửa lại một phần: bấm vào dòng của phần đó",
         "viewAllOnDocument": "Xem các thay đổi trên tài liệu",
         "acceptRow": "Đồng ý {title}",
         "rejectRow": "Bỏ {title}"
@@ -4373,13 +4428,13 @@
       },
       "edit": {
         "tablistAria": "Cách sửa {id}",
-        "tabAi": "✨ Nhờ AI soạn lại"
+        "tabAi": "Nhờ AI soạn lại"
       },
       "loc": {
         "aria": "Đề xuất {id}",
         "failed": "Chưa đạt",
         "missing": "Chưa có đề xuất",
-        "accepted": "✓ Đã đồng ý",
+        "accepted": "Đã đồng ý",
         "waiting": "Chờ bạn quyết",
         "missingHint": "AI chưa đưa ra đề xuất cho phần này. Nhờ AI soạn, tự viết nội dung, hoặc bỏ qua nếu phần này không cần đổi.",
         "reason": "Lý do: {reason}",
@@ -4403,12 +4458,20 @@
         "keep": "Giữ theo ý mình",
         "keepHint": "Giữ bản này thì tài liệu có cờ đỏ mới, và cờ đó chặn Gửi duyệt cho tới khi được xử lý.",
         "keptNote": "Bạn đã giữ theo ý mình - cờ đỏ còn lại sẽ chặn Gửi duyệt.",
-        "viewOnDocument": "Xem trên tài liệu"
+        "viewOnDocument": "Xem trên tài liệu",
+        "needsFix": "Cần sửa:",
+        "autoCheck": "Kiểm tra tự động: {reason}",
+        "aiFix": "AI sửa lại phần này",
+        "fixOther": "Gõ hướng sửa khác",
+        "dropPart": "Bỏ phần này",
+        "fixInstruction": "Sửa lại phần này cho đạt kiểm tra tự động: {reasons}",
+        "fixInstructionPlain": "Sửa lại phần này cho đạt kiểm tra tự động."
       },
       "dropped": {
         "summary": "Không sửa {count} phần (không liên quan hoặc bạn đã bỏ)",
         "recheckDiagram": "Xét lại - thay bằng sơ đồ vẽ lại nếu hình đã lệch",
-        "bringBack": "Đưa lại - nhờ AI soạn đề xuất"
+        "bringBack": "Đưa lại - nhờ AI soạn đề xuất",
+        "noReason": "không ghi lý do"
       },
       "errorClose": "Đóng thông báo lỗi",
       "rootAria": "Sửa tài liệu qua chat",
@@ -4436,7 +4499,7 @@
       "openOwnAny": "Mở change request đang dở",
       "proposeStep": "③ Đề xuất sửa - đã chốt {settled}/{total}",
       "proposeLabel": "Đề xuất sửa",
-      "proposeHint": "Phần đã đạt kiểm tra đồng ý một lần bằng \"Đồng ý tất cả\"; bấm ▸ để xem, sửa lại hoặc bỏ từng phần. Chốt hết thì hệ thống tự kiểm tra.",
+      "proposeHint": "Phần đã đạt kiểm tra đồng ý một lần bằng \"Đồng ý tất cả\"; bấm vào từng dòng để xem, sửa lại hoặc bỏ phần đó. Chốt hết thì hệ thống tự kiểm tra.",
       "proposeNone": "AI thấy không phần nào cần sửa. Mở danh sách bên dưới để đưa lại phần nào bạn vẫn muốn sửa.",
       "manualStep": "④ Kiểm tra - cần bạn xử lý",
       "manualLabel": "Cần sửa",
@@ -4448,7 +4511,7 @@
       "verifyNow": "Kiểm lại ngay",
       "readyStep": "④ Kiểm tra đạt",
       "readyLabel": "Sẵn sàng gửi",
-      "readyText": "✓ Mọi đề xuất đã đạt kiểm tra. Xác nhận để ghi ngay vào bản nháp chung - Lead sẽ duyệt cả gói khi phát hành.",
+      "readyText": "Mọi đề xuất đã đạt kiểm tra. Xác nhận để ghi ngay vào bản nháp chung - Lead sẽ duyệt cả gói khi phát hành.",
       "submit": "Xác nhận & ghi vào bản nháp",
       "readyMore": "Còn muốn sửa thêm? Gõ tiếp ở ô chat - lệnh mới được gộp vào {crId}.",
       "removesContent": "Thay đổi này xoá nội dung: {items}. Xoá nội dung luôn cần bạn xác nhận, kể cả ở mức Chỉ ở mốc chốt.",
@@ -4472,7 +4535,6 @@
         "atProposal": "① Lúc AI soạn",
         "current": "② Hiện tại ({who})",
         "yours": "③ Đề xuất của bạn",
-        "request": "Yêu cầu gốc: “{request}”",
         "redraft": "AI soạn lại trên nội dung hiện tại",
         "drop": "Bỏ yêu cầu",
         "redraftInstruction": "Áp yêu cầu gốc lên nội dung hiện tại, giữ nguyên phần {who} vừa sửa. Yêu cầu gốc: {request}. Nếu yêu cầu gốc đụng thẳng phần vừa sửa thì hỏi lại tôi, không tự chọn.",
@@ -4480,7 +4542,16 @@
         "titleTimed": "{title} đã được {who} sửa lúc {when}, sau khi AI soạn đề xuất cho bạn ({since}). Đề xuất của bạn chưa được ghi.",
         "legend": "Tô màu như Track Changes: gạch ngang = chữ bị bỏ, nền màu = chữ thêm vào (so với ①).",
         "question": "AI hỏi lại",
-        "answerOther": "Trả lời cách khác…"
+        "answerOther": "Trả lời cách khác…",
+        "notWritten": "Đề xuất của bạn chưa được ghi. Yêu cầu gốc: “{request}”.",
+        "askAgain": "AI hỏi lại: {question}",
+        "cardTitle": "{who} đã sửa {title}, sau khi AI soạn đề xuất cho bạn",
+        "cardTitleTimed": "{who} đã sửa {title} lúc {when}, sau khi AI soạn đề xuất ({since})",
+        "cardCurrent": "② {who} sửa",
+        "cardYours": "③ Của bạn",
+        "cardLegend": "Nền màu = chữ thêm vào so với ①.",
+        "cardDrop": "Bỏ yêu cầu này",
+        "request": "Yêu cầu gốc: “{request}”"
       },
       "conflictStep": "Có người vừa sửa cùng chỗ",
       "conflictLabel": "Chỗ bị người khác sửa trong lúc chờ",
@@ -4493,6 +4564,13 @@
         "cancelCr": "Huỷ {crId}",
         "answer": "Không, gửi làm câu trả lời",
         "dismiss": "Để tôi trả lời lại"
+      },
+      "rejectNote": {
+        "title": "Vì sao bỏ? (không bắt buộc)",
+        "placeholder": "Ví dụ: chỗ này không liên quan đến yêu cầu",
+        "hint": "Người duyệt đọc được ghi chú này. Để trống vẫn bỏ được.",
+        "cancel": "Huỷ",
+        "confirm": "Bỏ đề xuất"
       }
     },
     "crDocView": {
@@ -4555,12 +4633,6 @@
       "readyText": "Mọi vị trí đã có kết luận và đạt kiểm. Xác nhận để ghi ngay vào bản nháp chung; vị trí nào không muốn đổi thì đặt “không liên quan” trước.",
       "readyButton": "Xác nhận & ghi vào bản nháp",
       "readyBusy": "Đang ghi…",
-      "noGroupsText": "Không có nhóm thay đổi nào để duyệt - mọi vị trí đều kết luận \"không liên quan\". Sửa lại CR để kết luận lại từng vị trí, hoặc đóng CR.",
-      "allRejectedText": "Mọi nhóm đều bị từ chối. Sửa lại CR (khoá lại phần tử, AI đề xuất lại) hoặc đóng CR.",
-      "closeCr": "Đóng CR",
-      "reviseButton": "Sửa lại CR",
-      "reviseBusy": "Đang khoá lại…",
-      "reviewText": "Change request theo luồng cũ: duyệt hoặc từ chối từng nhóm. Khi nhóm cuối được quyết mà có nhóm được duyệt ⇒ thay đổi được ghi vào bản nháp.",
       "writtenText": "Đã ghi vào bản nháp (bản {version}) - tải bản có đánh dấu (Track Changes + comment, tác giả {crId}) ở mục Version; gửi Lead duyệt cả gói ở mục Gói thay đổi.",
       "writtenNewText": "Đã ghi vào bản mới - tải bản có đánh dấu (Track Changes + comment, tác giả {crId}) ở mục Version.",
       "releasedText": "Đã phát hành trong bản chính thức (bản {version}) - tải bản sạch hoặc bản có đánh dấu (tác giả {crId}) ở mục Version.",
@@ -4580,9 +4652,7 @@
       "errorClose": "Đóng thông báo lỗi",
       "missingInfoAria": "Dữ kiện còn thiếu",
       "missingInfoTitle": "Còn thiếu dữ kiện - AI sẽ tự giả định và đánh dấu ở từng đề xuất để người duyệt xác nhận:",
-      "closeTitle": "Đóng change request",
       "cancelTitle": "Huỷ change request",
-      "closeDescription": "Mọi nhóm đã bị từ chối. Đóng CR sẽ mở khoá toàn bộ block, CR chuyển sang trạng thái từ chối.",
       "cancelDescription": "Huỷ sẽ mở khoá mọi block CR đang giữ. Không ghi gì vào tài liệu.",
       "heldByOther": "Change request này của {who}, đang ở bước “{status}” - đề xuất treo ở người đó, chỉ họ trả lời, đồng ý và xác nhận ghi được. Ở đây bạn chỉ xem; cần đổi khác thì gõ lệnh sửa của bạn ở khung chat để mở change request mới.",
       "inChatText": "Change request này đang ở bước “{status}”. Mọi việc (trả lời câu hỏi, đồng ý, gõ hướng sửa, xác nhận ghi) làm trong khung chat bên trái - ở đây chỉ để xem lại.",
@@ -4632,6 +4702,9 @@
       },
       "loading": "Đang tải change request",
       "empty": "Chưa có change request nào ở mục này.",
+      "retry": "Thử lại",
+      "emptyHint": "Muốn đổi tài liệu, gõ yêu cầu ở khung chat rồi chọn \"Sửa tài liệu\" - change request sẽ được tạo từ đó.",
+      "backToChat": "Về khung chat",
       "paused": "Tạm dừng",
       "writtenTo": " · ghi vào bản {version}",
       "needsReview": {
@@ -4665,10 +4738,13 @@
       "paste": "+ Dán văn bản",
       "reading": "Đang đọc tài liệu…",
       "attach": "+ Đính kèm file",
+      "pasteLink": "Dán văn bản",
+      "attachLink": "Đính kèm file",
+      "asEvidence": "làm căn cứ, vẫn cần chọn đáp án",
       "fileAria": "Chọn file tài liệu bổ sung",
       "accept": ".docx, .pdf, .txt, .md hoặc ảnh (ảnh tốn 1 credit để AI đọc)",
       "assumptionsAria": "Giả định cần xác nhận",
-      "assumptionsTitle": "⚠ Giả định cần xác nhận - tài liệu và câu trả lời chưa nói:"
+      "assumptionsTitle": "Giả định cần xác nhận - tài liệu và câu trả lời chưa nói:"
     },
     "crPrefill": {
       "title": "Muốn sửa tài liệu? Hãy tạo change request",
@@ -4734,38 +4810,31 @@
       }
     },
     "clarify": {
-      "round": "Vòng {round}",
-      "unknown": "Chưa biết - AI sẽ giả định",
       "aria": "Trả lời câu hỏi làm rõ",
-      "need": "AI cần thêm thông tin trước khi tìm vị trí và viết nội dung (vòng {round}/{max}):",
-      "needConfirm": "Change request khác với nội dung đang có trong tài liệu - chọn cách xử lý trước khi đi tiếp (vòng {round}):",
-      "hint": "Chọn một gợi ý hoặc tự nhập câu trả lời. Câu chưa biết thì “Bỏ qua” - AI sẽ tự giả định và đánh dấu để người duyệt xác nhận."
+      "needChoose": "AI cần bạn chọn",
+      "questionOf": "Câu {i}/{n}",
+      "optionsAria": "Lựa chọn",
+      "other": "Khác...",
+      "otherAria": "Câu trả lời khác",
+      "otherPlaceholder": "Gõ câu trả lời của bạn",
+      "fromAttachedOption": "Lấy theo tài liệu vừa đính kèm",
+      "fromAttached": "Lấy theo tài liệu vừa đính kèm: {name}",
+      "attached": "Đã thêm:",
+      "removeAttached": "Gỡ tài liệu {name}",
+      "skip": "Bỏ qua",
+      "next": "Tiếp",
+      "submit": "Gửi trả lời",
+      "skipped": "Bỏ qua",
+      "keptBlank": "Giữ như cũ",
+      "afterNote": "Trả lời xong, AI tìm vị trí cần sửa rồi viết đề xuất. Câu nào bỏ qua, AI ghi giả định để người duyệt xác nhận."
     },
     "reasonDialog": {
       "reasonAria": "Lý do",
       "placeholder": "Lý do (ít nhất {min} ký tự)",
-      "back": "Quay lại",
-      "busy": "Đang xử lý…"
+      "back": "Quay lại"
     },
     "changeGroups": {
-      "title": "Nhóm thay đổi ({count})",
-      "decision": {
-        "pending": "Chờ duyệt",
-        "approved": "Đã duyệt",
-        "rejected": "Từ chối"
-      },
-      "aria": "Nhóm {id}",
-      "assumed": "Nhóm này có {count} giả định AI tự đặt - xác nhận với người yêu cầu trước khi duyệt, hoặc ghi rõ trong lý do.",
-      "reason": "Lý do: {reason} · ",
-      "approveAria": "Lý do duyệt {id}",
-      "rejectAria": "Lý do từ chối {id}",
-      "approvePlaceholder": "Lý do duyệt (ít nhất {min} ký tự)",
-      "rejectPlaceholder": "Lý do từ chối (ít nhất {min} ký tự)",
-      "cancel": "Huỷ",
-      "confirmApprove": "Xác nhận duyệt",
-      "confirmReject": "Xác nhận từ chối",
-      "reject": "Từ chối",
-      "approve": "Duyệt"
+      "title": "Những thay đổi đã ghi ({count})"
     },
     "fieldChanges": {
       "none": "Không có field nào đổi.",
@@ -4787,7 +4856,7 @@
       "title": "Hình gốc - {kinds}",
       "titleFallback": "Hình gốc của tài liệu",
       "aria": "Thay hình gốc",
-      "replace": "🖼 Thay hình gốc bằng sơ đồ FlintFlow vẽ lại từ dữ liệu mới",
+      "replace": "Thay hình gốc bằng sơ đồ FlintFlow vẽ lại từ dữ liệu mới",
       "caption": " (“{caption}”)",
       "decline": "Không đồng ý ⇒ giữ hình gốc của bạn; tài liệu có cờ vàng “Hình gốc lệch dữ liệu”.",
       "group": {
@@ -5056,9 +5125,9 @@
         "original_diagram_stale": "Hình gốc lệch dữ liệu",
         "accepted_as_is": "Chấp nhận nguyên trạng",
         "goal_not_covered": "Mục tiêu chưa được đáp ứng",
-      "feature_no_goal": "Tính năng không phục vụ mục tiêu nào",
-      "goal_no_kpi": "Mục tiêu chưa có chỉ số đo",
-      "domain_gap": "Thiếu chức năng thường có của domain",
+        "feature_no_goal": "Tính năng không phục vụ mục tiêu nào",
+        "goal_no_kpi": "Mục tiêu chưa có chỉ số đo",
+        "domain_gap": "Thiếu chức năng thường có của domain",
         "cr_consistency": "Chưa nhất quán sau khi sửa",
         "unconcluded": "Chưa có kết luận",
         "element_missing": "Phần tử không còn trong tài liệu",
@@ -5292,7 +5361,7 @@
       "codes": {
         "INSUFFICIENT_CREDIT": "Không đủ credit cho bước AI này - nạp thêm rồi thử lại.",
         "SPINE_VERSION_CONFLICT": "Dữ liệu vừa thay đổi ở phiên khác - đã tải lại, vui lòng thử lại.",
-        "PROJECT_MODE_MISMATCH": "Dự án này không phải dự án upload SRS (mode 1).",
+        "PROJECT_MODE_MISMATCH": "Dự án này không phải dự án upload SRS.",
         "IMPORT_STAMP_FOREIGN_PROJECT": "File này được xuất từ một dự án khác - không nhập vào dự án này được.",
         "IMPORT_NEEDS_LATEST_CONFIRM": "Hãy xác nhận đây là bản mới nhất trước.",
         "CR_REQUIRES_BASELINE": "Cần hoàn tất import (baseline 0.1) trước khi tạo change request.",
@@ -5374,6 +5443,9 @@
       "blockedFlagsAria": "Cờ đỏ đang chặn",
       "blockedFlagsMore": "+{count} cờ đỏ khác - xem ở danh sách cờ phía trên.",
       "createCr": "Tạo CR",
+      "retry": "Thử lại",
+      "confirmSubmitQuestion": "Gửi cả gói {count} thay đổi cho Lead duyệt? Bản nháp sẽ bị khoá (chưa tạo hay xác nhận change request mới được) cho tới khi Lead duyệt cả gói hoặc yêu cầu sửa.",
+      "confirmSubmit": "Xác nhận gửi",
       "submit": "Gửi Lead duyệt cả gói",
       "resubmit": "Gửi lại cho Lead",
       "sending": "Đang gửi…",
@@ -5603,6 +5675,8 @@
       "summarize": "Đọc bằng AI",
       "summarizing": "Đang đọc…",
       "summarizeFailed": "Không đọc được tài liệu",
+      "confirmDelete": "Xoá \"{name}\" khỏi dự án? Không hoàn tác được.",
+      "confirmDeleteAria": "Xác nhận xoá tài liệu",
       "confirmSummarizeAria": "Xác nhận credit trước khi AI đọc tài liệu",
       "confirmSummarize": "AI đọc và tóm tắt tài liệu này, tốn ~{credits} credit. Chạy chứ?"
     },
@@ -5684,6 +5758,11 @@
       "appliedNote": "Đã chuyển tài liệu sang mẫu {name} (bản {version}).",
       "changeAgain": "Chọn mẫu khác",
       "cancelMigration": "Huỷ lần đổi mẫu",
+      "cancelConfirm": {
+        "title": "Huỷ lần đổi mẫu này?",
+        "body": "Các lựa chọn bạn đã chọn ở lần đổi mẫu này sẽ mất. Tài liệu giữ nguyên như hiện tại.",
+        "keep": "Tiếp tục đổi mẫu"
+      },
       "banner": {
         "aria": "Mẫu có bản mới",
         "message": "«{name}» có bản {version} (dự án đang theo bản {current}).",
@@ -5777,12 +5856,12 @@
         "confirmQuestion": "Hoàn tác sẽ trả mẫu, file nền, ngôn ngữ và nội dung về đúng trạng thái trước lần đổi mẫu này. Tiếp tục?",
         "keep": "Không hoàn tác",
         "confirm": "Hoàn tác",
-        "blocked": "Đã có thay đổi được ghi sau lần đổi mẫu nên không hoàn tác được. Dùng Đổi mẫu để quay về mẫu trước, mọi change request đã ghi vẫn được giữ.",
+        "blocked": "Đã có thay đổi được ghi sau lần đổi mẫu nên không hoàn tác được. Để quay về mẫu trước, hãy đổi sang mẫu đó. Mọi change request đã ghi vẫn được giữ.",
         "reason": {
           "not_latest": "Chỉ hoàn tác được lần đổi mẫu mới nhất.",
           "migration_open": "Đang có một lần đổi mẫu khác chưa xong nên chưa hoàn tác được.",
           "running": "Lần đổi mẫu đang chạy, chưa hoàn tác được.",
-          "has_later_changes": "Đã có thay đổi được ghi sau lần đổi mẫu nên không hoàn tác được. Dùng Đổi mẫu để quay về mẫu trước, mọi change request đã ghi vẫn được giữ."
+          "has_later_changes": "Đã có thay đổi được ghi sau lần đổi mẫu nên không hoàn tác được. Để quay về mẫu trước, hãy đổi sang mẫu đó. Mọi change request đã ghi vẫn được giữ."
         }
       },
       "revertingElsewhere": "Lần đổi mẫu này đang được hoàn tác. Chờ xong rồi tải lại.",
@@ -5818,9 +5897,9 @@
         "editedTitle": "Đã sửa sau lần đổi trước ({count})",
         "editedMeta": "{count} lần sửa",
         "keep": "Giữ",
-        "discard": "Bỏ",
+        "discard": "Hoàn tác",
         "keepAll": "Giữ hết",
-        "discardAll": "Bỏ hết",
+        "discardAll": "Hoàn tác hết",
         "undecided": "Còn {count} mục cần xác nhận",
         "continue": "Tiếp tục",
         "split": "Mục bị tách",
@@ -5856,7 +5935,7 @@
         "best_fit_distribute": "Các yêu cầu của mục này hợp với nhiều mục khác nhau của mẫu mới",
         "same_data": "“{target}” đã in đúng dữ liệu này, gộp vào để không in hai lần",
         "kept_for_data": "Không mục nào của mẫu mới hợp mà mục này có dữ liệu, nên giữ thành mục riêng",
-        "needs_ai": "Hợp nhất với “{target}” nhưng chuyển vào đó cần AI (tốn credit), nên chưa chọn sẵn — chọn nếu muốn, không thì giữ thành mục riêng",
+        "needs_ai": "Hợp nhất với “{target}” nhưng chuyển vào đó cần AI (tốn credit), nên chưa chọn sẵn - chọn nếu muốn, không thì giữ thành mục riêng",
         "partial_slot": "“{target}” chỉ là một phần nội dung của mục này. Giữ cặp thì in đủ mục dưới “{target}”; muốn đặt chỗ khác thì chọn bên dưới"
       },
       "consequence": {

@@ -57,11 +57,11 @@ export default function AutoPassedChip({ projectId, refreshKey }: AutoPassedChip
         aria-expanded={open}
         className="self-start inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-caption font-bold bg-accent-gold-soft text-accent-gold-text cursor-pointer"
       >
-        <Icon name="sparkle" size={12} />
+        <Icon name="info" size={12} />
         {t("chip", { count: unseen })}
       </button>
       {open && (
-        <div className="rounded-control border border-outline-variant bg-surface-container-lowest p-3 flex flex-col gap-2" aria-label={t("listAria")}>
+        <div className="rounded-control bg-surface-container-low p-3 flex flex-col gap-2" aria-label={t("listAria")}>
           <p className="text-caption text-on-surface-muted">{t("note")}</p>
           <ul className="flex flex-col gap-1.5">
             {items.map((item) => (

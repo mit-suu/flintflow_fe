@@ -55,7 +55,7 @@ describe("VerifyResult - kết quả kiểm một vị trí (C-5, UC-82)", () =>
   it("code đạt, không cờ ⇒ nhãn xanh, không có số lần làm lại", () => {
     renderWithIntl(<VerifyResult location={location({ verify: { code_ok: true, violations: [], ai_flags: [], at: AT } })} />);
     const badge = within(result()).getByText("Kiểm tra tự động: đạt");
-    expect(badge.className).toContain("text-[#1F7A45]");
+    expect(badge.className).toContain("text-success");
     expect(within(result()).queryByText(/AI đã làm lại/)).not.toBeInTheDocument();
   });
 
@@ -76,9 +76,9 @@ describe("VerifyResult - kết quả kiểm một vị trí (C-5, UC-82)", () =>
       />
     );
     const badge = within(result()).getByText("Kiểm tra tự động: chưa đạt");
-    expect(badge.className).toContain("text-[#B03030]");
+    expect(badge.className).toContain("text-error");
     const line = within(result()).getByText("AI chưa sửa tự động được chỗ này - gõ hướng sửa trong khung chat, hoặc bỏ chỗ này.");
-    expect(line.className).toContain("text-[#B03030]");
+    expect(line.className).toContain("text-error");
     expect(within(result()).queryByText(/Text block đã đổi so với old_text/)).not.toBeInTheDocument();
     expect(within(result()).queryByText(/Xoá actor còn được use case tham chiếu/)).not.toBeInTheDocument();
     expect(within(result()).queryByText(/OLD_TEXT_MISMATCH|SPINE_INVARIANT/)).not.toBeInTheDocument();
@@ -113,7 +113,7 @@ describe("VerifyResult - kết quả kiểm một vị trí (C-5, UC-82)", () =>
     );
     expect(within(result()).getByText("Kiểm tra tự động: đạt")).toBeInTheDocument();
     const yellow = within(result()).getByText(/Tiêu đề cột bảng chưa đổi theo/);
-    expect(yellow.closest("p")!.className).toContain("text-[#8A6D1F]");
+    expect(yellow.closest("p")!.className).toContain("text-accent-gold-text");
     expect(yellow).toHaveAttribute("title", "AI-CONSISTENCY");
   });
 

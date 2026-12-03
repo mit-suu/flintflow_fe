@@ -42,6 +42,7 @@ export default function ScreenThemeDialog({ project, onClose, onDone }: ScreenTh
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [redrawAll, setRedrawAll] = useState(false);
+  const [confirmOriginal, setConfirmOriginal] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -101,6 +102,7 @@ export default function ScreenThemeDialog({ project, onClose, onDone }: ScreenTh
   }
 
   return (
+    <>
     <Modal open onClose={() => !submitting && onClose()} title={t("title")}>
       <form
         onSubmit={(e) => {
@@ -119,7 +121,7 @@ export default function ScreenThemeDialog({ project, onClose, onDone }: ScreenTh
                 {t("redrawAll")}
               </Button>
               {summary.using_mockup > 0 && (
-                <Button size="sm" variant="ghost" onClick={() => void restoreOriginalForAll()} disabled={submitting}>
+                <Button size="sm" variant="ghost" onClick={() => setConfirmOriginal(true)} disabled={submitting}>
                   {t("useOriginalAll")}
                 </Button>
               )}
@@ -142,5 +144,27 @@ export default function ScreenThemeDialog({ project, onClose, onDone }: ScreenTh
         </div>
       </form>
     </Modal>
+    {summary && (
+      <Modal open={confirmOriginal} onClose={() => setConfirmOriginal(false)} title={t("confirmOriginal.title", { count: summary.using_mockup })}>
+        <div className="flex flex-col gap-5">
+          <p className="text-body text-on-surface-variant leading-relaxed">{t("confirmOriginal.body", { count: summary.using_mockup })}</p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setConfirmOriginal(false)}>
+              {tc("cancel")}
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setConfirmOriginal(false);
+                void restoreOriginalForAll();
+              }}
+            >
+              {t("confirmOriginal.confirm")}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    )}
+    </>
   );
 }

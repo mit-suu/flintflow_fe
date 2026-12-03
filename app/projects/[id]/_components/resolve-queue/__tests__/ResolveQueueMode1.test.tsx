@@ -32,7 +32,7 @@ describe("ResolveQueueDock - chế độ 1", () => {
     expect(screen.getByText("Người yêu cầu: BA Lan")).toBeInTheDocument();
   });
 
-  it("Để AI đề xuất ⇒ đúng một CR nguồn Gap report, người yêu cầu điền sẵn, các cờ của nhóm; dòng chat kèm mã CR", async () => {
+  it("FLF-519: Để AI đề xuất ⇒ các cờ của nhóm thành chip trong ô chat (người yêu cầu điền sẵn), thẻ nhường chỗ cho chat", async () => {
     const handlers = makeHandlers();
     renderWithIntl(<Harness mode1 initial={queueOf(GROUP)} reloads={[queueOf()]} handlers={handlers} />);
     await start();
@@ -40,10 +40,11 @@ describe("ResolveQueueDock - chế độ 1", () => {
     fireEvent.click(crButton());
     await waitFor(() => expect(handlers.createCrFromFlags).toHaveBeenCalledTimes(1));
     const req = handlers.createCrFromFlags.mock.calls[0][0];
-    expect(req).toMatchObject({ source: { kind: "gap_report" }, requester: "BA Lan", flag_ids: ["FY1", "FY2", "FY3"] });
-    expect(req.description).toBe("- Actor A mồ côi\n- Actor B mồ côi\n- Actor C mồ côi");
+    expect(req).toMatchObject({ requester: "BA Lan", flag_ids: ["FY1", "FY2", "FY3"], text: "" });
+    expect(req.flag_messages).toMatchObject({ FY1: "Actor A mồ côi", FY3: "Actor C mồ côi" });
     expect(req.title).toContain("2.1 Actors");
-    await waitFor(() => expect(handlers.postChatLine).toHaveBeenCalledWith(expect.stringMatching(/^✓ Nhóm ".*" \(3 cờ\) → CR-001$/)));
+    // Việc quyết tiếp ở chat: không có dòng "→ CR-xxx" (CR chưa tạo tới khi người dùng gửi)
+    expect(handlers.postChatLine).not.toHaveBeenCalled();
   });
 
   it("bỏ chọn một cờ ⇒ CR chỉ nhận cờ đang chọn; người yêu cầu sửa được trên thẻ", async () => {

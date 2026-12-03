@@ -32,6 +32,8 @@ export interface CreditGateRequest {
 
 interface CreditGateCardProps extends CreditGateRequest {
   busy?: boolean;
+  /** Chỉ Lead nạp ví (business-flow §2); `false` ⇒ bỏ link nạp, nhắc nhờ Lead. Mặc định `true`. */
+  canTopUp?: boolean;
   onRun: () => void;
   onCancel: () => void;
 }
@@ -42,14 +44,22 @@ interface CreditGateCardProps extends CreditGateRequest {
  * hiện số credit ước tính và số dư; **người dùng bấm Chạy mới gọi AI**, Huỷ thì không trừ credit, tiến độ giữ nguyên.
  * Component độc lập, nhận dữ liệu qua props để agent (đợt sau) hiện lại trong chat.
  */
-export default function CreditGateCard({ title, lines, total, totalMax, totalUnknown = false, available, notes = [], note, busy = false, onRun, onCancel }: CreditGateCardProps) {
+export default function CreditGateCard({ title, lines, total, totalMax, totalUnknown = false, available, notes = [], note, busy = false, canTopUp = true, onRun, onCancel }: CreditGateCardProps) {
   const t = useTranslations("workspace.creditGate");
+  const tc = useTranslations("app.common");
   const ranged = totalMax !== undefined && totalMax > total;
   const short = !totalUnknown && available !== null && available < total;
   // Đủ cho cận dưới nhưng có thể thiếu nếu ra cận trên (nhiều màn): cảnh báo vàng, không chặn
   const mayShort = !totalUnknown && !short && ranged && available !== null && available < totalMax;
+  const topUp = canTopUp ? (
+    <Link href="/home/billing" className="underline font-bold">
+      {t("topUp")}
+    </Link>
+  ) : (
+    <span className="font-bold">{tc("askLeadTopUp")}</span>
+  );
   return (
-    <section role="dialog" aria-label={t("aria")} className="rounded-control border border-outline-variant bg-surface-container-lowest p-4 flex flex-col gap-3">
+    <section role="dialog" aria-label={t("aria")} className="rounded-control bg-surface-container-low p-4 flex flex-col gap-3">
       <div className="flex items-start gap-2">
         <Icon name="savings" size={20} />
         <div className="flex-1 min-w-0">
@@ -74,28 +84,22 @@ export default function CreditGateCard({ title, lines, total, totalMax, totalUnk
         </p>
       ))}
       {note && <p className="text-caption text-on-surface-muted">{note}</p>}
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-outline-variant pt-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 pt-1">
         {!totalUnknown && <span className="text-body font-bold">{ranged ? t("totalRange", { min: total, max: totalMax }) : t("total", { credits: total })}</span>}
         {available !== null && <span className={`text-caption ${short ? "text-error font-bold" : "text-on-surface-muted"}`}>{t("available", { credits: available })}</span>}
       </div>
       {short && (
         <p role="status" className="text-body text-error">
-          {t("short")}{" "}
-          <Link href="/home/billing" className="underline font-bold">
-            {t("topUp")}
-          </Link>
+          {t("short")} {topUp}
         </p>
       )}
       {mayShort && (
         <p role="status" className="text-body text-accent-gold-text">
-          {t("shortRange")}{" "}
-          <Link href="/home/billing" className="underline font-bold">
-            {t("topUp")}
-          </Link>
+          {t("shortRange")} {topUp}
         </p>
       )}
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={onCancel} disabled={busy} className="px-3 py-1.5 rounded-full text-body font-bold border border-outline-variant text-on-surface cursor-pointer disabled:opacity-50">
+        <button type="button" onClick={onCancel} disabled={busy} className="px-3 py-1.5 rounded-full text-body font-bold bg-surface-container-high text-on-surface cursor-pointer disabled:opacity-50">
           {t("cancel")}
         </button>
         <button type="button" onClick={onRun} disabled={busy} className="px-3 py-1.5 rounded-full text-body font-bold btn-gradient-primary text-white cursor-pointer disabled:opacity-50">

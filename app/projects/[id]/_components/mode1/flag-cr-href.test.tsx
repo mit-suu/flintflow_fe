@@ -12,12 +12,13 @@ function Probe() {
 }
 
 describe("useFlagCrHref (FLF-507)", () => {
-  it("mở khung chat với câu yêu cầu từ cờ và nguồn gap report điền sẵn", () => {
+  it("FLF-519: mở khung chat với cờ thành chip (flag_ids), nguồn gap report; chữ cờ không dán vào ô gõ", () => {
     renderWithIntl(<Probe />);
     const url = new URL(screen.getByRole("link").getAttribute("href")!, "http://x");
     expect(url.pathname).toBe("/projects/p1");
     expect(url.searchParams.get("crdraft")).toBe("1");
     expect(url.searchParams.get("source")).toBe("gap_report");
-    expect(url.searchParams.get("text")).toContain("Tìm kiếm");
+    expect(url.searchParams.get("flag_ids")).toBe("F1");
+    expect(url.searchParams.get("text")).toBeNull();
   });
 });

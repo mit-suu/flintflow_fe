@@ -176,25 +176,25 @@ export default function ReuploadDiffView({
       <button
         type="button"
         onClick={() => onSaveAsReference(file)}
-        className="px-3 py-1.5 rounded-[8px] border border-[#D9D4CA] text-body font-bold text-[#4B4842] hover:bg-[#F6F3EE]"
+        className="px-3 py-1.5 rounded-control text-body font-bold text-on-surface-medium hover:bg-surface-container-low"
       >
         {label}
       </button>
     ) : null;
-  const notice = "text-body text-[#7A5B12] bg-[#FFF6E0] border border-[#F1DFA8] rounded-[10px] px-3 py-2";
+  const notice = "text-body text-accent-gold-text bg-accent-gold-soft rounded-control px-3 py-2";
 
   return (
     <div className="flex flex-col gap-3">
       <UploadStep busy={busy || (!!handoff && !handoffDone)} onUpload={(f) => void upload(f)} title={t("title")} hint={beforeBaseline ? t("hintDraft") : t("hint")} />
       {error && (
-        <p role="alert" className="text-body text-[#B03030] bg-[#FDEDED] border border-[#F2CACA] rounded-[10px] px-3 py-2">
+        <p role="alert" className="text-body text-error bg-error-container rounded-control px-3 py-2">
           {error}
         </p>
       )}
       {diff && (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <p className="flex-1 text-body text-[#4B4842]">
+            <p className="flex-1 text-body text-on-surface-medium">
               {t.rich(draft ? "summaryDraft" : "summary", {
                 name: () => <strong>{diff.original_name}</strong>,
                 version: diff.against_version,
@@ -206,7 +206,7 @@ export default function ReuploadDiffView({
             {!draft && items.length > 0 && (
               <Link
                 href={crPrefillHref(projectId, { ...reuploadPrefill(diff, L), source: "reupload", ref: t("prefillRef", { name: diff.original_name }) })}
-                className="px-3 py-1.5 rounded-[8px] btn-gradient-primary text-white text-body font-bold"
+                className="px-3 py-1.5 rounded-control bg-primary text-on-primary hover:bg-primary-hover text-body font-bold"
               >
                 {t("createCr")}
               </Link>
@@ -230,24 +230,24 @@ export default function ReuploadDiffView({
           )}
           {markup.length > 0 && (
             <section className="flex flex-col gap-1.5">
-              <h3 className="text-body font-bold text-[#2B2925]">{t("markupTitle", { count: markup.length })}</h3>
+              <h3 className="text-body font-bold text-on-surface-dark">{t("markupTitle", { count: markup.length })}</h3>
               <ul className="flex flex-col gap-1.5">
                 {markup.map((m, i) => (
-                  <li key={i} className="rounded-[8px] border border-[#ECE7DE] px-3 py-2 text-body text-[#4B4842]">
+                  <li key={i} className="rounded-inner px-3 py-2 text-body text-on-surface-medium">
                     <p>{markupLine(m, L.t)}</p>
-                    {m.location?.text && <p className="text-caption text-[#8A857C]">{t("markupAt", { text: m.location.text })}</p>}
+                    {m.location?.text && <p className="text-caption text-on-surface-muted">{t("markupAt", { text: m.location.text })}</p>}
                   </li>
                 ))}
               </ul>
             </section>
           )}
           {draft && onApplyViaChat && items.length > 0 && (
-            <section className="flex flex-col gap-2 rounded-[10px] border border-[#ECE7DE] px-3 py-2">
-              <h3 className="text-body font-bold text-[#2B2925]">{t("applyTitle")}</h3>
+            <section className="flex flex-col gap-2 rounded-control px-3 py-2">
+              <h3 className="text-body font-bold text-on-surface-dark">{t("applyTitle")}</h3>
               <ul className="flex flex-col gap-1">
                 {items.map((item) => (
                   <li key={item.key}>
-                    <label className="flex items-start gap-2 text-body text-[#4B4842]">
+                    <label className="flex items-start gap-2 text-body text-on-surface-medium">
                       <input type="checkbox" className="mt-1" checked={picked.has(item.key)} onChange={() => toggle(item.key)} />
                       <span className="whitespace-pre-line">{[item.section, ...item.lines].filter(Boolean).join("\n")}</span>
                     </label>
@@ -258,7 +258,7 @@ export default function ReuploadDiffView({
                 type="button"
                 disabled={picked.size === 0}
                 onClick={() => onApplyViaChat(reuploadChatInstruction(diff, picked, L))}
-                className="self-start px-3 py-1.5 rounded-[8px] btn-gradient-primary text-white text-body font-bold disabled:opacity-50"
+                className="self-start px-3 py-1.5 rounded-control bg-primary text-on-primary hover:bg-primary-hover text-body font-bold disabled:opacity-50"
               >
                 {t("applyViaChat", { count: picked.size })}
               </button>

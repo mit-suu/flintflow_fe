@@ -16,6 +16,8 @@ import { userErrorMessage } from "@/lib/api/error-messages";
 import { hookErrorText } from "@/lib/hook-errors";
 import { isGoogleAuthEnabled } from "@/lib/google-auth";
 import GoogleDocsExportSection from "./GoogleDocsExportSection";
+import Modal from "@/components/ui/Modal";
+import Button from "@/components/ui/Button";
 import { openMigrationMissing } from "./template-migration/missing-flags";
 
 interface ExportPanelProps {
@@ -279,18 +281,8 @@ export default function ExportPanel({
   }, [waitingMockups, mockupPending]);
 
   return (
-    <div className="fixed inset-0 bg-black/35 backdrop-blur-sm z-50 flex items-center justify-center" onClick={onClose}>
-      <div
-        className="bg-white rounded-[20px] p-6 w-[440px] max-w-[92vw] shadow-[0_30px_80px_rgba(0,0,0,0.3)] flex flex-col gap-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between">
-          <h3 className="font-extrabold text-heading text-[#191817]">{t("title")}</h3>
-          <button type="button" onClick={onClose} aria-label={t("close")} className="p-1.5 hover:bg-[#F5F3F0] rounded-full text-[#8A867E] cursor-pointer">
-            ✕
-          </button>
-        </div>
-
+    <Modal open onClose={onClose} title={t("title")} locked={downloading || translating}>
+      <div className="flex flex-col gap-4">
         <div role="tablist" className="flex gap-1.5">
           <button
             type="button"
@@ -298,7 +290,7 @@ export default function ExportPanel({
             aria-selected={source === "draft"}
             onClick={() => selectSource("draft")}
             className={`px-3 py-1.5 rounded-full text-body font-bold cursor-pointer ${
-              source === "draft" ? "bg-[#191817] text-white" : "bg-[#F0EEEA] text-[#6B6862]"
+              source === "draft" ? "bg-on-surface text-on-primary" : "bg-surface-container-high text-on-surface-variant"
             }`}
           >
             {t("draftTab")}
@@ -311,7 +303,7 @@ export default function ExportPanel({
             onClick={() => selectSource("baseline")}
             title={hasBaseline ? undefined : t("noBaseline")}
             className={`px-3 py-1.5 rounded-full text-body font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-              source === "baseline" ? "bg-[#191817] text-white" : "bg-[#F0EEEA] text-[#6B6862]"
+              source === "baseline" ? "bg-on-surface text-on-primary" : "bg-surface-container-high text-on-surface-variant"
             }`}
           >
             {t("baselineTab")}
@@ -319,10 +311,10 @@ export default function ExportPanel({
         </div>
 
         <div className="flex items-center justify-between gap-3">
-          <span id="export-format-label" className="text-body text-[#4B4842]">
+          <span id="export-format-label" className="text-body text-on-surface-medium">
             {t("format")}
           </span>
-          <div role="radiogroup" aria-labelledby="export-format-label" className="flex gap-1 p-1 rounded-full bg-[#F0EEEA]">
+          <div role="radiogroup" aria-labelledby="export-format-label" className="flex gap-1 p-1 rounded-full bg-surface-container-high">
             {FORMAT_OPTIONS.map((option) => (
               <button
                 key={option.value}
@@ -331,7 +323,7 @@ export default function ExportPanel({
                 aria-checked={format === option.value}
                 onClick={() => selectFormat(option.value)}
                 className={`px-3 py-1 rounded-full text-body font-bold whitespace-nowrap cursor-pointer ${
-                  format === option.value ? "bg-white text-[#191817] shadow-sm" : "text-[#6B6862]"
+                  format === option.value ? "bg-surface-container-lowest text-on-surface shadow-sm" : "text-on-surface-variant"
                 }`}
               >
                 {option.label}
@@ -344,10 +336,10 @@ export default function ExportPanel({
 
         {languageChoices && (
           <div className="flex items-center justify-between gap-3">
-            <span id="export-language-label" className="text-body text-[#4B4842]">
+            <span id="export-language-label" className="text-body text-on-surface-medium">
               {t("fileLanguage")}
             </span>
-            <div role="radiogroup" aria-labelledby="export-language-label" className="flex gap-1 p-1 rounded-full bg-[#F0EEEA]">
+            <div role="radiogroup" aria-labelledby="export-language-label" className="flex gap-1 p-1 rounded-full bg-surface-container-high">
               {languageChoices.map((option) => {
                 const checked = (fileLanguage ?? documentLanguage) === option;
                 return (
@@ -357,7 +349,7 @@ export default function ExportPanel({
                     role="radio"
                     aria-checked={checked}
                     onClick={() => selectLanguage(option)}
-                    className={`px-3 py-1 rounded-full text-body font-bold cursor-pointer ${checked ? "bg-white text-[#191817] shadow-sm" : "text-[#6B6862]"}`}
+                    className={`px-3 py-1 rounded-full text-body font-bold cursor-pointer ${checked ? "bg-surface-container-lowest text-on-surface shadow-sm" : "text-on-surface-variant"}`}
                   >
                     {tLanguage(option)}
                   </button>
@@ -368,21 +360,21 @@ export default function ExportPanel({
         )}
 
         {baselineCheckError && (
-          <div className="text-caption text-[#B03030]">{t("baselineCheckFailedWith", { error: baselineCheckError })}</div>
+          <div className="text-caption text-error">{t("baselineCheckFailedWith", { error: baselineCheckError })}</div>
         )}
 
-        {loading && <div className="text-body text-[#A8A49C] italic">{t("loading")}</div>}
+        {loading && <div className="text-body text-on-surface-subtle italic">{t("loading")}</div>}
 
         {empty && (
-          <div className="bg-[#FBF4E4] border border-[#F0DFB4] rounded-[12px] p-3.5 text-body text-[#6B5A2A]">
+          <div className="bg-accent-gold-soft rounded-control p-3.5 text-body text-accent-gold-text">
             {t("emptySource")}
           </div>
         )}
 
-        {!empty && error && <div className="text-caption text-[#B03030]">{hookErrorText(error, tHook)}</div>}
+        {!empty && error && <div className="text-caption text-error">{hookErrorText(error, tHook)}</div>}
 
         {!empty && document && (
-          <div className="bg-[#FAF9F7] border border-[#ECEAE5] rounded-[12px] p-3.5 flex flex-col gap-1.5 text-body text-[#4B4842]">
+          <div className="bg-surface-container-low rounded-control p-3.5 flex flex-col gap-1.5 text-body text-on-surface-medium">
             <div className="flex items-center justify-between">
               <span>{t("version")}</span>
               <span className="font-mono font-bold">
@@ -392,7 +384,7 @@ export default function ExportPanel({
             </div>
             <div className="flex items-center justify-between">
               <span>{sourceFile ? t("redOpenCount") : t("redCount")}</span>
-              <span className={`font-bold ${redCount > 0 ? "text-[#B03030]" : "text-[#1F7A45]"}`}>{redCount}</span>
+              <span className={`font-bold ${redCount > 0 ? "text-error" : "text-success"}`}>{redCount}</span>
             </div>
             {(requestedLanguage ?? language) && (
               <div className="flex items-center justify-between">
@@ -413,7 +405,7 @@ export default function ExportPanel({
 
         {/* FLF-265: chỉ báo, KHÔNG chặn tải — mục chưa dịch in chữ gốc trong file (BE không bao giờ dịch lúc xuất) */}
         {!requestedLanguage && !empty && document && translation && translation.missing > 0 && (
-          <div role="status" className="bg-accent-gold-soft border border-accent-gold-border rounded-control p-3 text-body text-accent-gold-text leading-relaxed flex flex-col items-start gap-1.5">
+          <div role="status" className="bg-accent-gold-soft rounded-control p-3 text-body text-accent-gold-text leading-relaxed flex flex-col items-start gap-1.5">
             <span>{t("untranslated", { count: translation.missing })}</span>
             {onTranslate && (
               <button type="button" onClick={() => onTranslate()} className="font-bold hover:underline cursor-pointer">
@@ -425,7 +417,7 @@ export default function ExportPanel({
 
         {/* FLF-334 B: ngôn ngữ khác KHÔNG in chữ gốc thay chỗ thiếu — BE chặn, mời dịch nốt (hộp dịch báo credit trước khi chạy) */}
         {incomplete && (
-          <div role="alert" className="bg-accent-gold-soft border border-accent-gold-border rounded-control p-3 text-body text-accent-gold-text leading-relaxed flex flex-col items-start gap-1.5">
+          <div role="alert" className="bg-accent-gold-soft rounded-control p-3 text-body text-accent-gold-text leading-relaxed flex flex-col items-start gap-1.5">
             <span>
               {incomplete.count === null
                 ? incomplete.message
@@ -461,7 +453,7 @@ export default function ExportPanel({
         ) : (
           <>
             {(mockupAsk || waitingMockups) && mockupPending > 0 && source === "draft" && (
-              <div role="alert" className="flex flex-col gap-2 rounded-[10px] bg-[#FFF6E5] px-3 py-2.5 text-body text-[#7A4B00]">
+              <div role="alert" className="flex flex-col gap-2 rounded-control bg-accent-gold-soft px-3 py-2.5 text-body text-accent-gold-text">
                 <span>{waitingMockups ? t("mockupWaiting", { count: mockupPending }) : t("mockupPending", { count: mockupPending })}</span>
                 {!waitingMockups && (
                   <div className="flex flex-wrap gap-3">
@@ -491,7 +483,7 @@ export default function ExportPanel({
             )}
 
             {translateAsk && (
-              <div role="alert" className="flex flex-col gap-2 rounded-[10px] bg-[#FFF6E5] px-3 py-2.5 text-body text-[#7A4B00]">
+              <div role="alert" className="flex flex-col gap-2 rounded-control bg-accent-gold-soft px-3 py-2.5 text-body text-accent-gold-text">
                 <span>{t("translateBeforeExport", { count: translateAsk.missing, credits: translateAsk.estimated_credits })}</span>
                 <div className="flex flex-wrap gap-3">
                   <button type="button" onClick={() => void translateThenDownload()} className="font-bold hover:underline cursor-pointer">
@@ -512,15 +504,16 @@ export default function ExportPanel({
               </div>
             )}
 
-            {translating && <div role="status" className="text-body text-[#7A4B00]">{t("translatingBeforeExport")}</div>}
+            {translating && <div role="status" className="text-body text-accent-gold-text">{t("translatingBeforeExport")}</div>}
 
-            {downloadError && <div className="text-body text-[#B03030]">{downloadError}</div>}
+            {downloadError && <div className="text-body text-error">{downloadError}</div>}
 
-            <button
-              type="button"
-              disabled={downloading || translating || empty || loading}
+            <Button
+              fullWidth
+              loading={downloading}
+              disabled={translating || empty || loading}
               onClick={() => void startDownload()}
-              className="w-full py-2.5 rounded-[10px] bg-[#191817] text-white text-body font-bold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2"
+              className="bg-on-surface hover:bg-on-surface-dark"
             >
               {downloading
                 ? format === "pdf"
@@ -531,10 +524,10 @@ export default function ExportPanel({
                   : baselineVersion
                     ? t("downloadBaselineVersion", { extension, version: baselineVersion })
                     : t("downloadBaseline", { extension })}
-            </button>
+            </Button>
           </>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }

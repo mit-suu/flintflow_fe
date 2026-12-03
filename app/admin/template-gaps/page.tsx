@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { PagedDataList } from "@/components/ui";
 import { fetchTemplateGaps, type TemplateGapRow } from "@/lib/api/admin";
 import { usePagedList } from "@/lib/hooks/use-paged-list";
@@ -9,6 +9,7 @@ import AdminHeader from "../_components/AdminHeader";
 import { AdminMain, AdminPageHeader, AdminScroll, ErrorBanner } from "../_components/AdminPage";
 import { userErrorMessage } from "@/lib/api/error-messages";
 import { sectionLabel } from "@/lib/constants/fpt-sections";
+import type { Locale } from "@/lib/i18n";
 
 const PAGE_SIZE = 20;
 
@@ -22,6 +23,7 @@ const ROW_GRID = "md:grid md:grid-cols-[minmax(0,1fr)_96px_96px_minmax(0,0.8fr)]
  */
 export default function AdminTemplateGapsPage() {
   const t = useTranslations("admin");
+  const locale = useLocale() as Locale;
   /** Số dự án làm cơ sở thống kê — của toàn bộ, không theo trang. */
   const [projects, setProjects] = useState<number | null>(null);
 
@@ -74,7 +76,7 @@ export default function AdminTemplateGapsPage() {
                   <span className="md:hidden">{t("templateGaps.colEmpty")}: </span>
                   {row.empty}
                 </span>
-                <span className="text-muted-foreground min-w-0">{row.suggested_destination ? sectionLabel(row.suggested_destination, "vi") : "-"}</span>
+                <span className="text-muted-foreground min-w-0">{row.suggested_destination ? sectionLabel(row.suggested_destination, locale) : "-"}</span>
               </>
             )}
           />

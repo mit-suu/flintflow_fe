@@ -25,7 +25,6 @@ import {
   CR_OPEN_STATUSES,
   CR_REDRAFT_STATUSES,
   KEEPABLE_VIOLATION_RULES,
-  type CreateCrRequest,
   type CrDetail,
   type CrLocation,
   type CrOwnOpenMeta,
@@ -51,10 +50,39 @@ export interface CrChatPrefill {
   requester?: string;
   previewId?: string;
   commentId?: string;
+  /**
+   * FLF-519: cờ đính kèm CR dạng chip trong ô chat (`title` = tên ngắn làm tiêu đề CR khi ô gõ trống). Có cờ ⇒ CR tạo ra
+   * mang `flag_ids`, ô gõ trống vẫn gửi được (mô tả lấy từ cờ ở BE).
+   */
+  flags?: CrPrefillFlag[];
+  /** FLF-519: người dùng vừa gỡ chip cờ cuối cùng ⇒ ô chat nhắc cách gắn lại. */
+  flagsRemoved?: boolean;
 }
+
+export interface CrPrefillFlag {
+  id: string;
+  /** Tên ngắn trên chip (mã phần tử + loại cờ); cũng làm tiêu đề CR khi ô gõ trống. */
+  title: string;
+  /** Câu đầy đủ của cờ - hiện khi bấm mở chip. */
+  text?: string;
+  /** Dòng phụ khi mở chip: "Mục: … · Loại: …". */
+  meta?: string;
+}
+
+/** Cờ còn gắn với lệnh sắp gửi (chip trong ô chat). */
+const prefillFlags = (prefill: CrChatPrefill | null): CrPrefillFlag[] => prefill?.flags ?? [];
 
 /** Việc đang chạy — để luồng chat nói "AI đang …". */
 export type CrChatBusy = "create" | CrAction | "amend" | "answers" | "material" | "reject" | "redraft" | "cancel" | "revert" | "decide";
+
+/**
+ * Lý do hệ thống tự ghi khi người dùng bỏ một chỗ mà không nhập ghi chú (business-flow C-4: trong CR, bỏ một chỗ = kết luận
+ * "không liên quan", lý do không bắt buộc). Đây không phải lý do thật ⇒ chỗ hiển thị đổi thành "Không ghi lý do".
+ */
+const AUTO_DROP_REASON = "Người yêu cầu bỏ đề xuất này trong khung chat";
+const AUTO_KEEP_DIAGRAM_REASON = "Người yêu cầu giữ hình gốc của tài liệu";
+const autoRejectReason = (loc: CrLocation): string => (loc.found_by.includes("diagram") ? AUTO_KEEP_DIAGRAM_REASON : AUTO_DROP_REASON);
+export const isAutoRejectReason = (reason: string | null | undefined): boolean => reason === AUTO_DROP_REASON;
 
 /** Đề xuất đã đổi (AI làm lại / soạn lại) ⇒ khoá khác ⇒ người dùng phải đồng ý lại. */
 export const proposalKey = (l: CrLocation): string =>
@@ -436,17 +464,20 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
   /** 3.1 trong chat: người dùng chọn nguồn + người yêu cầu cho lệnh sửa đầu tiên ⇒ tạo CR ⇒ chạy tiếp. */
   const startCr = useCallback(
     async (source: CrChatSource) => {
-      if (!pending) return;
+      if (pending === null) return;
       const instruction = pending;
       const seed = pendingSeed;
+      const flags = prefillFlags(prefill);
       const created = await call("create", () =>
         createCr(projectId, {
-          title: titleFromInstruction(instruction),
+          // FLF-519: ô gõ trống (chỉ có chip cờ) ⇒ tiêu đề lấy từ cờ, mô tả để trống (BE lấy nội dung cờ)
+          title: titleFromInstruction(instruction || flags.map((f) => f.title).join("; ")),
           description: (seed?.description ?? instruction).slice(0, 5000),
           source: { kind: source.kind, ref: source.ref?.trim() || null, note: seed ? "Tạo từ bản xem trước trong khung chat" : "Tạo từ khung chat" },
           requester: source.requester.trim(),
           ...(seed ? { preview_id: seed.previewId } : prefill?.previewId ? { preview_id: prefill.previewId } : {}),
           ...(prefill?.commentId && source.kind === "viewer_comment" ? { comment_id: prefill.commentId } : {}),
+          ...(flags.length ? { flag_ids: flags.map((f) => f.id) } : {}),
         })
       );
       if (!created) return;
@@ -503,46 +534,24 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
   );
 
   /**
-   * FLF-445: thẻ nhóm cờ ở hàng việc chờ quyết tạo thẳng một CR (nguồn và người yêu cầu đã chọn trên thẻ) rồi chạy tiếp
-   * như CR mở từ chat. Không đi qua `pending`/`send` (thứ tự gửi của ô chat giữ nguyên). Lỗi BE ⇒ ném để thẻ hiện lỗi.
+   * FLF-445 + FLF-519: thẻ nhóm cờ ở hàng việc chờ quyết đặt các cờ thành chip trong ô chat (nguồn Gap report, người yêu cầu
+   * đã chọn trên thẻ) thay vì tạo thẳng CR; người dùng gõ thêm hướng sửa (hoặc để trống) rồi gửi như lối "Tạo CR" ở panel cờ.
    */
-  const startFromFlags = useCallback(
-    async (req: Pick<CreateCrRequest, "title" | "description" | "source" | "requester"> & { flag_ids: string[] }): Promise<string> => {
-      setBusy("create");
-      setError(null);
-      let created: CrDetail;
-      try {
-        const res = await createCr(projectId, {
-          ...req,
-          title: titleFromInstruction(req.title),
-          description: req.description.slice(0, 5000),
-          requester: req.requester.trim(),
-        });
-        if (!res.data) throw new Error(t("running"));
-        created = res.data;
-      } finally {
-        // Trả `busy` trước khi chạy tiếp: `advance` tự đặt `busy` cho từng bước AI (đặt sau sẽ xoá mất trạng thái đang chạy)
-        if (alive.current) setBusy(null);
-      }
-      if (alive.current) {
-        setDetail(created);
-        setPending(null);
-        setPendingSeed(null);
-        setPrefill(null);
-        setSent(null);
-      }
-      // Chạy tiếp (làm rõ, tìm vị trí...) như CR mở từ chat; thẻ không chờ, khung chat hiện tiến trình
-      void advance(created, new Set());
-      return created.change_request.cr_id;
-    },
-    [advance, projectId, t]
-  );
+  const startFromFlags = useCallback((flags: CrPrefillFlag[], requester?: string) => {
+    setSent(null);
+    setError(null);
+    setOwnOpen(null);
+    setPending(null);
+    setPendingSeed(null);
+    setPrefill({ kind: "gap_report", requester: requester?.trim() || undefined, flags });
+  }, []);
 
   /** Ô chat (chip "Sửa tài liệu" bật): định tuyến theo bước đang ở. */
   const send = useCallback(
     async (text: string) => {
       const value = text.trim();
-      if (!value) return;
+      // FLF-519: ô gõ trống chỉ gửi được khi có chip cờ và chưa có CR đang mở (lệnh đầu tiên của CR từ cờ)
+      if (!value && !(detail === null && prefillFlags(prefill).length > 0)) return;
       // FLF-480 (B17): trước khi gộp lệnh vào "CR đang mở", đọc lại trạng thái - CR có thể đã ghi / đóng ở nơi khác
       let current: CrDetail | null = detail;
       if (detail && !sendingRef.current) {
@@ -580,7 +589,7 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
         sendingRef.current = false;
       }
     },
-    [detail, sendToCr, refreshOpen, projectId, t]
+    [detail, prefill, sendToCr, refreshOpen, projectId, t]
   );
 
   /**
@@ -679,6 +688,15 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
     /** FLF-375: nguồn điền sẵn cho CR sắp tạo (lối vào từ gap report, comment, cờ…). */
     prefill,
     setPrefill,
+    /** FLF-519: gỡ một chip cờ khỏi lệnh sắp gửi (tách cờ khỏi CR, BF C-1). */
+    removePrefillFlag: (id: string) =>
+      setPrefill((p) => {
+        if (!p) return p;
+        const flags = (p.flags ?? []).filter((f) => f.id !== id);
+        return { ...p, flags, flagsRemoved: flags.length === 0 };
+      }),
+    /** FLF-519: còn chip cờ trong ô chat ⇒ gửi được khi ô gõ trống (chỉ trước khi có CR đang mở). */
+    canSendEmpty: detail === null && pending === null && prefillFlags(prefill).length > 0,
     /**
      * "Tạo change request" từ một bản xem trước (thẻ chat hay hộp xem chi tiết) ⇒ mở thẻ chọn nguồn + người yêu cầu ngay trong
      * chat, CR tạo ra kèm bản xem trước đó (FLF-318: lệnh thêm / xoá use case mang cả đoạn hỏi đáp làm mô tả).
@@ -792,14 +810,14 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
         saveAccepted(id, next);
         await advance(d, next);
       }),
-    /** Giữ nguyên / bỏ một chỗ (kèm lý do). `reason` riêng: vd "Bỏ yêu cầu" sau màn so sánh 3 cột (FLF-375). */
+    /** Giữ nguyên / bỏ một chỗ. `reason`: ghi chú người dùng nhập (không bắt buộc) hoặc lý do riêng, vd "Bỏ yêu cầu" sau màn so sánh 3 cột (FLF-375); trống ⇒ lý do tự ghi. */
     reject: (loc: CrLocation, reason?: string) =>
       void withCr(async (id) => {
         const d = await call("reject", () =>
           patchLocation(projectId, id, loc.location_id, {
             conclusion: "not_related",
             // Vị trí sơ đồ gốc (§4.13): "bỏ" nghĩa là giữ hình người dùng vẽ sẵn
-            reason: reason ?? (loc.found_by.includes("diagram") ? "Người yêu cầu giữ hình gốc của tài liệu" : "Người yêu cầu bỏ đề xuất này trong khung chat"),
+            reason: reason?.trim() || autoRejectReason(loc),
           })
         );
         await advance(d);
@@ -815,7 +833,7 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
           const d = await call("reject", () =>
             patchLocation(projectId, id, loc.location_id, {
               conclusion: "not_related",
-              reason: loc.found_by.includes("diagram") ? "Người yêu cầu giữ hình gốc của tài liệu" : "Người yêu cầu bỏ đề xuất này trong khung chat",
+              reason: autoRejectReason(loc),
             })
           );
           if (!d) return;
