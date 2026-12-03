@@ -65,6 +65,15 @@ interface UseAbsorbScanArgs<R extends { key: string }> {
   playKey: string;
 }
 
+/** Khung cuộn gần nhất chứa trang tài liệu (vùng cuộn của workspace; không có thì cả trang). */
+export const scrollParentOf = (el: HTMLElement): HTMLElement => {
+  for (let n = el.parentElement; n; n = n.parentElement) {
+    const oy = getComputedStyle(n).overflowY;
+    if (oy === "auto" || oy === "scroll") return n;
+  }
+  return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
+};
+
 export function useAbsorbScan<R extends { key: string }>({ rows, binOf, wrapRef, paperRef, cutLineRef, rowRefs, chipRefs, playKey }: UseAbsorbScanArgs<R>) {
   const reduceMotion = useReducedMotion();
   const rafRef = useRef(0);
@@ -90,7 +99,7 @@ export function useAbsorbScan<R extends { key: string }>({ rows, binOf, wrapRef,
     setScanning(false);
     setPieces([]);
     setCut(new Set());
-    if (paperRef.current) paperRef.current.scrollTop = 0;
+    if (paperRef.current) scrollParentOf(paperRef.current).scrollTop = 0;
   }, [paperRef]);
 
   // Chạy một lần mỗi lần upload (hoặc khi bấm Xem lại); giảm chuyển động / đã xem ⇒ vào thẳng trạng thái đã lắng
@@ -102,12 +111,13 @@ export function useAbsorbScan<R extends { key: string }>({ rows, binOf, wrapRef,
     if (!paper || !wrap || rows.length === 0) return;
     const duration = Math.min(Math.max(rows.length * SCAN_MS_PER_SECTION, SCAN_MIN_MS), SCAN_MAX_MS);
     const launched = new Set<string>();
+    // Khung cuộn của trang: tìm một lần cho cả lượt, không dò cây DOM mỗi khung hình
+    const scroller = scrollParentOf(paper);
     let start = 0;
 
     const tick = (now: number) => {
       if (!start) {
         start = now;
-        paper.scrollTop = 0;
         setArrived({});
         setCut(new Set());
         setPieces([]);
@@ -116,12 +126,15 @@ export function useAbsorbScan<R extends { key: string }>({ rows, binOf, wrapRef,
         writeSeen(playKey);
       }
       const p = Math.min((now - start) / duration, 1);
-      const total = paper.scrollHeight;
-      const view = paper.clientHeight;
-      // Con trỏ cắt theo toạ độ nội dung; trang cuộn để con trỏ đứng ở CUT_LINE_AT của khung nhìn
+      // Trang tài liệu trải hết chiều dài, khung cuộn của trang cuộn theo: con trỏ cắt tính theo toạ độ trong trang tài liệu,
+      // khung cuộn giữ con trỏ ở CUT_LINE_AT của khung nhìn
+      const total = paper.offsetHeight;
+      const view = scroller.clientHeight;
       const cursor = p * total;
-      paper.scrollTop = Math.min(Math.max(cursor - view * CUT_LINE_AT, 0), Math.max(total - view, 0));
-      if (cutLineRef.current) cutLineRef.current.style.transform = `translateY(${cursor - paper.scrollTop}px)`;
+      const scrollerTop = scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top;
+      const paperTop = paper.getBoundingClientRect().top - scrollerTop + scroller.scrollTop;
+      scroller.scrollTop = Math.min(Math.max(paperTop + cursor - view * CUT_LINE_AT, 0), Math.max(scroller.scrollHeight - view, 0));
+      if (cutLineRef.current) cutLineRef.current.style.transform = `translateY(${cursor}px)`;
 
       const box = wrap.getBoundingClientRect();
       const paperBox = paper.getBoundingClientRect();
@@ -130,7 +143,7 @@ export function useAbsorbScan<R extends { key: string }>({ rows, binOf, wrapRef,
         if (launched.has(r.key)) continue;
         const el = rowRefs.current.get(r.key);
         // Toạ độ dòng theo nội dung trang (không phụ thuộc phần tử cha định vị)
-        const top = el ? el.getBoundingClientRect().top - paperBox.top + paper.scrollTop : 0;
+        const top = el ? el.getBoundingClientRect().top - paperBox.top : 0;
         if (!el || top + el.offsetHeight / 2 > cursor) continue;
         launched.add(r.key);
         const bin = binOf(r);

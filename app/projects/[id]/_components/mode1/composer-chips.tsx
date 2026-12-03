@@ -108,9 +108,7 @@ export function FlagChip({
           className="inline-flex max-w-full items-center gap-1.5 rounded-control bg-surface-container px-3 py-1.5 text-body font-semibold text-on-surface hover:bg-surface-container-high cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
           <Icon name="flag" size={14} className="text-error" />
-          <span className="font-medium text-on-surface-muted">
-            {t("fromFlag")}
-          </span>
+          <span className="sr-only">{t("fromFlag")}</span>
           <span className="truncate">{flag.title}</span>
         </button>
       )}
@@ -122,7 +120,7 @@ export function FlagChip({
   );
 }
 
-/** Chip "Đang trả lời: <mục>" khi đang gõ hướng soạn lại một đề xuất; ✕ huỷ chế độ đó. */
+/** Chip "<mục>" (bút chì + tên ngắn) khi đang gõ hướng soạn lại một đề xuất; ✕ huỷ chế độ đó. */
 export function ReplyChip({
   title,
   onCancel,
@@ -135,9 +133,7 @@ export function ReplyChip({
     <div className="group relative max-w-full">
       <span className="inline-flex max-w-full items-center gap-1.5 rounded-control bg-primary-soft px-3 py-1.5 text-body font-semibold text-on-surface">
         <Icon name="pencil" size={14} className="text-primary-hover" />
-        <span className="font-medium text-on-surface-muted">
-          {t("replying")}
-        </span>
+        <span className="sr-only">{t("replying")}</span>
         <span className="truncate">{title}</span>
       </span>
       <CornerRemove label={t("cancelReply")} onClick={onCancel} />
@@ -145,7 +141,7 @@ export function ReplyChip({
   );
 }
 
-/** Dòng chip tĩnh trên bong bóng đã gửi: "Từ cờ: …" (không bấm được). */
+/** Dòng chip tĩnh trên bong bóng đã gửi: "Từ cờ: …" (không bấm được) - in đủ tên cờ, xuống dòng khi dài (ô chat mới rút gọn). */
 export function SentFlagLine({
   titles,
   count,
@@ -160,13 +156,12 @@ export function SentFlagLine({
         titles.map((title, i) => (
           <span
             key={i}
-            className="inline-flex max-w-full items-center gap-1 rounded-inner bg-surface-container-lowest/70 px-2 py-0.5 text-caption font-semibold text-on-surface"
+            className="inline-flex max-w-full items-start gap-1 rounded-inner bg-surface-container-lowest/70 px-2 py-0.5 text-caption font-semibold text-on-surface"
           >
-            <Icon name="flag" size={12} className="text-error" />
-            <span className="font-medium text-on-surface-muted">
-              {t("fromFlag")}
-            </span>
-            <span className="truncate">{title}</span>
+            {/* Icon cờ đỏ đã nói "từ cờ" - chữ chỉ còn cho trình đọc màn hình */}
+            <Icon name="flag" size={12} className="mt-0.5 shrink-0 text-error" />
+            <span className="sr-only">{t("fromFlag")}</span>
+            <span className="min-w-0 break-words">{title}</span>
           </span>
         ))
       ) : (

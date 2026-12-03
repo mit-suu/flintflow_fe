@@ -273,6 +273,11 @@ export interface ExtractionSection {
   reading?: boolean;
   /** Thứ đã tìm thấy trong mục. Thiếu (BE cũ) ⇒ rỗng. */
   found?: FoundGroup[];
+  /**
+   * Ảnh AI đã đọc trong mục: `kind` = loại sơ đồ, `other` (không phải sơ đồ, bỏ qua) hoặc `unsupported` / `unavailable` / `failed`
+   * (không đọc được). Ảnh chưa tới lượt không có mặt. Thiếu (BE cũ) ⇒ rỗng.
+   */
+  images?: { block_id: string; kind: string }[];
 }
 
 /** `GET /projects/:id/import/source` — chữ gốc của file theo mục, đúng thứ tự trong file. Tải một lần, không poll. */
@@ -281,6 +286,8 @@ export interface ImportSourceBlock {
   kind: DocBlockKind;
   /** Bảng: các dòng `| a | b |` nối bằng xuống dòng; ảnh: rỗng. */
   text: string;
+  /** Ảnh: part ảnh trong file gốc, tải qua `fetchImportImage`. Thiếu ⇒ không có ảnh để hiện. */
+  image?: string;
 }
 export interface ImportSourceSection {
   section_id: string;
@@ -361,7 +368,8 @@ export interface GetImportResponse {
   import: ImportedDocument | null;
   profile: TemplateProfile | null;
   /** `needs_review_count`: số chỗ sẽ thành cờ "Cần xem" trong workspace (không còn bước xác nhận sau khi đọc file). */
-  extraction: { sections: ExtractionSection[]; needs_review_count: number };
+  /** `found_total`: tổng đã tìm thấy của cả file, mỗi phần tử một lần dù nhắc ở nhiều mục. Thiếu (BE cũ) ⇒ FE tự cộng từng mục. */
+  extraction: { sections: ExtractionSection[]; found_total?: FoundGroup[]; needs_review_count: number };
   blocks_count: number;
   credit_estimate?: CreditEstimate | null;
   /** FLF-336 I-5: có sau lần finalize đầu (kể cả khi dừng ở `incomplete`). */

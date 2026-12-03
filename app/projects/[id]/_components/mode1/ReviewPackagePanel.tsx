@@ -10,6 +10,7 @@ import { getReviewPackage, releaseDocument, requestPackageChanges, submitReviewP
 import type { ReviewPackage } from "@/types/doc-version";
 import PersonName from "@/components/ui/PersonName";
 import Skeleton from "@/components/ui/Skeleton";
+import InfoTip, { DisabledReasonTip } from "@/components/ui/info-tip";
 import type { Flag } from "@/types/spine";
 import type { OrgRole } from "@/types/organization";
 import { useMode1Labels } from "./i18n";
@@ -65,6 +66,14 @@ const BLOCKER_FLAGS_SHOWN = 5;
 const REASON_MIN = 10;
 
 /**
+ * Gói đã tải gần nhất theo dự án: panel Công cụ đóng / mở lại (hoặc đổi panel) thì hiện ngay gói cũ rồi tải lại ngầm, không
+ * quay về khung chờ trong lúc BE trả lời.
+ */
+const lastPackage = new Map<string, ReviewPackage | null>();
+/** Chỉ cho test: mỗi test bắt đầu như lần mở đầu tiên. */
+export const _clearReviewPackageCache = (): void => lastPackage.clear();
+
+/**
  * Gói duyệt (FLF-330, business-flow §3.2 C-7 — CR kiểu GitHub): bản nháp chung = baseline gốc + mọi CR BA đã xác nhận;
  * BA **gửi Lead duyệt cả gói** (cờ đỏ = 0) ⇒ bản nháp khoá; Lead **duyệt cả gói** (= phát hành số chính) hoặc **yêu cầu
  * sửa** kèm lý do ⇒ mở khoá. Lead tự làm thì phát hành thẳng từ đây. Không duyệt từng CR.
@@ -73,8 +82,8 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
   const t = useTranslations("mode1.reviewPackage");
   const L = useMode1Labels();
   const flagCrHref = useFlagCrHref(projectId);
-  const [pkg, setPkg] = useState<ReviewPackage | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [pkg, setPkg] = useState<ReviewPackage | null>(() => lastPackage.get(projectId) ?? null);
+  const [loading, setLoading] = useState(() => !lastPackage.has(projectId));
   const [busy, setBusy] = useState<"submit" | "changes" | "release" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [blockingFlags, setBlockingFlags] = useState<Flag[]>([]);
@@ -87,6 +96,7 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
     () =>
       getReviewPackage(projectId)
         .then((res) => {
+          lastPackage.set(projectId, res.data ?? null);
           setPkg(res.data ?? null);
           setError(null);
         })
@@ -176,10 +186,13 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
   const btn = "px-3 py-1.5 rounded-control text-body font-bold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
 
   return (
-    <section className="flex flex-col gap-2.5" aria-label={t("aria")}>
+    <section className="flex flex-col gap-3" aria-label={t("aria")}>
       {/* Panel hẹp ⇒ pill trạng thái xuống dòng chứ không bị ép/cắt ở mép phải */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-extrabold text-on-surface text-body">{t("title")}</h3>
+        <h3 className="inline-flex items-center gap-1 text-heading font-extrabold text-on-surface">
+          {t("title")}
+          {count === 0 && <InfoTip text={t("empty")} />}
+        </h3>
         <span
           className={`shrink-0 whitespace-nowrap px-2 py-0.5 rounded-full text-caption font-bold ${
             pending ? "bg-primary-soft text-primary-hover" : pkg.status === "changes_requested" ? "bg-error-container text-error" : "bg-surface-container-high text-on-surface-medium"
@@ -189,7 +202,7 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
         </span>
       </div>
       {/* Bản nháp hiện "1.0 · 3 thay đổi chưa duyệt" — chỉ số chính (business-flow §2) */}
-      <p className="text-heading font-extrabold text-on-surface">{pkg.draft_label}</p>
+      <p className="-mt-2 text-body font-semibold text-on-surface-medium">{pkg.draft_label}</p>
 
       {pending && (
         <p role="status" className="text-body text-primary-hover bg-primary-soft rounded-control px-3 py-2 leading-relaxed">
@@ -256,9 +269,7 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
           </PackageGroup>
         )}
         </>
-      ) : (
-        <p className="text-body text-on-surface-muted">{t("empty")}</p>
-      )}
+      ) : null}
 
       {error && (
         <div role="alert" className="text-body text-error bg-error-container rounded-control px-3 py-2">
@@ -366,9 +377,10 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
           )}
         </div>
       )}
-      {shownBlock !== null && count === 0 && asking === null && (canSubmit || isLead) && <p className="text-caption text-on-surface-muted">{shownBlock}</p>}
 
       {asking === null && (
+        // Gói rỗng: lý do nút tắt hiện khi rê chuột, không thêm dòng chữ
+        <DisabledReasonTip reason={count === 0 && (canSubmit || isLead) ? shownBlock : null}>
         <div className="flex flex-wrap gap-2">
           {canSubmit && (
             <button
@@ -415,6 +427,7 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
             </button>
           )}
         </div>
+        </DisabledReasonTip>
       )}
     </section>
   );

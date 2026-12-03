@@ -143,7 +143,7 @@ const doc = (over: Partial<ImportedDocument>): ImportedDocument =>
 
 describe("ImportProgress - tiến trình đọc file", () => {
   it("ba pha chữ thường; pha hiện tại đánh dấu bước đang làm, kèm x/y mục; có thể rời trang", () => {
-    renderWithIntl(<ImportProgress doc={doc({})} sections={[{ section_id: "fixed:1", status: "done", fields_total: 1, fields_needing_review: 0, error: null }, { section_id: "fixed:2.1", status: "pending", fields_total: 0, fields_needing_review: 0, error: null }]} onResume={() => {}} />);
+    renderWithIntl(<ImportProgress projectId="p1" doc={doc({})} sections={[{ section_id: "fixed:1", status: "done", fields_total: 1, fields_needing_review: 0, error: null }, { section_id: "fixed:2.1", status: "pending", fields_total: 0, fields_needing_review: 0, error: null }]} onResume={() => {}} />);
     expect(screen.getByText(/Có thể rời trang/)).toBeInTheDocument();
     const current = screen.getByRole("listitem", { current: "step" });
     expect(current).toHaveTextContent("Đọc nội dung");
@@ -154,12 +154,12 @@ describe("ImportProgress - tiến trình đọc file", () => {
     const onPause = vi.fn();
     const onResume = vi.fn();
     const sections = [{ section_id: "fixed:1", status: "done" as const, fields_total: 1, fields_needing_review: 0, error: null }, { section_id: "fixed:2.1", status: "pending" as const, fields_total: 0, fields_needing_review: 0, error: null }];
-    const { unmount } = renderWithIntl(<ImportProgress doc={doc({})} sections={sections} onResume={onResume} onPause={onPause} />);
+    const { unmount } = renderWithIntl(<ImportProgress projectId="p1" doc={doc({})} sections={sections} onResume={onResume} onPause={onPause} />);
     fireEvent.click(screen.getByRole("button", { name: /Dừng đọc/ }));
     expect(onPause).toHaveBeenCalled();
     unmount();
 
-    renderWithIntl(<ImportProgress doc={doc({ paused: { reason: "user", at: "2026-11-08T00:00:00.000Z" } })} sections={sections} onResume={onResume} onPause={onPause} />);
+    renderWithIntl(<ImportProgress projectId="p1" doc={doc({ paused: { reason: "user", at: "2026-11-08T00:00:00.000Z" } })} sections={sections} onResume={onResume} onPause={onPause} />);
     expect(screen.getByRole("heading", { name: "Đã dừng đọc file" })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Đã đọc 1/2 mục");
     expect(screen.queryByRole("button", { name: /Dừng đọc/ })).not.toBeInTheDocument();
@@ -171,12 +171,12 @@ describe("ImportProgress - tiến trình đọc file", () => {
   it("FLF-454: kiểm tra AI đang chạy ⇒ nút Dừng gọi onPause; Dừng ở bước kiểm tra ⇒ thẻ Đã dừng + Tiếp tục", () => {
     const onPause = vi.fn();
     const onResume = vi.fn();
-    const { unmount } = renderWithIntl(<ImportProgress doc={doc({ status: "checking" })} sections={[]} onResume={onResume} onPause={onPause} />);
+    const { unmount } = renderWithIntl(<ImportProgress projectId="p1" doc={doc({ status: "checking" })} sections={[]} onResume={onResume} onPause={onPause} />);
     fireEvent.click(screen.getByRole("button", { name: /Dừng đọc/ }));
     expect(onPause).toHaveBeenCalled();
     unmount();
 
-    renderWithIntl(<ImportProgress doc={doc({ status: "checking", paused: { reason: "user", at: "2026-11-08T00:00:00.000Z" } })} sections={[]} onResume={onResume} onPause={onPause} />);
+    renderWithIntl(<ImportProgress projectId="p1" doc={doc({ status: "checking", paused: { reason: "user", at: "2026-11-08T00:00:00.000Z" } })} sections={[]} onResume={onResume} onPause={onPause} />);
     expect(screen.getByRole("status")).toHaveTextContent("Đã dừng bước kiểm tra AI");
     expect(screen.queryByRole("button", { name: /Dừng đọc/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
@@ -186,7 +186,7 @@ describe("ImportProgress - tiến trình đọc file", () => {
   it("FLF-454: checking dừng để báo lại credit 1.9 ⇒ thẻ có số credit mới + nút Xác nhận và tiếp tục (không phải thẻ người dùng tự Dừng)", () => {
     const onResume = vi.fn();
     const estimate = { text_batches: 0, diagram_images: 0, ai_calls: 3, credits: 14, available_credits: 100 };
-    renderWithIntl(<ImportProgress doc={doc({ status: "checking", paused: { reason: "credit_notice", at: "2026-11-08T00:00:00.000Z" } })} sections={[]} creditEstimate={estimate} onResume={onResume} onPause={() => {}} />);
+    renderWithIntl(<ImportProgress projectId="p1" doc={doc({ status: "checking", paused: { reason: "credit_notice", at: "2026-11-08T00:00:00.000Z" } })} sections={[]} creditEstimate={estimate} onResume={onResume} onPause={() => {}} />);
     const card = screen.getByRole("status");
     expect(card).toHaveTextContent("tốn 14 credit");
     expect(card).not.toHaveTextContent("Đã dừng");
@@ -203,7 +203,7 @@ describe("ImportProgress - tiến trình đọc file", () => {
       { block_id: "B0040", heading_text: "3.2 Ordering", section_id: "unmapped", confidence: 1, detected_by: "style", confirmed: true },
     ] as unknown as Parameters<typeof ImportProgress>[0]["headings"];
     renderWithIntl(
-      <ImportProgress doc={doc({})} sections={[sec("feature:@B0040"), sec("custom:CS02"), sec("fixed:1", "done"), sec("fixed:2.1")]} headings={headings} onResume={() => {}} />
+      <ImportProgress projectId="p1" doc={doc({})} sections={[sec("feature:@B0040"), sec("custom:CS02"), sec("fixed:1", "done"), sec("fixed:2.1")]} headings={headings} onResume={() => {}} />
     );
     const paper = screen.getByRole("region", { name: "Tài liệu của bạn" });
     const rows = Array.from(paper.querySelectorAll("li")).map((li) => li.textContent ?? "");
@@ -217,6 +217,7 @@ describe("ImportProgress - tiến trình đọc file", () => {
     const sec = (section_id: string, status: "done" | "pending" | "failed" = "pending") => ({ section_id, status, fields_total: 0, fields_needing_review: 0, error: null });
     renderWithIntl(
       <ImportProgress
+        projectId="p1"
         doc={doc({})}
         sections={[sec("feature:@B0383", "done"), sec("fixed:1", "done"), sec("function:@B0384"), sec("feature:@B0439", "failed")]}
         previewSectionIds={["fixed:1", "function:@B0384"]}
@@ -229,20 +230,20 @@ describe("ImportProgress - tiến trình đọc file", () => {
   });
 
   it("FLF-411 U1-2: khung mẫu / chế độ 3-4 không nói \"bản gốc 0.1\"; chế độ 1 vẫn nói", () => {
-    const { container, unmount } = renderWithIntl(<ImportProgress doc={doc({})} sections={[]} resolvedMode={3} fileKind="template" onResume={() => {}} />);
+    const { container, unmount } = renderWithIntl(<ImportProgress projectId="p1" doc={doc({})} sections={[]} resolvedMode={3} fileKind="template" onResume={() => {}} />);
     expect(container.textContent).not.toContain("0.1");
     expect(container.textContent).toContain("Đánh dấu các mục của khung mẫu");
     unmount();
-    const m4 = renderWithIntl(<ImportProgress doc={doc({})} sections={[]} resolvedMode={4} fileKind="written" onResume={() => {}} />);
+    const m4 = renderWithIntl(<ImportProgress projectId="p1" doc={doc({})} sections={[]} resolvedMode={4} fileKind="written" onResume={() => {}} />);
     expect(m4.container.textContent).not.toContain("0.1");
     m4.unmount();
-    const m1 = renderWithIntl(<ImportProgress doc={doc({})} sections={[]} resolvedMode={1} fileKind="written" onResume={() => {}} />);
+    const m1 = renderWithIntl(<ImportProgress projectId="p1" doc={doc({})} sections={[]} resolvedMode={1} fileKind="written" onResume={() => {}} />);
     expect(m1.container.textContent).toContain("Ghép thành bản gốc 0.1");
   });
 
   it("dựng tài liệu bị dừng ⇒ banner Tiếp tục; AI quá tải ⇒ dòng đọc lại ảnh", () => {
     const onResume = vi.fn();
-    renderWithIntl(<ImportProgress doc={doc({ status: "baselining", paused: { reason: "resume_later", at: "2026-11-08T00:00:00.000Z" }, reread: { kind: "images", done: 2, total: 5, section_id: "fixed:2.2.1" } })} sections={[]} onResume={onResume} />);
+    renderWithIntl(<ImportProgress projectId="p1" doc={doc({ status: "baselining", paused: { reason: "resume_later", at: "2026-11-08T00:00:00.000Z" }, reread: { kind: "images", done: 2, total: 5, section_id: "fixed:2.2.1" } })} sections={[]} onResume={onResume} />);
     expect(screen.getByRole("listitem", { current: "step" })).toHaveTextContent("Dựng tài liệu");
     expect(screen.getByText(/đọc lại ảnh 2\/5/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Tiếp tục/ }));

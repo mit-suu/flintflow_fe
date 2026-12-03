@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import Icon from "@/components/ui/Icon";
 import type { Cr } from "@/types/change-request";
 
@@ -33,6 +33,41 @@ function AnswerBubble({
     >
       {children}
     </p>
+  );
+}
+
+/**
+ * Câu hỏi của AI thường mở đầu bằng phần tử đang hỏi: `NFR-27 (A nightly scheduled job... / Job định kỳ...) cần chỉ số đo nào...`.
+ * Tách phần đó ra làm dòng bối cảnh (chữ nhỏ, nhạt) để câu hỏi thật nổi lên; không khớp mẫu ⇒ cả câu là câu hỏi.
+ */
+export const splitQuestion = (text: string, locale = "vi"): { subject: string | null; question: string } => {
+  const m = /^([A-Z][A-Za-z0-9]*(?:[-.][A-Za-z0-9]+)+)\s*\(([^()]+)\)\s+([\s\S]+)$/.exec(text.trim());
+  if (!m) return { subject: null, question: text };
+  // Tên phần tử thường kèm hai thứ tiếng "EN... / VI..." ⇒ giữ một thứ tiếng theo giao diện (vi ⇒ phần sau, en ⇒ phần trước)
+  const names = m[2].split(" / ").map((s) => s.trim()).filter(Boolean);
+  const picked = names.length > 1 ? (locale === "vi" ? names[names.length - 1] : names[0]) : (names[0] ?? "");
+  // Tên đã bị AI rút gọn kèm "..." ⇒ bỏ dấu chấm lửng (và dấu phẩy trước nó), không in "..."
+  const name = picked.replace(/[\s,;:]*(?:\.{2,}|…)\s*$/u, "");
+  // Cắt mất phần đầu ⇒ viết hoa chữ đầu của câu hỏi cho khỏi đọc như câu cụt
+  const question = m[3].charAt(0).toLocaleUpperCase(locale) + m[3].slice(1);
+  return { subject: name ? `${m[1]} · ${name}` : m[1], question };
+};
+
+/** Câu này mở nhóm mới (phần tử khác câu ngay trên) ⇒ in dòng bối cảnh và cách nhóm trên xa hơn. */
+const startsGroup = (text: string, prevText: string | undefined, locale: string): boolean => {
+  const { subject } = splitQuestion(text, locale);
+  return subject !== null && (prevText === undefined || splitQuestion(prevText, locale).subject !== subject);
+};
+
+/** Một câu hỏi của AI: dòng phần tử (đậm, chỉ ở câu đầu nhóm) + câu hỏi chữ thường; cùng cỡ, cùng màu, khác độ đậm. */
+function QuestionText({ text, prevText, className = "" }: { text: string; prevText?: string; className?: string }) {
+  const locale = useLocale();
+  const { subject, question } = splitQuestion(text, locale);
+  return (
+    <div className={`flex flex-col gap-0.5 ${className}`}>
+      {startsGroup(text, prevText, locale) && <p className="text-body font-bold text-on-surface">{subject}</p>}
+      <p className="text-body text-on-surface whitespace-pre-wrap">{question}</p>
+    </div>
   );
 }
 
@@ -131,9 +166,7 @@ function AskBlock({
             ))}
         </p>
       </div>
-      <p className="text-body font-bold text-on-surface whitespace-pre-wrap">
-        {q.question}
-      </p>
+      <QuestionText text={q.question} />
       <div
         className="flex flex-col gap-1"
         role="radiogroup"
@@ -243,22 +276,33 @@ export default function ClarifyPanel({
   onRemoveAttached,
 }: ClarifyPanelProps) {
   const t = useTranslations("mode1.clarify");
+  const locale = useLocale();
+  /** Câu trả lời vừa gửi: hiện ngay thành hỏi–đáp trong lúc AI chạy, không giữ thẻ hỏi tới khi BE trả về. */
+  const [sent, setSent] = useState<string[] | null>(null);
+  const showSent = busy && sent !== null;
   const answered = cr.clarifications.filter((c) => c.answers.length > 0);
   const lastRound = cr.clarifications.at(-1);
   const suggestions = lastRound?.suggestions ?? [];
 
+  // Câu đã hỏi theo thứ tự hiện (mọi vòng) - để câu liên tiếp cùng phần tử chỉ in dòng bối cảnh một lần
+  const asked = answered.flatMap((r) => r.questions);
+  const shown = [...asked, ...(showSent ? pendingQuestions : [])];
+  /** Vị trí đầu của từng vòng trong `shown`. */
+  const roundStart = answered.map((_, ri) => answered.slice(0, ri).reduce((n, r) => n + r.questions.length, 0));
+  const prevOf = (flat: number) => (flat > 0 ? shown[flat - 1] : undefined);
+  // Câu cùng một phần tử đứng sát nhau; sang phần tử khác thì cách xa hơn để dòng bối cảnh đọc ra là tiêu đề nhóm
+  const gapOf = (flat: number) => (flat > 0 && startsGroup(shown[flat], prevOf(flat), locale) ? "mt-4" : "");
+
   return (
-    <div className="flex flex-col gap-3">
-      {answered.map((round) =>
+    <div className="flex flex-col gap-2">
+      {answered.map((round, ri) =>
         round.questions.map((q, i) => {
           const a = round.answers[i]?.trim();
           // Câu mâu thuẫn bỏ trống: BE hiểu là giữ tài liệu như cũ (NO_ANSWER_KEEP); câu khác bỏ trống: AI giả định
           const keep = round.kinds?.[i] === "contradiction";
           return (
-            <div key={`${round.round}:${i}`} className="flex flex-col gap-2">
-              <p className="self-start max-w-[85%] text-body text-on-surface whitespace-pre-wrap">
-                {q}
-              </p>
+            <div key={`${round.round}:${i}`} className={`flex flex-col gap-2 ${gapOf(roundStart[ri] + i)}`}>
+              <QuestionText text={q} prevText={prevOf(roundStart[ri] + i)} className="self-start max-w-[85%]" />
               {a ? (
                 <AnswerBubble>{a}</AnswerBubble>
               ) : (
@@ -271,8 +315,16 @@ export default function ClarifyPanel({
         }),
       )}
 
+      {showSent &&
+        pendingQuestions.map((q, i) => (
+          <div key={`sent:${i}`} className={`flex flex-col gap-2 ${gapOf(asked.length + i)}`}>
+            <QuestionText text={q} prevText={prevOf(asked.length + i)} className="self-start max-w-[85%]" />
+            {sent[i]?.trim() ? <AnswerBubble>{sent[i].trim()}</AnswerBubble> : <AnswerBubble muted>{t("skipped")}</AnswerBubble>}
+          </div>
+        ))}
+
       {pendingQuestions.length > 0 && (
-        <>
+        <div className={showSent ? "hidden" : "contents"}>
           <AskBlock
             key={`${cr.cr_id}:${cr.clarifications.length}`}
             questions={pendingQuestions.map((question, i) => ({
@@ -280,14 +332,16 @@ export default function ClarifyPanel({
               options: suggestions[i] ?? [],
               required: lastRound?.kinds?.[i] === "contradiction",
             }))}
-            onSubmit={onAnswer}
+            onSubmit={(answers) => {
+              setSent(answers);
+              onAnswer(answers);
+            }}
             busy={busy}
             materials={materials}
             attached={attached}
             onRemoveAttached={onRemoveAttached}
           />
-          <p className="text-caption text-on-surface-muted">{t("afterNote")}</p>
-        </>
+        </div>
       )}
     </div>
   );

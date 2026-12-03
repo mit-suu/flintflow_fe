@@ -366,6 +366,18 @@ body {
   );
 }
 
+/* Bấm một cờ: chỗ bị cờ trên tài liệu nháy viền vàng 2 lần - kể cả khi đã đứng sẵn ở đó (hai cờ cùng chỗ) vẫn thấy */
+@keyframes ff-flag-flash {
+  0%, 100% { outline-color: var(--color-accent-gold); }
+  50% { outline-color: transparent; }
+}
+.ff-flag-flash {
+  animation: ff-flag-flash 0.45s ease-in-out 3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ff-flag-flash { animation: none; }
+}
+
 .input-focus-ring:focus {
   outline: none;
   border-color: #6A62C4;

@@ -4,6 +4,7 @@
     "description": "Enterprise-grade AI-powered software specification engine"
   },
   "common": {
+    "moreInfo": "More info",
     "optionAnalysis": {
       "pros": "Pros",
       "cons": "Cons",
@@ -1521,14 +1522,15 @@
         "listLabel": "Headings of the template file"
       },
       "templateProposal": {
-        "cardTitle": "Save this structure as an organization template?",
-        "cardBody": "The structure of this baseline (headings, table columns, guidance) can become a template for your organization. Content is never saved, and every proper name below was replaced.",
+        "cardTitle": "Save this project's structure as an organization template?",
+        "stripBody": "{count, plural, =0 {Future projects in your organization can start from this structure instead of uploading a file again.} one {Future projects in your organization can start from this structure. AI replaced # proper name, so preview it before saving.} other {Future projects in your organization can start from this structure. AI replaced # proper names, so preview it before saving.}}",
+        "preview": "Preview",
+        "cardBody": "Only the structure is saved: headings, table column titles and guidance text, never the content. AI replaced proper names (customer, system…) with placeholders; check the changes below.",
         "replacedTitle": "{count, plural, one {# item changed} other {# items changed}}",
         "noReplaced": "No proper names were found in this template.",
         "dropped": "Left out of the template",
         "droppedReason": "Left out of the template: {reason}",
-        "showStructure": "Show structure ({count, plural, one {# heading} other {# headings}})",
-        "hideStructure": "Hide structure",
+        "showStructure": "Structure ({count, plural, one {# heading} other {# headings}})",
         "sendToLead": "Send to Lead",
         "saveToLibrary": "Save to library",
         "dontSave": "Don't save",
@@ -1751,7 +1753,7 @@
       "editPlaceholder": "Describe what to change, e.g. Rename the Admin actor to Administrator",
       "stepDivider": "Start of step {step}",
       "knowledgePending": "Searching the knowledge base…",
-      "sideSession": "Q&A session - ask the AI about the project, or turn on \"Edit document\" to make changes. The document workflow runs in the main session.",
+      "sideSession": "Q&A session - ask the AI about the project, or type what to change. The document workflow runs in the main session.",
       "goToPipeline": "Back to main session",
       "knowledgePlaceholder": "Ask a BA question, e.g. When should I use include instead of extend?",
       "answerDirectly": "Or answer directly…"
@@ -1789,9 +1791,6 @@
       "attach": "Attach reference documents (.pdf, .docx, .txt)",
       "send": "Send message (Enter)",
       "removeFileNamed": "Remove file {name}",
-      "editMode": "Edit document",
-      "editOff": "Turn off to go back to chatting",
-      "editHint": "Type an edit command, preview it, then apply",
       "knowledgeMode": "Ask BA knowledge",
       "knowledgeOff": "Turn off to go back to chatting",
       "knowledgeHint": "Ask about BA practice / ISO 29148 - answers cite their sources and cost no credits",
@@ -1999,8 +1998,6 @@
       "heading": "SRS - {name}",
       "signedBadge": "Baseline",
       "openIssuesTitle": "Open the document's issue list",
-      "blockingCount": "{count, plural, one {# issue to resolve} other {# issues to resolve}}",
-      "suggestionCount": "{count, plural, one {# suggestion to review} other {# suggestions to review}}",
       "noIssues": "No issues",
       "refreshing": "Refreshing the document",
       "refresh": "Reload the document",
@@ -2028,7 +2025,19 @@
       },
       "versionsTitle": "Document versions",
       "compareVersions": "Compare versions",
-      "versionsLoading": "Loading versions…"
+      "versionsLoading": "Loading versions…",
+      "flagMenu": {
+        "redTitle": "{count} blocking issues",
+        "redSub": "Must be fixed before sending for review.",
+        "yellowTitle": "{count} suggestions",
+        "yellowSub": "Not blocking review. Fix them, or keep as is with a reason.",
+        "groups": "Handled in {count} groups.",
+        "fixOne": "Fix this issue",
+        "resolve": "Resolve one by one",
+        "list": "View list",
+        "aiBusy": "AI is working. Continue when it finishes.",
+        "asking": "The Change Request is waiting for your answers. Continue after answering."
+      }
     },
     "verification": {
       "closeHint": "Close the review panel",
@@ -2623,9 +2632,9 @@
         "splitHint": "Unselect flags to split the group",
         "tooMany": "A change request takes at most {max} flags. Unselect some and split them into their own group.",
         "lock": {
-          "package": "The package is waiting for Lead approval, so no new change request can be created. Keep as is still works.",
-          "running": "You still have {crId} in progress. Confirm or cancel it in the chat before creating a new change request. Keep as is still works.",
-          "busy": "A change request in the chat is not finished yet. Finish it before creating a new one. Keep as is still works."
+          "package": "The package is waiting for Lead approval, so a new change request cannot be created yet.",
+          "running": "{crId} is still open - finish it before creating a new change request.",
+          "busy": "A change request is still open - finish it before creating a new one."
         },
         "chatLine": "✓ Group \"{text}\" ({count} flags) → {result}",
         "result": {
@@ -3086,7 +3095,7 @@
       "toolsRecordShort": "Record",
       "closeRecord": "Close project record",
       "chatTitleMode1": "Q&A & edit commands",
-      "placeholderSide": "Ask the AI about the project, or turn on Edit document to edit…",
+      "placeholderSide": "Ask the AI about the project, or type what to change…",
       "placeholderWorking": "The AI is working…",
       "placeholderHeldBy": "{who} is answering the AI's question on this step…",
       "placeholderRunBy": "{who} is running this step…",
@@ -3123,8 +3132,8 @@
       "undone": "Undid the latest edit",
       "languageSwitched": "Switched the document to {language}",
       "aiBusyAsk": "The AI is working - wait for this turn to finish before asking again",
-      "gateEditCallLimit": "This step has used all 8 AI calls - your request moved to Edit document: review the preview, then press Apply.",
-      "gateEditOtherSection": "This request belongs to another section than the current step - it moved to Edit document: review the preview, then press Apply.",
+      "gateEditCallLimit": "This step has used all 8 AI calls - here is a preview of your request: review it, then press Apply.",
+      "gateEditOtherSection": "This request belongs to another section than the current step - here is a preview: review it, then press Apply.",
       "aiBusyChat": "The AI is working - wait for this turn to finish before messaging again",
       "gateBlocked": "This step cannot be accepted yet - resolve what is blocking it on the review card, then come back",
       "stepKept": "Re-approved {step} without changes"
@@ -3479,11 +3488,6 @@
           "mode4Template": "This file is a blank template with no content to read yet. Press Start and FlintFlow will use it as the target and write the {missing} sections missing against the FlintFlow standard template with you."
         },
         "gapReport": "Download gap report",
-        "stats": {
-          "withContent": "sections with content",
-          "missing": "{count} empty",
-          "outOfScope": "{count} out of scope"
-        },
         "credit": {
           "estimate": "About <strong>{credits} credits</strong>",
           "referenceNote": "Includes {count, plural, =1 {1 reference document} other {# reference documents}} read in the same run ({credits, plural, =1 {1 credit} other {# credits}})",
@@ -3579,10 +3583,7 @@
           "deployment": "deployment"
         },
         "announce": "Read {done}/{total} sections",
-        "figure": "Figure",
         "tableMoreRows": "and {count} more rows",
-        "outlineLabel": "Sections of the file",
-        "outlineJump": "Go to section {title}",
         "state": {
           "done": "done",
           "active": "in progress",
@@ -3591,6 +3592,20 @@
         "reread": {
           "images": "AI is overloaded - re-reading image {done}/{total}",
           "text": "AI is overloaded - re-reading the text ({done}/{total} calls)"
+        },
+        "image": {
+          "placeholder": "Image",
+          "alt": "Image in the file",
+          "zoom": "View larger image",
+          "notEmbedded": "This image can't be previewed here (unsupported format).",
+          "notFound": "This image wasn't found in the file.",
+          "failed": "Couldn't load the image. This only affects the preview; the AI still reads it.",
+          "retry": "Try again",
+          "reading": "Reading image…",
+          "read": "Read the {kind} diagram",
+          "readAny": "Read the image",
+          "skipped": "Not a diagram, skipped",
+          "unreadable": "This image couldn't be read, so what it shows isn't in the document yet. Check this section once reading finishes."
         }
       },
       "legacy": {
@@ -4425,16 +4440,27 @@
       },
       "batch": {
         "listAria": "Proposal list",
-        "expand": "Open details of {title}",
-        "collapse": "Collapse {title}",
-        "detailAria": "Proposal details {id}",
         "ownAria": "Needs your separate review",
         "ownTitle": "Needs your separate review ({count})",
         "acceptAll": "Accept all ({count})",
-        "perRowHint": "Redo a part: click its row",
-        "viewAllOnDocument": "View changes on the document",
+        "perRowHint": "To change one part only: click Revise on that row, then type your direction in the chat box.",
         "acceptRow": "Accept {title}",
-        "rejectRow": "Drop {title}"
+        "redoRow": "Revise {title}",
+        "rejectRow": "Drop {title}",
+        "intro": "I {parts} so the document matches your request.",
+        "part": {
+          "edit": "edit {count, plural, one {# part} other {# parts}}",
+          "add": "add {count, plural, one {# new part} other {# new parts}}",
+          "remove": "remove {count, plural, one {# part} other {# parts}}",
+          "comment": "leave {count, plural, one {# note} other {# notes}} for the reviewer"
+        },
+        "group": {
+          "edit": "Edit",
+          "add": "Add",
+          "remove": "Remove",
+          "comment": "Notes"
+        },
+        "clickHint": "Click a part's name to see it in the document."
       },
       "requester": {
         "step": "Open a change request",
@@ -4493,6 +4519,7 @@
         "keepHint": "Keeping this adds a new red flag to the document, and that flag blocks Submit for review until it is resolved.",
         "keptNote": "You kept your version - the remaining red flag will block Submit for review.",
         "viewOnDocument": "View on document",
+        "after": "Content after the edit",
         "needsFix": "Needs fixing:",
         "autoCheck": "Automatic check: {reason}",
         "aiFix": "Let AI fix this part",
@@ -4502,10 +4529,15 @@
         "fixInstructionPlain": "Fix this part so it passes the automatic check."
       },
       "dropped": {
-        "summary": "{count, plural, one {# part not edited (unrelated or dropped by you)} other {# parts not edited (unrelated or dropped by you)}}",
         "recheckDiagram": "Re-check - replace with the redrawn diagram if the figure is out of date",
-        "bringBack": "Bring back - ask AI to draft a proposal",
-        "noReason": "no reason given"
+        "bringBack": "Bring back",
+        "noReason": "no reason given",
+        "intro": "I also looked at these parts but left them as they are:",
+        "aria": "Unchanged parts",
+        "askChange": "Change it anyway",
+        "unchangedTitle": "Kept as is",
+        "userDroppedTitle": "You dropped",
+        "keptNote": "The document stays as is here."
       },
       "errorClose": "Dismiss error",
       "rootAria": "Edit the document via chat",
@@ -4519,11 +4551,11 @@
       "guide": "Type an edit request below, e.g. <em>“Add a performance requirement for the search screen”</em>. AI walks you through it step by step: asks about anything missing, points out the related parts, proposes edits for you to accept - then sends them to the Lead for review.",
       "crAria": "Change request {crId} in chat",
       "openCr": "Open CR page",
-      "clarifyStep": "① Clarify",
+      "clarifyStep": "Clarify",
       "clarifyLabel": "Clarify",
       "missingInfoLabel": "Missing information",
       "missingInfoTitle": "Some information is missing - AI will make assumptions and flag them on each proposal:",
-      "impactStep": "② Related parts ({count})",
+      "impactStep": "Related parts ({count})",
       "impactLabel": "Related parts",
       "proposeNow": "Continue - AI proposes edits",
       "estimate": "This request touches {locations} parts, so the AI drafts in {batches} batches, about {credits} credits. Continue when you agree.",
@@ -4531,11 +4563,10 @@
       "revertHint": "Creates a new change request that puts these parts back as they were before.",
       "openOwn": "Open {crId}",
       "openOwnAny": "Open the unfinished change request",
-      "proposeStep": "③ Proposed edits - {settled}/{total} settled",
+      "proposeStep": "Proposed edits - {settled}/{total} settled",
       "proposeLabel": "Proposed edits",
-      "proposeHint": "Accept every part that passed the checks at once with \"Accept all\"; click a row to view, redo or drop that part. Once all are settled, the system checks them automatically.",
-      "proposeNone": "AI found no part that needs editing. Open the list below to bring back any part you still want to edit.",
-      "manualStep": "④ Check - needs your action",
+      "proposeNone": "I found no part that needs editing. To edit one of the parts below anyway, click Bring back.",
+      "manualStep": "Check - needs your action",
       "manualLabel": "Needs fixing",
       "manualBlockers": "AI tried twice and <strong>{count, plural, one {# part} other {# parts}}</strong> still fail. Redo each one (type a direction right in the card) or drop it - the system re-checks once you are done:",
       "blockerMissing": "no proposal yet",
@@ -4543,7 +4574,7 @@
       "manualCleared": "The failing parts have been redone or dropped. Accept the new proposals, then check again.",
       "verifying": "Checking…",
       "verifyNow": "Check again now",
-      "readyStep": "④ Check passed",
+      "readyStep": "Check passed",
       "readyLabel": "Ready to send",
       "readyText": "All proposals passed the check. Confirm to write them to the shared draft now - the Lead approves the whole package at release.",
       "submit": "Confirm & write to draft",
@@ -4605,7 +4636,11 @@
         "hint": "Reviewers can read this note. You can leave it empty.",
         "cancel": "Cancel",
         "confirm": "Drop proposal"
-      }
+      },
+      "readyEmpty": "You dropped every proposal, so this change request changes nothing in the document. To edit, click Bring back above or type another direction in the chat box; otherwise cancel it.",
+      "readyEmptyFlag": "You dropped every proposal, so this change request changes nothing in the document and the red flag that created it is still there. To clear the flag, click Bring back above or type another direction in the chat box; otherwise cancel it.",
+      "cancelEmpty": "Cancel {crId}",
+      "impactIntro": "I found {count, plural, one {# related place} other {# related places}}:"
     },
     "crDocView": {
       "title": "{crId} · {sections, plural, one {# section} other {# sections}} · {count, plural, =0 {no changes} one {# change} other {# changes}}",
@@ -4633,7 +4668,8 @@
       "paused": "The AI step is paused - click “Continue” above first.",
       "running": "AI is running - wait for this step to finish, then type again.",
       "withdrawReason": "The requester withdrew it during clarification: “{text}”",
-      "submitManual": "On confirmation, the recheck found new errors so nothing was written. See the marked parts below."
+      "submitManual": "On confirmation, the recheck found new errors so nothing was written. See the marked parts below.",
+      "emptyCancelReason": "The requester dropped every proposal; the change request no longer changes anything."
     },
     "crWorkspace": {
       "loading": "Loading change request",
@@ -4737,7 +4773,7 @@
       "loading": "Loading change requests",
       "empty": "No change requests here yet.",
       "retry": "Retry",
-      "emptyHint": "To change the document, type your request in the chat and choose \"Edit document\" - a change request is created from it.",
+      "emptyHint": "To change the document, type your request in the chat - a change request is created from it.",
       "backToChat": "Back to chat",
       "paused": "Paused",
       "writtenTo": " · written to version {version}",
@@ -4788,6 +4824,7 @@
     },
     "crTimeline": {
       "aria": "Change request progress",
+      "doneSr": "Done: ",
       "stages": {
         "draft": "Draft",
         "clarify": "Clarify",
@@ -4859,8 +4896,7 @@
       "next": "Next",
       "submit": "Send answers",
       "skipped": "Skipped",
-      "keptBlank": "Keep as it is",
-      "afterNote": "Once you answer, AI finds the places to change and writes the proposals. For any question you skip, AI records an assumption for the reviewer to confirm."
+      "keptBlank": "Keep as it is"
     },
     "reasonDialog": {
       "reasonAria": "Reason",
@@ -5423,10 +5459,16 @@
       "prefillTitle": "Resolve flag: {message}",
       "prefillSection": "section {section}",
       "createCr": "Create CR",
-      "yellowNote": "{count, plural, one {# yellow flag} other {# yellow flags}} - not blocking release, see the gap report.",
       "emptyTemplateAria": "Empty template sections",
       "emptyTemplateTitle": "Empty template sections ({count})",
-      "locate": "Show this section in the document"
+      "locate": "Show this section in the document",
+      "yellowTitle": "Yellow flags ({count})",
+      "yellowSub": "Not blocking review. Open a section to see its flags.",
+      "yellowResolve": "Resolve one by one",
+      "yellowNoSection": "General",
+      "yellowAria": "Yellow flags",
+      "related": "{count, plural, one {# other place mentions it, highlighted in the document} other {# other places mention it, highlighted in the document}}",
+      "yellowFields": "Check: {fields}"
     },
     "popup": {
       "loadingVersions": "Loading versions…",

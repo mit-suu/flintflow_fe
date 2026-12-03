@@ -69,14 +69,12 @@ describe("WorkspacePage - project mode 1 (v3 bám BPMN)", () => {
     expect(screen.queryByRole("button", { name: /^xem tại S-/ })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Hỏi đáp & lệnh sửa" })).toBeInTheDocument();
 
-    // Phase 8: chat bên trái mặc định là sửa tài liệu qua change request (chip bật sẵn); tắt chip ⇒ hỏi đáp.
-    // Mode 1 không áp thẳng nên không có Hoàn tác / viết lại mục cũ
+    // Không còn chip "Sửa tài liệu": chưa mở CR thì ô chat là chat thường, BE nhận ra lệnh sửa và trả bản xem trước
+    // có "Tạo change request". Mode 1 không áp thẳng nên không có Hoàn tác / viết lại mục cũ
     expect(screen.queryByRole("complementary", { name: "Change panel" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sửa tài liệu" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "Sửa tài liệu" })).not.toBeInTheDocument();
+    // Lời dẫn trong khung chat nói cách gõ lệnh sửa (thay cho chip)
     expect(await screen.findByLabelText("Hướng dẫn sửa tài liệu")).toBeInTheDocument();
-    expect(screen.getByPlaceholderText(/Gõ yêu cầu sửa tài liệu/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Sửa tài liệu" }));
-    expect(screen.queryByLabelText("Hướng dẫn sửa tài liệu")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Hoàn tác" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Viết lại/ })).not.toBeInTheDocument();
   }, 30_000); // dựng cả workspace trên msw - chậm khi cả suite cùng chạy (hạn chờ findBy*/waitFor ở test/setup.ts) // dựng cả workspace trên msw - chậm khi cả suite cùng chạy (hạn chờ findBy*/waitFor ở test/setup.ts)
@@ -114,21 +112,25 @@ describe("WorkspacePage - FLF-318: Lead chốt baseline dự án tạo SRS", () 
 });
 
 describe("WorkspacePage - FLF-318: thêm / xoá use case ở mode 1 đi vòng hỏi đáp như trước baseline", () => {
-  it("lệnh 'thêm UC …' ⇒ gọi bản xem trước (không mở CR ngay); lệnh khác ⇒ mở CR như cũ", async () => {
+  it("lệnh 'thêm UC …' (chưa mở CR) ⇒ gửi như tin chat để BE dựng bản xem trước, không mở CR ngay", async () => {
     await importToGapReview();
-    const previews: string[] = [];
+    const chats: string[] = [];
     let crCreated = 0;
     mockServer.events.on("request:start", ({ request }) => {
       const path = new URL(request.url).pathname;
       if (request.method !== "POST") return;
-      if (path.endsWith("/changes/preview")) previews.push(path);
+      if (path.endsWith("/messages/stream")) chats.push(path);
       if (path.endsWith("/change-requests")) crCreated += 1;
     });
     renderWithIntl(<WorkspacePage />);
-    const input = await screen.findByPlaceholderText(/Gõ yêu cầu sửa tài liệu/);
+    await waitFor(() => expect(document.getElementById("flintflow-chat-input")).not.toBeNull());
+    // Chờ phiên chat nạp xong (gửi tin cần phiên đang mở)
+    await screen.findByLabelText("Hướng dẫn sửa tài liệu");
+    await waitFor(() => expect(screen.queryByLabelText("Đang tải không gian làm việc SRS")).not.toBeInTheDocument());
+    const input = document.getElementById("flintflow-chat-input") as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: "thêm UC phúc khảo điểm cho học sinh" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    await waitFor(() => expect(previews.length).toBe(1));
+    await waitFor(() => expect(chats.length).toBe(1));
     expect(crCreated).toBe(0);
     // Không hiện thẻ chọn người yêu cầu của CR — đang ở vòng hỏi đáp / bản xem trước
     expect(screen.queryByLabelText("Chọn người yêu cầu")).not.toBeInTheDocument();

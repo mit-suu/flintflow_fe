@@ -21,6 +21,8 @@ export type CrStep = (typeof CR_STEPS)[number];
 export const stepOfBusy = (busy: string | null): CrStep | null => {
   switch (busy) {
     case "create":
+    // Gộp lệnh sửa vào CR = đọc lại yêu cầu rồi làm rõ tiếp
+    case "amend":
     case "clarify":
     case "answers":
       return "clarify";

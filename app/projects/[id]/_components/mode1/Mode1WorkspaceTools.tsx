@@ -1,9 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import InfoTip from "@/components/ui/info-tip";
 import type { Flag } from "@/types/spine";
 import type { RedrawReport } from "../flag-rules";
-import Mode1FlagsPanel from "./Mode1FlagsPanel";
+import Mode1FlagsPanel, { type FlagsFocus } from "./Mode1FlagsPanel";
 import ReviewPackagePanel from "./ReviewPackagePanel";
 import AutoPassedChip from "../AutoPassedChip";
 import TemplateChangeEntry from "../template-migration/TemplateChangeEntry";
@@ -32,6 +33,12 @@ interface Mode1WorkspaceToolsProps {
   onRedraw?: (flags: Flag[]) => Promise<RedrawReport | void>;
   /** FLF-514: bấm thẻ cờ ⇒ cuộn tài liệu tới mục của cờ. */
   onShowSection?: (sectionId: string) => void;
+  /** Bấm nút cờ ở đầu tài liệu ⇒ cuộn tới phần cờ màu đó. */
+  flagsFocus?: FlagsFocus | null;
+  /** Mở thẻ giải quyết lần lượt cờ vàng trong chat. */
+  onResolveYellow?: () => void;
+  /** Bấm cờ ⇒ bôi phần tử + chỗ nhắc tới nó trên tài liệu, trả số chỗ nhắc tới. */
+  onShowFlag?: (flag: Flag) => Promise<number | null>;
 }
 
 /**
@@ -50,14 +57,21 @@ export default function Mode1WorkspaceTools({
   templateAvailability,
   onRedraw,
   onShowSection,
+  flagsFocus = null,
+  onResolveYellow,
+  onShowFlag,
 }: Mode1WorkspaceToolsProps) {
   const t = useTranslations("mode1.workspaceTools");
+  const tFlags = useTranslations("mode1.flagsPanel");
 
   return (
-    <div className="flex flex-col gap-5">
-      <section className="flex flex-col gap-2">
-        <h4 className="text-body font-extrabold text-on-surface">{t("flagsTitle")}</h4>
-        <Mode1FlagsPanel projectId={projectId} flags={flags} readOnly={readOnly} onRedraw={onRedraw} onShowSection={onShowSection} />
+    <div className="flex flex-col gap-8">
+      <section className="flex flex-col gap-3">
+        <h3 className="inline-flex items-center gap-1 text-heading font-extrabold text-on-surface">
+          {t("flagsTitle")}
+          <InfoTip text={tFlags("intro")} />
+        </h3>
+        <Mode1FlagsPanel projectId={projectId} flags={flags} readOnly={readOnly} onRedraw={onRedraw} onShowSection={onShowSection} focus={flagsFocus} onResolveYellow={onResolveYellow} onShowFlag={onShowFlag} />
       </section>
 
       {/* FLF-395: lần đổi mẫu kẹt, hoàn tác, mục thiếu sau đổi mẫu — lối vào "Đổi mẫu" ở menu ⋯ của header */}

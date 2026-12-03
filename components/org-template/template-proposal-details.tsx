@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
+import DisclosureChevron from "@/components/ui/disclosure-chevron";
 import type { TemplateProposal } from "@/types/org-library";
 
 /**
@@ -40,7 +41,8 @@ export default function TemplateProposalDetails({ proposal, headingsOpen = false
       )}
       <div className="flex flex-col gap-1.5">
         <Button size="sm" variant="ghost" className="self-start" aria-expanded={showHeadings} onClick={() => setShowHeadings((v) => !v)}>
-          {showHeadings ? t("hideStructure") : t("showStructure", { count: proposal.headings.length })}
+          <DisclosureChevron open={showHeadings} />
+          {t("showStructure", { count: proposal.headings.length })}
         </Button>
         {showHeadings && (
           <ol className="flex flex-col gap-0.5 rounded-control bg-surface-container-lowest px-3 py-2 text-body text-on-surface">

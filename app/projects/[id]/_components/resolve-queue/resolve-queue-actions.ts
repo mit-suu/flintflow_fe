@@ -66,8 +66,14 @@ export const GUIDANCE_CHOICES_AFTER_BASELINE: ChoiceDef[] = [choice("removeGuida
 export const GUIDANCE_TARGET_PREFIX = "guidance:";
 
 /** Lựa chọn theo loại việc và chế độ dự án. */
+/**
+ * Cờ đỏ chế độ 1: không có "Giữ nguyên" - giữ nguyên thì cờ vẫn chặn gửi duyệt (BR-04) nên nút không giải quyết gì;
+ * chưa sửa lúc này thì "Để sau" (đóng thẻ).
+ */
+const MODE1_RED_CHOICES: ChoiceDef[] = MODE1_FLAG_CHOICES.filter((c) => c.id !== "keep");
+
 export const choicesFor = (kind: PendingKind, mode1: boolean): ChoiceDef[] =>
-  mode1 && (kind === "flag_red" || kind === "flag_yellow_group") ? MODE1_FLAG_CHOICES : CHOICES[kind];
+  mode1 && kind === "flag_red" ? MODE1_RED_CHOICES : mode1 && kind === "flag_yellow_group" ? MODE1_FLAG_CHOICES : CHOICES[kind];
 
 /** Thân CR tạo từ nhóm cờ: nguồn Gap report, người yêu cầu do thẻ điền sẵn. */
 export interface FlagGroupCrRequest {

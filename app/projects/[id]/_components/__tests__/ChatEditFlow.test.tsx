@@ -148,7 +148,7 @@ describe("EditHistory", () => {
   });
 });
 
-describe("ChatInput - chip Sửa tài liệu & thu gọn", () => {
+describe("ChatInput - thu gọn", () => {
   const inputProps = {
     inputMessage: "",
     setInputMessage: vi.fn(),
@@ -159,21 +159,8 @@ describe("ChatInput - chip Sửa tài liệu & thu gọn", () => {
     onRemoveAttachment: vi.fn(),
   };
 
-  it("chip bật/tắt chế độ sửa; bị khoá kèm lý do khi step đang chạy", () => {
-    const onToggle = vi.fn();
-    const { rerender } = renderWithIntl(<ChatInput {...inputProps} onToggleEditMode={onToggle} />);
-    fireEvent.click(screen.getByRole("button", { name: "Sửa tài liệu" }));
-    expect(onToggle).toHaveBeenCalledTimes(1);
-
-    rerender(<ChatInput {...inputProps} onToggleEditMode={onToggle} editDisabledReason="Bước đang chạy" />);
-    const chip = screen.getByRole("button", { name: "Sửa tài liệu" });
-    expect(chip).toBeDisabled();
-    // Lý do khoá hiện trong tooltip của chip (thay cho title của trình duyệt)
-    expect(chip).toHaveAccessibleDescription(/Bước đang chạy/);
-  });
-
   it("thu gọn (có thẻ câu hỏi) ⇒ một dòng, không chip sửa, không hiện credit", () => {
-    const { container } = renderWithIntl(<ChatInput {...inputProps} compact onToggleEditMode={vi.fn()} />);
+    const { container } = renderWithIntl(<ChatInput {...inputProps} compact />);
     expect(screen.queryByRole("button", { name: "Sửa tài liệu" })).toBeNull();
     expect(container).not.toHaveTextContent(/credit/);
   });

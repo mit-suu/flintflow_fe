@@ -91,18 +91,11 @@ export default function StructurePreview({ fileName, preview, estimate, credits,
   const counted = summary ? summary.present + summary.missing : 0;
   const balance = estimate ? (estimate.available_credits ?? credits) : credits;
   const short = !!estimate && balance !== null && balance < estimate.credits;
-  const stats = summary
-    ? ([
-        { key: "missing", count: summary.missing, className: "bg-accent-gold-soft text-accent-gold-text", icon: "error-circle" },
-        { key: "outOfScope", count: summary.out_of_scope, className: "bg-surface-container text-on-surface-muted", icon: "archive" },
-      ] as const).filter((s) => s.count > 0)
-    : [];
-
   return (
     <div className="flex flex-col gap-6">
-      {/* Header: tên file + tóm tắt bên trái; thẻ số liệu, credit và nút Bắt đầu bên phải (thay thanh credit dính đáy) */}
-      <header className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="flex min-w-0 max-w-[680px] flex-col gap-2">
+      {/* Header một hàng (theo mockup): tên file, tóm tắt, câu dẫn bên trái; báo cáo thiếu sót, Chọn file khác, Bắt đầu bên phải, dòng credit ngay dưới */}
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
+        <div className="flex min-w-0 max-w-[720px] flex-col gap-1.5">
           <p className="flex min-w-0 items-center gap-2 text-body">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-inner bg-primary-soft text-primary">
               <Icon name="file" size={15} />
@@ -117,51 +110,30 @@ export default function StructurePreview({ fileName, preview, estimate, credits,
           {preview && summary && (
             <p className="text-body leading-relaxed text-on-surface-variant">
               {t(summary.present === 0 && preview.resolved_mode !== 1 ? `next.mode${preview.resolved_mode}Template` : `next.mode${preview.resolved_mode}`, { missing: summary.missing })}
+              {drafts.total > 0 && <> {tt("redraft", drafts)}</>}
             </p>
           )}
-          {preview && drafts.total > 0 && <p className="text-body text-on-surface-variant">{tt("redraft", drafts)}</p>}
         </div>
-        <div className="flex flex-col gap-3">
-          {preview && summary && (
-            <div className="flex flex-col gap-3 rounded-card bg-surface-container p-4">
-              <p className="flex min-w-0 items-baseline gap-2">
-                <span className="text-metric font-bold tabular-nums text-on-surface">
-                  {summary.present}
-                  <span className="text-on-surface-muted">/{counted}</span>
-                </span>
-                <span className="text-body text-on-surface-variant">{t("stats.withContent")}</span>
-              </p>
-              {/* Thanh chia: có nội dung · còn trống · ngoài phạm vi */}
-              <span aria-hidden className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-surface-container-high">
-                {summary.present > 0 && <span className="h-full bg-success" style={{ flexGrow: summary.present }} />}
-                {summary.missing > 0 && <span className="h-full bg-accent-gold" style={{ flexGrow: summary.missing }} />}
-                {summary.out_of_scope > 0 && <span className="h-full bg-on-surface/20" style={{ flexGrow: summary.out_of_scope }} />}
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                {stats.map((st) => (
-                  <span key={st.key} className={`inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-caption font-semibold ${st.className}`}>
-                    <Icon name={st.icon} size={12} />
-                    {t(`stats.${st.key}`, { count: st.count })}
-                  </span>
-                ))}
-                <Button size="sm" variant="ghost" icon="export" onClick={onDownloadGapReport} loading={downloading} className="ml-auto">
-                  {t("gapReport")}
+        <div className="flex shrink-0 flex-col items-start gap-1.5 lg:items-end">
+          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+            {preview && (
+              <Button variant="ghost" icon="export" onClick={onDownloadGapReport} loading={downloading}>
+                {t("gapReport")}
+              </Button>
+            )}
+            {!readOnly && (
+              <>
+                <Button variant="ghost" onClick={onPickAnother} disabled={busy}>
+                  {t("pickAnother")}
                 </Button>
-              </div>
-            </div>
-          )}
+                <Button onClick={onStart} disabled={short || startBlocked} loading={busy} iconRight="arrow-right">
+                  {busy ? t("starting") : estimate && estimate.ai_calls > 0 ? tt("startWith", { credits: estimate.credits }) : t("start")}
+                </Button>
+              </>
+            )}
+          </div>
           {!readOnly && (
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <Button variant="ghost" onClick={onPickAnother} disabled={busy}>
-                {t("pickAnother")}
-              </Button>
-              <Button onClick={onStart} disabled={short || startBlocked} loading={busy} iconRight="arrow-right">
-                {busy ? t("starting") : estimate && estimate.ai_calls > 0 ? tt("startWith", { credits: estimate.credits }) : t("start")}
-              </Button>
-            </div>
-          )}
-          {!readOnly && (
-            <p className="text-right text-caption text-on-surface-muted" role={short ? "alert" : undefined}>
+            <p className="text-caption text-on-surface-muted lg:text-right" role={short ? "alert" : undefined}>
               {estimate ? (estimate.ai_calls === 0 ? t("credit.none") : t.rich("credit.estimate", { credits: estimate.credits, strong: (c) => <strong className="text-on-surface">{c}</strong> })) : t("credit.unknown")}
               {!!estimate?.reference_documents && <> · {t("credit.referenceNote", { count: estimate.reference_documents, credits: estimate.reference_credits ?? 0 })}</>}
               {balance !== null && <> · {t("credit.balance", { balance })}</>}

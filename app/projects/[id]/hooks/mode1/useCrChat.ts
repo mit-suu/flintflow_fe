@@ -209,8 +209,12 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
   const [error, setError] = useState<string | null>(null);
   /** 409 `CR_OWN_OPEN`: người này còn CR dở - `crId` là mã BE báo (`null` => tự tìm trong danh sách). Đi kèm `error`. */
   const [ownOpen, setOwnOpen] = useState<{ crId: string | null } | null>(null);
-  /** Vị trí đang chờ người dùng gõ hướng "Sửa lại". */
+  /** Phần đề xuất người dùng chọn (bấm dòng / chỗ đổi trên tài liệu / "Sửa lại"): tin gõ ở ô chat nhắm vào phần này. */
   const [redraftFor, setRedraftFor] = useState<string | null>(null);
+  /** Phần tự chọn (chỉ còn một đề xuất chưa chốt) mà người dùng đã bỏ bằng × trên chip ⇒ không tự chọn lại phần đó. */
+  const [dismissedAuto, setDismissedAuto] = useState<string | null>(null);
+  /** Tăng mỗi lần người dùng chủ động chọn một phần ⇒ trang đưa con trỏ vào ô chat (tự chọn thì không giành focus). */
+  const [pickNonce, setPickNonce] = useState(0);
   /** FLF-375: câu hỏi giữa chừng + câu AI trả lời (chỉ trong phiên xem, không ghi vào CR). */
   /** UC-46 / AC-43.3: gói đang chờ Lead duyệt ⇒ bản nháp khoá, không mở CR mới (báo ngay thay vì chờ BE trả 409). */
   const [draftLocked, setDraftLocked] = useState(false);
@@ -376,6 +380,19 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
     [accepted, detail]
   );
 
+  /**
+   * Phần tin chat nhắm vào: phần người dùng chọn; chưa chọn mà chỉ còn đúng một đề xuất chưa chốt ⇒ tự nhắm phần đó (gõ là sửa phần
+   * đó, không phải bấm "Sửa lại"). Bỏ chip ⇒ tin gửi thành yêu cầu bổ sung cho cả CR.
+   */
+  const crStatus = detail?.change_request.status;
+  const crPaused = detail?.change_request.paused ?? false;
+  const autoPick = useMemo(() => {
+    if (!detail || !crStatus || !CR_REDRAFT_STATUSES.includes(crStatus) || crPaused) return null;
+    const open = detail.locations.filter((l) => l.conclusion === "edit" && !!l.proposal && !isAccepted(l));
+    return open.length === 1 ? open[0].location_id : null;
+  }, [detail, crStatus, crPaused, isAccepted]);
+  const focusFor = redraftFor ?? (autoPick && autoPick !== dismissedAuto ? autoPick : null);
+
   /** Mọi vị trí đã có kết luận và mọi đề xuất sửa / comment đã được người dùng đồng ý (lô đã duyệt ở bản xem trước ⇒ đồng ý sẵn). */
   const allDecided = useCallback(
     (d: CrDetail, set: ReadonlySet<string> = accepted) =>
@@ -393,15 +410,14 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
 
   /** Bước AI kế tiếp chạy được mà không cần người — `null` nếu đang chờ người dùng. */
   const nextAuto = useCallback(
-    (d: CrDetail, set: ReadonlySet<string> = accepted, afterAnswer = false): CrAction | null => {
+    (d: CrDetail, set: ReadonlySet<string> = accepted): CrAction | null => {
       const c = d.change_request;
       if (c.paused) return null;
       if (c.status === "draft" || c.status === "clarifying") return "clarify";
       if (needImpact(d)) return "impact";
-      // P08 (CR #6): người dùng vừa trả lời câu làm rõ ⇒ đã quyết xong phần cần hỏi, chạy tiếp đề xuất luôn (không bắt bấm
-      // "Tiếp tục - AI đề xuất sửa"); danh sách phần liên quan vẫn hiện trong chat
-      // ... trừ khi BE báo ước tính credit (CR lớn): dừng để người dùng thấy số credit rồi tự bấm "Tiếp tục"
-      if (afterAnswer && c.status === "impact_review" && d.locations.length > 0 && !d.propose_estimate) return "propose";
+      // Đã có phần liên quan ⇒ chạy tiếp đề xuất luôn, không bắt bấm "Tiếp tục - AI đề xuất sửa"; danh sách phần liên quan
+      // vẫn hiện trong chat. Trừ khi BE báo ước tính credit (CR lớn): dừng để người dùng thấy số credit rồi tự bấm
+      if (c.status === "impact_review" && d.locations.length > 0 && !d.propose_estimate) return "propose";
       // Lô đã duyệt ở bản xem trước: phần liên quan là đúng phần lô chạm tới ⇒ không dừng chờ "AI đề xuất sửa"
       if (c.status === "impact_review" && d.locations.length > 0 && fromApprovedPreview(d)) return "propose";
       if (c.status === "proposing" && d.locations.some(needsProposal)) return "propose";
@@ -445,11 +461,11 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
    * đề xuất xong vẫn bỏ sót vị trí) ⇒ dừng để người dùng quyết, không gọi AI lặp tốn credit.
    */
   const advance = useCallback(
-    async (start: CrDetail | null, set: ReadonlySet<string> = accepted, previous: CrAction | null = null, afterAnswer = false) => {
+    async (start: CrDetail | null, set: ReadonlySet<string> = accepted, previous: CrAction | null = null) => {
       let cur = start;
       let last = previous;
       for (let i = 0; cur && i < 8; i++) {
-        const action = nextAuto(cur, set, afterAnswer);
+        const action = nextAuto(cur, set);
         if (!action || action === last) return;
         last = action;
         const id = cur.change_request.cr_id;
@@ -493,13 +509,19 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
   const sendToCr = useCallback(
     async (detail: CrDetail, value: string) => {
       const c = detail.change_request;
-      if (redraftFor) {
-        const locId = redraftFor;
-        const d = await call("redraft", () => draftInOwnerStep(projectId, c.cr_id, locId, { instruction: value }));
-        if (d) {
-          setRedraftFor(null);
-          await advance(d);
+      if (focusFor) {
+        // Một đường gửi: BE phân loại - câu hỏi ⇒ trả lời (vẫn giữ phần đang chọn), hướng sửa ⇒ soạn lại đúng phần đó
+        const locId = focusFor;
+        const r = await call("redraft", () => sendCrMessage(projectId, c.cr_id, value, undefined, locId));
+        if (!r) return;
+        if (r.message.kind === "answer") {
+          const reply = r.message.reply;
+          setReplies((prev) => [...prev, { question: value, reply }]);
+          setDetail(r);
+          return;
         }
+        setRedraftFor(null);
+        await advance(r);
         return;
       }
       if (c.status === "awaiting_answers") {
@@ -510,7 +532,7 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
             setWithdrawSent(d);
             return setWithdrawAsk([value]);
           }
-          await advance(d, accepted, null, true);
+          await advance(d, accepted);
         } else {
           setError(t("multiQuestion"));
         }
@@ -528,9 +550,10 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
         return;
       }
       if (!CR_AMENDABLE_STATUSES.includes(c.status)) return setError(t("running"));
-      await advance(r);
+      // Gộp lệnh = người dùng đã nói rõ muốn đổi gì ⇒ như trả lời làm rõ: chạy tiếp tới đề xuất (CR lớn có ước tính credit vẫn dừng)
+      await advance(r, accepted);
     },
-    [accepted, advance, call, projectId, redraftFor, t]
+    [accepted, advance, call, projectId, focusFor, t]
   );
 
   /**
@@ -635,7 +658,8 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
     sent,
     busy,
     error,
-    redraftFor,
+    redraftFor: focusFor,
+    pickNonce,
     replies,
     /** Placeholder ô chat theo bước đang ở. */
     draftLocked,
@@ -643,7 +667,7 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
       ? draftLocked
         ? t("hintLocked")
         : t("hintNew")
-      : redraftFor
+      : focusFor
         ? t("hintRedraft")
         : detail.change_request.status === "awaiting_answers"
           ? t("hintAnswer")
@@ -733,7 +757,7 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
           setWithdrawSent(d);
           return setWithdrawAsk(answers);
         }
-        await advance(d, accepted, null, true);
+        await advance(d, accepted);
       }),
     /** FLF-439: câu trả lời đang chờ xác nhận là rút lại (`null` = không hỏi). */
     withdrawAsk,
@@ -749,6 +773,8 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
           setWithdrawSent(null);
         }
       }),
+    /** CR không còn thay đổi nào (mọi chỗ không đổi / đã bỏ) ⇒ huỷ thay cho xác nhận một gói rỗng. */
+    cancelEmpty: () => void withCr((id) => call("cancel", () => cancelCr(projectId, id, t("emptyCancelReason")))),
     /** Không phải rút lại ⇒ gửi đúng các câu đó làm câu trả lời như bình thường (đã gửi rồi thì chỉ đi tiếp). */
     answerAnyway: () =>
       void withCr(async (id) => {
@@ -758,7 +784,7 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
         if (withdrawSent) {
           const sent = withdrawSent;
           setWithdrawSent(null);
-          return advance(sent, accepted, null, true);
+          return advance(sent, accepted);
         }
         const d = await call("answers", () => answerClarifications(projectId, id, answers));
         await advance(d);
@@ -809,6 +835,12 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
         for (const l of locs) next.add(proposalKey(l));
         saveAccepted(id, next);
         await advance(d, next);
+      }),
+    /** "Đưa lại" đề xuất bạn vừa bỏ: BE chép về bản AI đã soạn, không gọi AI; chờ bạn quyết lại như mọi đề xuất. */
+    restore: (loc: CrLocation) =>
+      void withCr(async (id) => {
+        const d = await call("reject", () => patchLocation(projectId, id, loc.location_id, { action: "restore" }));
+        await advance(d);
       }),
     /** Giữ nguyên / bỏ một chỗ. `reason`: ghi chú người dùng nhập (không bắt buộc) hoặc lý do riêng, vd "Bỏ yêu cầu" sau màn so sánh 3 cột (FLF-375); trống ⇒ lý do tự ghi. */
     reject: (loc: CrLocation, reason?: string) =>
@@ -871,8 +903,15 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
       return true;
     },
     canRedraft: detail ? CR_REDRAFT_STATUSES.includes(detail.change_request.status) && !detail.change_request.paused : false,
-    startRedraft: (locId: string) => setRedraftFor(locId),
-    cancelRedraft: () => setRedraftFor(null),
+    startRedraft: (locId: string) => {
+      setRedraftFor(locId);
+      setPickNonce((n) => n + 1);
+    },
+    /** Bỏ phần đang chọn (× trên chip): phần tự chọn thì nhớ là đã bỏ, không tự chọn lại. */
+    cancelRedraft: () => {
+      if (redraftFor) setRedraftFor(null);
+      else if (autoPick) setDismissedAuto(autoPick);
+    },
     /** C-6 (FLF-330): BA xác nhận ⇒ ghi ngay vào bản nháp (`written`); lệnh sửa tiếp theo mở CR mới. */
     submit: () =>
       void withCr(async (id, before) => {

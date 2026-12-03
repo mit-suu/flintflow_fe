@@ -64,11 +64,8 @@ interface ChatPaneProps {
   onGoToPipeline?: () => void;
   /** Có ⇒ chế độ chỉ đọc (Viewer): thay ô nhập và thẻ hỏi bằng dòng thông báo này (FLF-244). */
   readOnlyNotice?: string;
-  /** Chip "Sửa tài liệu" trên ô nhập. */
+  /** Tin gửi đi đường lệnh sửa (CR đang mở trong khung chat / ý định sửa một lần từ nút "Sửa mục này"). */
   editMode?: boolean;
-  onToggleEditMode?: () => void;
-  /** Lý do chưa sửa được lúc này (vd. step đang chạy) — chip bị khoá. */
-  editDisabledReason?: string | null;
   /** Chip "Hỏi kiến thức BA" trên ô nhập (FLF-279). */
   knowledgeMode?: boolean;
   onToggleKnowledgeMode?: () => void;
@@ -95,6 +92,8 @@ interface ChatPaneProps {
   allowEmptySend?: boolean;
   /** Đầu thanh tiêu đề, trước tên pane (vd. nút lịch sử phiên chat). */
   headerStart?: ReactNode;
+  /** Dải ghim ngay dưới thanh tiêu đề, ngoài vùng cuộn (vd. mã CR + tiến trình): cuộn tin nhắn không trôi, không đè tin. */
+  pinned?: ReactNode;
   /** Bên phải thanh tiêu đề, trước chip bước (vd. nút "Tài liệu" của dự án). */
   headerEnd?: ReactNode;
   /** Khung sát mép trái màn hình (rail tiến độ ẩn / mở rộng trang) ⇒ chỉ bo góc bên phải; còn lại bo hai góc trên. */
@@ -184,12 +183,11 @@ export default function ChatPane({
   composerAttachments,
   allowEmptySend,
   headerStart,
+  pinned,
   headerEnd,
   flushLeft = false,
   hideTrailingAiMessage = false,
   editMode = false,
-  onToggleEditMode,
-  editDisabledReason = null,
   knowledgeMode = false,
   onToggleKnowledgeMode,
   knowledgeHidden = false,
@@ -205,6 +203,20 @@ export default function ChatPane({
   // Ô nhập nổi đè lên đáy danh sách tin nhắn ⇒ đo chiều cao của nó để chừa chỗ cho tin nhắn cuối
   const footerRef = useRef<HTMLDivElement>(null);
   const [footerHeight, setFooterHeight] = useState(0);
+  // Dải ghim: đo chiều cao để vùng cuộn bắt đầu ngay dưới nó
+  const pinnedBarRef = useRef<HTMLDivElement>(null);
+  const [pinnedHeight, setPinnedHeight] = useState(0);
+  const hasPinned = Boolean(pinned);
+  useEffect(() => {
+    const el = pinnedBarRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setPinnedHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      setPinnedHeight(0);
+    };
+  }, [hasPinned]);
   useEffect(() => {
     const el = footerRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -315,6 +327,12 @@ export default function ChatPane({
         )}
       </div>
 
+      {pinned && (
+        <div ref={pinnedBarRef} className="absolute inset-x-0 top-12 z-10 px-6 pt-1 pb-3 bg-surface-container-lowest">
+          <div className="mx-auto w-full max-w-[720px]">{pinned}</div>
+        </div>
+      )}
+
       <div className="relative flex-1 min-h-0">
         {/* Tin nhắn mờ dần ở cả hai mép: trên khi cuộn lên sau thanh tiêu đề, dưới khi chạm ô nhập —
             mép mờ thay cho dải nền chắn, nên nền pane liền một khối. Vùng cuộn dừng ngay trên ô nhập (chiều cao trừ
@@ -323,7 +341,7 @@ export default function ChatPane({
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          style={{ height: `calc(100% - ${footerHeight}px - 3rem)` }}
+          style={{ height: `calc(100% - ${footerHeight}px - 3rem - ${pinnedHeight}px)`, ...(pinnedHeight ? { marginTop: `calc(3rem + ${pinnedHeight}px)` } : {}) }}
           // Mép trên mờ dần 24px ngay dưới thanh tiêu đề, chữ cuộn lên không chồng vào chữ "Trò chuyện và duyệt".
           // `overflow-x-hidden`: chỉ cuộn dọc; khối rộng (bảng, code) tự có thanh cuộn ngang riêng
           className="mt-12 overflow-y-auto overflow-x-hidden ff-scroll px-6 pt-7 pb-8 [mask-image:linear-gradient(to_bottom,transparent_0,black_24px,black_calc(100%-20px),transparent)]">
@@ -462,9 +480,7 @@ export default function ChatPane({
                   onSelectAttachment={onSelectAttachment}
                   onRemoveAttachment={onRemoveAttachment}
                   compact={cardShown || showQuestions}
-                  onToggleEditMode={onToggleEditMode}
                   editMode={sendAsEdit}
-                  editDisabledReason={editDisabledReason}
                   onToggleKnowledgeMode={onToggleKnowledgeMode}
                   knowledgeMode={knowledgeMode}
                   knowledgeHidden={knowledgeHidden}

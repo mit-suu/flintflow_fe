@@ -15,6 +15,8 @@ const GROUP = item("flag_yellow_group:fixed:2.1", "flag_yellow_group", { flag_id
 
 const start = async () => fireEvent.click(await screen.findByRole("button", { name: "Giải quyết lần lượt" }));
 const crButton = () => screen.getByRole("button", { name: /Để AI đề xuất cách sửa cả nhóm/ });
+/** Đang có CR mở / gói chờ duyệt: nút tạo CR ẩn hẳn (không để bấm rồi lỗi), dòng lý do nói vì sao. */
+const noCrButton = () => expect(screen.queryByRole("button", { name: /Để AI đề xuất cách sửa cả nhóm/ })).not.toBeInTheDocument();
 
 describe("ResolveQueueDock - chế độ 1", () => {
   it("dải đếm theo cờ; thẻ nhóm cờ có danh sách cờ, credit ước tính trước, không có lựa chọn bỏ qua", async () => {
@@ -23,7 +25,8 @@ describe("ResolveQueueDock - chế độ 1", () => {
     await start();
     expect(screen.getByText("Cờ đỏ")).toBeInTheDocument();
     expect(screen.getByText("· còn 2 nhóm")).toBeInTheDocument();
-    expect(screen.getByText("Cờ này nên sửa thế nào?")).toBeInTheDocument();
+    // Thẻ nhóm cờ: tiêu đề là tên nhóm, không hỏi "nên sửa thế nào?"
+    expect(screen.queryByText(/nên sửa thế nào/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Bỏ qua/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Sửa trong chat/ })).not.toBeInTheDocument();
     // làm rõ 1 + đề xuất 1 lô × 1 + kiểm nhất quán 1 (giá mock = 1)
@@ -36,7 +39,7 @@ describe("ResolveQueueDock - chế độ 1", () => {
     const handlers = makeHandlers();
     renderWithIntl(<Harness mode1 initial={queueOf(GROUP)} reloads={[queueOf()]} handlers={handlers} />);
     await start();
-    expect(screen.getByText("Nhóm # cờ này nên sửa thế nào?".replace("#", "3"))).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(3);
     fireEvent.click(crButton());
     await waitFor(() => expect(handlers.createCrFromFlags).toHaveBeenCalledTimes(1));
     const req = handlers.createCrFromFlags.mock.calls[0][0];
@@ -75,8 +78,8 @@ describe("ResolveQueueDock - chế độ 1", () => {
     const handlers = makeHandlers();
     renderWithIntl(<Harness mode1 crLock={{ reason: "running", crId: "CR-007" }} initial={queueOf(GROUP)} reloads={[queueOf()]} handlers={handlers} />);
     await start();
-    expect(crButton()).toBeDisabled();
-    expect(screen.getByText(/Bạn đang có CR-007 chưa xong/)).toBeInTheDocument();
+    noCrButton();
+    expect(screen.getByText(/Đang có CR-007 mở/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Giữ nguyên, kèm lý do/ }));
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Khách hàng đã xác nhận giữ nguyên các actor này" } });
     fireEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
@@ -89,7 +92,7 @@ describe("ResolveQueueDock - chế độ 1", () => {
     const handlers = makeHandlers();
     renderWithIntl(<Harness mode1 crLock={{ reason: "package" }} initial={queueOf(GROUP)} handlers={handlers} />);
     await start();
-    expect(crButton()).toBeDisabled();
+    noCrButton();
     expect(screen.getByText(/Gói đang chờ Lead duyệt/)).toBeInTheDocument();
   });
 });

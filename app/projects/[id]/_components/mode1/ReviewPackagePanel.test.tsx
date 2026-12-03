@@ -6,12 +6,15 @@ import { API_BASE_URL } from "@/lib/api/client";
 import { mockServer } from "@/mocks/server";
 import type { ReviewPackage } from "@/types/doc-version";
 import type { Flag } from "@/types/spine";
-import ReviewPackagePanel from "./ReviewPackagePanel";
+import ReviewPackagePanel, { _clearReviewPackageCache } from "./ReviewPackagePanel";
 
 const P = "650000000000000000000002";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
-afterEach(() => mockServer.resetHandlers());
+afterEach(() => {
+  mockServer.resetHandlers();
+  _clearReviewPackageCache();
+});
 afterAll(() => mockServer.close());
 
 const pkg = (over: Partial<ReviewPackage> = {}): ReviewPackage => ({
@@ -193,7 +196,7 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận phát hành" }));
     await waitFor(() => expect(calls.map((c) => c.path)).toEqual(["request-changes", "submit", "release"]));
     expect(await screen.findByText("1.0")).toBeInTheDocument();
-    expect(screen.getByText(/Chưa có thay đổi nào ghi vào bản nháp/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Chưa có thay đổi nào ghi vào bản nháp/ })).toBeInTheDocument();
     expect(onChanged).toHaveBeenCalledTimes(3);
   });
 

@@ -92,7 +92,15 @@ export interface ResolveQueueController {
   crCredit: (flagIds: readonly string[]) => number | null;
   /** Chế độ 1: tách các cờ này khỏi nhóm của thẻ hiện tại thành một việc riêng (chỉ trước khi tạo CR). */
   split: (flagIds: readonly string[]) => void;
+  /** Chế độ 1: số việc (nhóm cờ) còn chờ theo màu - popup nút cờ ở đầu tài liệu. */
+  levelGroups: Record<QueueLevel, number>;
+  /** Chế độ 1: đi lần lượt chỉ các việc của một màu (nút đỏ / nút vàng); đã để sau hết thì đưa lại. */
+  startLevel: (level: QueueLevel) => void;
 }
+
+/** Màu của một việc cờ: đỏ = `flag_red`, vàng = nhóm cờ vàng; việc khác không thuộc màu nào. */
+export type QueueLevel = "red" | "yellow";
+const levelOf = (view: ItemView): QueueLevel | null => (view.kind === "flag_red" ? "red" : view.kind === "flag_yellow_group" ? "yellow" : null);
 
 export interface ChooseExtra {
   flagIds?: string[];
@@ -136,6 +144,8 @@ export function useResolveQueue(args: UseResolveQueueArgs): ResolveQueueControll
   const [alsoDone, setAlsoDone] = useState<AlsoDone | null>(null);
   const [costs, setCosts] = useState<Partial<Record<ChoiceCreditAction | CrCostActionType, number>>>({});
   const [prunedFor, setPrunedFor] = useState<PendingQueue | null>(null);
+  /** Lượt đi đang lọc theo màu (bấm từ nút đỏ / vàng); `null` = mọi việc. */
+  const [level, setLevel] = useState<QueueLevel | null>(null);
 
   // Chế độ 1: nhóm cờ đã tách thành việc riêng (chế độ khác không tách)
   const items = queue === null ? [] : mode1 ? applySplits(queue.items, splits) : queue.items;
@@ -163,7 +173,7 @@ export function useResolveQueue(args: UseResolveQueueArgs): ResolveQueueControll
           return view ? [view] : [];
         })
       : [];
-  const active = views.filter((view) => !deferred.has(view.key));
+  const active = views.filter((view) => !deferred.has(view.key) && (level === null || levelOf(view) === level));
   const pendingKeys: ReadonlySet<string> = new Set(views.map((view) => view.key));
   const current: ItemView | null =
     phase === "queue" ? (active[0] ?? null) : phase === "single" ? (views.find((view) => view.key === singleKey) ?? null) : null;
@@ -222,6 +232,7 @@ export function useResolveQueue(args: UseResolveQueueArgs): ResolveQueueControll
 
   const open = useCallback(() => {
     if (guard.current.locked) return;
+    setLevel(null);
     setResolved(0);
     setAlsoDone(null);
     setPhase("queue");
@@ -253,10 +264,27 @@ export function useResolveQueue(args: UseResolveQueueArgs): ResolveQueueControll
 
   const reviewLater = useCallback(() => {
     if (guard.current.locked) return;
+    setLevel(null);
     setDeferred(new Set());
     setResolved(0);
     setPhase("queue");
   }, []);
+
+  // Không bọc useCallback: đọc `views` (như `openItem`)
+  const startLevel = (next: QueueLevel) => {
+    if (guard.current.locked) return;
+    const ofLevel = views.filter((view) => levelOf(view) === next);
+    if (ofLevel.length === 0) return;
+    // Mọi việc màu này đã để sau ⇒ đưa lại, chỉ của màu này
+    if (ofLevel.every((view) => deferred.has(view.key))) {
+      const keys = new Set(ofLevel.map((view) => view.key));
+      setDeferred((prev) => new Set([...prev].filter((key) => !keys.has(key))));
+    }
+    setLevel(next);
+    setResolved(0);
+    setAlsoDone(null);
+    setPhase("queue");
+  };
 
   const continueQueue = useCallback(() => {
     if (guard.current.locked) return;
@@ -377,5 +405,7 @@ export function useResolveQueue(args: UseResolveQueueArgs): ResolveQueueControll
     requester,
     crCredit,
     split,
+    levelGroups: { red: views.filter((view) => levelOf(view) === "red").length, yellow: views.filter((view) => levelOf(view) === "yellow").length },
+    startLevel,
   };
 }

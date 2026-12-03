@@ -83,7 +83,8 @@ describe("Mode1FlagsPanel", () => {
       />
     );
     expect(screen.getByText("Không còn cờ đỏ nào.")).toBeInTheDocument();
-    expect(screen.getByText(/1 cờ vàng - không chặn release/)).toBeInTheDocument();
+    // Cờ vàng thu gọn dưới tiêu đề có số; "không chặn" nằm trong tooltip
+    expect(screen.getByRole("button", { name: "Cờ vàng (1)" })).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("link", { name: "Tạo CR" })).not.toBeInTheDocument();
   });
 });
@@ -110,7 +111,7 @@ describe("Mode1FlagsPanel - Viewer (readOnly)", () => {
     expect(within(list).getByText(/1\.4 References/)).toBeInTheDocument();
     expect(within(list).getByText("Mục của mẫu còn trống")).toBeInTheDocument();
     expect(within(list).getByRole("link", { name: "Tạo CR" })).toBeInTheDocument();
-    expect(screen.getByText(/^1 cờ vàng/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cờ vàng (1)" })).toBeInTheDocument();
   });
 
   it("chỉ xem (Viewer) ⇒ mục mẫu trống vẫn liệt kê nhưng không có nút Tạo CR", () => {

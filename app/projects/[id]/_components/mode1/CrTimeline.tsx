@@ -1,7 +1,6 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import Icon from "@/components/ui/Icon";
 import type { CrStatus } from "@/types/change-request";
 import { useMode1Labels } from "./i18n";
 
@@ -62,7 +61,8 @@ export default function CrTimeline({ status, compact = false }: { status: CrStat
                   : "bg-surface-container text-on-surface-variant"
           }`}
         >
-          {i < current && !ended ? <Icon name="check" size={12} className="inline -mt-0.5 mr-0.5" /> : null}
+          {/* Bước đã xong chỉ đổi màu (không dấu tích); trình đọc màn hình vẫn nghe "đã xong" */}
+          {i < current && !ended ? <span className="sr-only">{t("doneSr")}</span> : null}
           {s.key === "written" && status === "released" ? crStatus("released") : t(`stages.${s.key}`)}
         </li>
       ))}

@@ -242,8 +242,10 @@ describe("DocumentPane", () => {
 
     renderWithIntl(<DocumentPane projectId="p1" issues={{ blocking: 2, suggestions: 3 }} onOpenIssues={onOpenIssues} />);
 
-    fireEvent.click(await screen.findByRole("button", { name: /2 vấn đề cần xử lý/ }));
-    expect(onOpenIssues).toHaveBeenCalledTimes(1);
+    // Nút đỏ (lỗi chặn) và nút vàng (gợi ý) riêng, mỗi nút mang số thật; không có panel cờ riêng ⇒ cả hai mở panel kiểm tra
+    fireEvent.click(await screen.findByRole("button", { name: "2 lỗi chặn gửi duyệt" }));
+    fireEvent.click(screen.getByRole("button", { name: "3 gợi ý nên xem" }));
+    expect(onOpenIssues).toHaveBeenCalledTimes(2);
   });
 
   it("Sửa mục này gửi nhãn mục đọc được (§số tên) để điền sẵn lệnh sửa trong chat", async () => {

@@ -28,6 +28,7 @@ import {
   EyeOff,
   FilePlus,
   FileText,
+  Image as ImageIcon,
   Flag,
   Folder,
   History,
@@ -137,6 +138,7 @@ const ICONS = {
   users: Users,
   wallet: Wallet,
   warning: CircleAlert,
+  image: ImageIcon,
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

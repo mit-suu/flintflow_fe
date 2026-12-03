@@ -23,6 +23,30 @@ export function useLocTitle(): (loc: CrLocation) => string {
 }
 
 /**
+ * Tên ngắn của một chỗ cho danh sách trong chat: mã tài liệu đứng đầu nhãn (`NFR-33`, `UC-01`, `FR-3.2.1`); không có mã thì tên
+ * đầy đủ cắt gọn. Nội dung đầy đủ xem bên tài liệu (bấm tên).
+ */
+export function useLocShortTitle(): (loc: CrLocation) => string {
+  const full = useLocTitle();
+  return (loc) => {
+    const code = /^([A-Z][A-Z0-9]{0,7}-\d+(?:\.\d+)*)\b/.exec(loc.display?.label?.trim() ?? "")?.[1];
+    if (code) return code;
+    const f = full(loc);
+    return f.length > 48 ? `${f.slice(0, 47).trimEnd()}…` : f;
+  };
+}
+
+/** Tên ngắn kèm mục: `NFR-33 · 4.2.2 Reliability` (chip ô chat, danh sách gọn). */
+export function useLocShortName(): (loc: CrLocation) => string {
+  const short = useLocShortTitle();
+  const { sectionTitle } = useMode1Labels();
+  return (loc) => {
+    const section = sectionTitle(loc.section_id, loc.section_title);
+    return section ? `${short(loc)} · ${section}` : short(loc);
+  };
+}
+
+/**
  * FLF-375: đề xuất của một chỗ, hiện y như so sánh version (`BlockDiff`): xoá = ô đỏ gạch ngang, thêm = ô xanh, sửa = một ô chỉ tô
  * từ bị đổi (viết lại gần hết thì hai ô cũ / mới). Dùng ở cả khung chat lẫn popup CR.
  */

@@ -4,20 +4,21 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Icon from "@/components/ui/Icon";
+import InfoTip from "@/components/ui/info-tip";
 import { CR_MAX_MATERIALS, NEW_CR_SOURCE_KINDS, type CrDetail, type CrLocation } from "@/types/change-request";
 import { canKeepViolations, fromApprovedPreview, inApprovedBatch, isAutoRejectReason, isFailing, isWarningPending, type CrChat, type CrChatPrefill, type CrChatSource } from "../../hooks/mode1/useCrChat";
 import ClarifyPanel from "./ClarifyPanel";
 import { AssumptionsNote, MaterialAdder, MaterialList } from "./CrMaterials";
-import { OthersPending, ProposalDiff, useLocTitle } from "./LocationDisplay";
+import { OthersPending, ProposalDiff, useLocTitle, useLocShortTitle } from "./LocationDisplay";
 import OriginalDiagramChange, { diagramLocationTitle, isDiagramLocation } from "./OriginalDiagramChange";
 import OriginalDiagramGroup from "./OriginalDiagramGroup";
-import { useViewOnDocument } from "./cr-document-view-context";
+import { useHoverOnDocument, useViewOnDocument } from "./cr-document-view-context";
 import { useMode1Labels } from "./i18n";
 import { diffLines, type DiffToken } from "@/lib/word-diff";
 import PausedBanner from "./PausedBanner";
 import RejectWithNote from "./RejectWithNote";
 import CrTimeline from "./CrTimeline";
-import { removedOfAll } from "./content-removal";
+import { removedOf, removedOfAll } from "./content-removal";
 import { personLabel } from "@/lib/person-label";
 import type { Flag } from "@/types/spine";
 import { SentFlagLine, useFlagChip } from "./composer-chips";
@@ -46,30 +47,17 @@ function RequestBubble({ text, flagIds, flags }: { text: string; flagIds: readon
 }
 
 /** `flat`: khung chứa các thẻ con đã có viền riêng (danh sách đề xuất, phần liên quan) ⇒ bỏ viền ngoài, chỉ giữ viền trong cùng. */
-function AiBubble({ step, children, label, flat = false }: { step?: string; children: ReactNode; label?: string; flat?: boolean }) {
+function AiBubble({ children, label, flat = false }: { children: ReactNode; label?: string; flat?: boolean }) {
   return (
     <div
       className={`self-start w-full text-body text-on-surface flex flex-col gap-2 ${flat ? "py-1" : "bg-surface-container-low rounded-card rounded-bl-[4px] px-3 py-2.5"}`}
       aria-label={label}
     >
-      {step && <p className="text-caption font-bold uppercase tracking-wider text-primary-hover">{step}</p>}
       {children}
     </div>
   );
 }
 
-/** Bước "Phần liên quan" sau khi đã có đề xuất: một dòng thu gọn, bấm để xem lại danh sách. */
-function CollapsedImpact({ step, label, children }: { step: string; label: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="flex flex-col gap-1" aria-label={label}>
-      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="self-start text-caption font-bold uppercase tracking-wider text-primary-hover cursor-pointer">
-        <span className="inline-flex items-center gap-1"><DisclosureChevron open={open} size={12} />{step}</span>
-      </button>
-      {open && <div className="text-body text-on-surface">{children}</div>}
-    </div>
-  );
-}
 
 const btn = "px-3 py-1 rounded-control text-body font-bold disabled:opacity-50 cursor-pointer";
 
@@ -88,7 +76,7 @@ function WithdrawCard({ crId, answers, busy, onCancelCr, onAnswer, onDismiss }: 
   const t = useTranslations("mode1.crThread.withdraw");
   const text = answers.map((a) => a.trim()).filter(Boolean).join(" / ");
   return (
-    <AiBubble step={t("step")} label={t("label")}>
+    <AiBubble label={t("label")}>
       <p>{t("question", { crId, text })}</p>
       <div className="flex flex-wrap gap-1.5">
         <button type="button" disabled={busy} onClick={onCancelCr} className={`${btn} bg-error-container text-error`}>
@@ -115,7 +103,7 @@ function RequesterCard({ me, busy, onStart, onCancel, prefill }: { me: string; b
   const [requester, setRequester] = useState(prefill?.requester ?? "");
   const [ref, setRef] = useState(prefill?.ref ?? "");
   return (
-    <AiBubble step={t("step")} label={t("label")}>
+    <AiBubble label={t("label")}>
       <p>{t("intro")}</p>
       {!other ? (
         <div className="flex flex-wrap gap-1.5">
@@ -137,6 +125,8 @@ function RequesterCard({ me, busy, onStart, onCancel, prefill }: { me: string; b
             if (requester.trim()) onStart({ kind, requester, ref });
           }}
         >
+          {/* Đang mở CR: khoá cả form, không chỉ nút */}
+          <fieldset disabled={busy} className="flex flex-col gap-1.5 min-w-0 disabled:opacity-60">
           <select aria-label={t("sourceAria")} value={kind} onChange={(e) => setKind(e.target.value as CrChatSource["kind"])} className="px-2 py-1.5 rounded-control bg-surface-container-high text-body">
             {NEW_CR_SOURCE_KINDS.map((k) => (
               <option key={k} value={k}>
@@ -154,60 +144,10 @@ function RequesterCard({ me, busy, onStart, onCancel, prefill }: { me: string; b
               {t("open")}
             </button>
           </div>
+          </fieldset>
         </form>
       )}
     </AiBubble>
-  );
-}
-
-/** Ô gõ hướng sửa ngay trong thẻ (3.9) — AI soạn lại đúng phần đó. */
-function RedraftBox({ loc, chat, onClose, autoFocus = true }: { loc: CrLocation; chat: CrChat; onClose?: () => void; autoFocus?: boolean }) {
-  const t = useTranslations("mode1.crThread.redraft");
-  const { pathLabel } = useMode1Labels();
-  const [text, setText] = useState("");
-  const busy = chat.busy !== null;
-  return (
-    <form
-      className="flex flex-col gap-1.5"
-      aria-label={t("formAria", { id: loc.location_id })}
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (!text.trim()) return;
-        if (await chat.redraft(loc.location_id, text.trim())) setText("");
-      }}
-    >
-      <textarea
-        autoFocus={autoFocus}
-        rows={2}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        aria-label={t("inputAria", { path: pathLabel(loc.path) })}
-        placeholder={t("placeholder")}
-        className="w-full px-2.5 py-1.5 rounded-control bg-surface-container-high text-body"
-      />
-      <div className="flex gap-1.5 justify-end">
-        {onClose && (
-          <button type="button" onClick={onClose} className={`${btn} text-on-surface-muted`}>
-            {t("cancel")}
-          </button>
-        )}
-        <button type="submit" disabled={busy || !text.trim()} className={`${btn} bg-on-surface text-surface`}>
-          {chat.busy === "redraft" ? t("busy") : t("submit")}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-/**
- * Chỗ sửa một phần (3.9): gõ hướng sửa để AI soạn lại. FLF-375 (BF nguyên tắc 6): người dùng không sửa tay nội dung —
- * không còn tab "Tự sửa".
- */
-function EditPanel({ loc, chat, editing }: { loc: CrLocation; chat: CrChat; editing: boolean }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <RedraftBox loc={loc} chat={chat} autoFocus={editing} onClose={editing ? chat.cancelRedraft : undefined} />
-    </div>
   );
 }
 
@@ -319,19 +259,21 @@ function ConflictCard({ loc, chat, request }: { loc: CrLocation; chat: CrChat; r
   );
 }
 
-/** FLF-495: nhảy sang pane tài liệu, tới đúng chỗ đề xuất này (chế độ xem CR trên tài liệu). */
-function ViewOnDocumentLink({ locationId, onView }: { locationId: string; onView: (locationId: string) => void }) {
+/** Chữ sẽ vào tài liệu: nhãn nhỏ + ô so sánh, không bọc thêm khung (ô so sánh đã là khung duy nhất). */
+function ProposalBlock({ loc }: { loc: CrLocation }) {
   const t = useTranslations("mode1.crThread.loc");
   return (
-    <button type="button" onClick={() => onView(locationId)} className="mt-0.5 text-caption font-bold text-primary hover:underline cursor-pointer">
-      {t("viewOnDocument")}
-    </button>
+    <div className="flex flex-col gap-1">
+      <p className="text-caption font-bold text-on-surface-muted">{t("after")}</p>
+      <ProposalDiff loc={loc} />
+    </div>
   );
 }
 
 /**
  * Một phần trong bước đề xuất (3.6–3.9). Bốn trạng thái nhìn khác nhau: **AI chưa đề xuất** (vàng), **chưa đạt kiểm tra**
- * (viền đỏ + lý do + ô sửa lại mở sẵn), **chờ bạn quyết** (Đồng ý / Sửa lại / Bỏ), **đã đồng ý** (✓).
+ * (tên đỏ + lý do + nút để AI sửa), **chờ bạn quyết** (Đồng ý / Sửa lại / Bỏ), **đã đồng ý**. Phẳng, không khung: các thẻ
+ * ngăn nhau bằng đường kẻ mảnh.
  */
 function LocationCard({ loc, chat }: { loc: CrLocation; chat: CrChat }) {
   const t = useTranslations("mode1.crThread.loc");
@@ -346,45 +288,48 @@ function LocationCard({ loc, chat }: { loc: CrLocation; chat: CrChat }) {
   const busy = chat.busy !== null;
   const warned = isWarningPending(loc);
   const keepable = !!chat.detail && canKeepViolations(chat.detail, loc);
-  const editing = chat.redraftFor === loc.location_id;
+  /** Phần tin chat đang nhắm vào (chip "Đang trả lời"); chỉ tô nền, không đổi bộ nút. */
+  const selected = chat.redraftFor === loc.location_id;
   const openEdit = () => chat.startRedraft(loc.location_id);
   // Sơ đồ gốc (§4.13): BE tự đề xuất, không có gì để AI soạn lại — chỉ Đồng ý (thay hình) hoặc Giữ hình gốc
   const diagram = isDiagramLocation(loc);
   const viewOnDocument = useViewOnDocument();
-  const tone = failed
-    ? "bg-surface-container-lowest border-2 border-error"
-    : missing
-      ? "bg-accent-gold-soft"
-      : accepted
-        ? "bg-success-soft"
-        : "bg-surface-container-low";
+  const hoverOnDocument = useHoverOnDocument();
   // Câu BE viết bằng tiếng Việt ⇒ chỉ in khi giao diện tiếng Việt; tiếng Anh dùng câu nhắc chung bên dưới
   const reasons = failed && locale === "vi" ? readableViolations(loc).map(violationText) : [];
 
   return (
-    <article id={`cr-loc-${loc.location_id}`} className={`scroll-mt-4 ${failed ? "rounded-card px-4 py-3" : "rounded-control p-2.5"} ${tone} flex flex-col gap-1.5`} aria-label={t("aria", { id: loc.location_id })}>
+    <article id={`cr-loc-${loc.location_id}`} onMouseEnter={() => hoverOnDocument?.(loc.location_id)} onMouseLeave={() => hoverOnDocument?.(null)} className="scroll-mt-4 py-3 flex flex-col gap-1.5" aria-label={t("aria", { id: loc.location_id })}>
       <header className="flex items-start gap-2">
         {failed && <Icon name="warning" size={16} className="mt-0.5 shrink-0 text-error" />}
-        <p className="flex-1 min-w-0 text-body font-bold text-on-surface">
+        <p className={`flex-1 min-w-0 text-body font-bold ${failed ? "text-error" : selected ? "text-primary" : "text-on-surface"}`}>
           {failed && `${t("needsFix")} `}
-          {diagram ? diagramLocationTitle(loc, tDiagram) : locTitle(loc)}
+          {viewOnDocument && loc.conclusion === "edit" && !diagram ? (
+            // Bấm tên phần ⇒ tài liệu bên phải nhảy tới đúng chỗ này
+            <button type="button" onClick={() => viewOnDocument(loc.location_id)} title={t("viewOnDocument")} className="text-left cursor-pointer hover:text-primary rounded-inner focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              {locTitle(loc)}
+            </button>
+          ) : diagram ? (
+            diagramLocationTitle(loc, tDiagram)
+          ) : (
+            locTitle(loc)
+          )}
           <span className="block text-caption font-medium text-on-surface-muted">{sectionTitle(loc.section_id, loc.section_title)}</span>
-          {viewOnDocument && loc.conclusion === "edit" && !diagram && <ViewOnDocumentLink locationId={loc.location_id} onView={viewOnDocument} />}
         </p>
         {failed ? null : missing ? (
-          <span className="shrink-0 px-2 py-0.5 rounded-full bg-accent-gold-text text-on-primary text-caption font-bold">{t("missing")}</span>
+          <span className="shrink-0 text-body font-bold text-accent-gold-text">{t("missing")}</span>
         ) : accepted ? (
-          <span className="shrink-0 px-2 py-0.5 rounded-full bg-success text-on-primary text-caption font-bold">{t("accepted")}</span>
-        ) : (
-          <span className="shrink-0 px-2 py-0.5 rounded-full bg-primary-soft text-primary-hover text-caption font-bold">{t("waiting")}</span>
-        )}
+          <span className="shrink-0 text-body font-bold text-success">{t("accepted")}</span>
+        ) : null}
       </header>
 
       {missing && <p className="text-accent-gold-text">{t("missingHint")}</p>}
-      {loc.conclusion === "edit" && p && (diagram ? <OriginalDiagramChange loc={loc} /> : <ProposalDiff loc={loc} />)}
+      {/* AI đã giải thích bằng lời thì không lặp lại chữ sau khi sửa (xem trên tài liệu); đề xuất cũ chưa có câu thì in như trước */}
+      {p?.explanation && !diagram && <p className="text-on-surface"><AiText text={p.explanation} /></p>}
+      {loc.conclusion === "edit" && p && (diagram ? <OriginalDiagramChange loc={loc} /> : p.explanation ? null : <ProposalBlock loc={loc} />)}
       <OthersPending loc={loc} />
       {loc.conclusion === "comment" && p?.comment_text && <p className="text-info flex items-start gap-1.5"><Icon name="info" size={14} className="mt-0.5 shrink-0" /><span>{humanizeText(p.comment_text)}</span></p>}
-      {loc.reason && !missing && !diagram && <p className="text-on-surface-muted">{t("reason", { reason: humanizeText(loc.reason) })}</p>}
+      {loc.reason && !missing && !diagram && !p?.explanation && <p className="text-caption text-on-surface-muted">{t("reason", { reason: humanizeText(loc.reason) })}</p>}
       <AssumptionsNote assumptions={p?.assumptions} />
 
       {warned && loc.warning && (
@@ -419,40 +364,45 @@ function LocationCard({ loc, chat }: { loc: CrLocation; chat: CrChat }) {
       )}
 
       {/* Phần trượt / chưa có đề xuất: ô sửa lại mở sẵn — không phải đi tìm nút */}
-      {chat.canRedraft && failed && !editing ? (
+      {chat.canRedraft && failed ? (
         // FLF-519: thẻ "Cần sửa" - một nút chính để AI sửa theo đúng lý do kiểm tra, gõ hướng khác ở ô chat, hoặc bỏ phần này
         <div className="flex flex-col gap-1.5">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-0.5 -ml-1.5">
             <button
               type="button"
               disabled={busy}
               onClick={() => void chat.redraft(loc.location_id, reasons.length ? t("fixInstruction", { reasons: reasons.join("; ") }) : t("fixInstructionPlain"))}
-              className={`${btn} bg-primary text-on-primary hover:bg-primary-hover`}
+              className={`${act} text-primary`}
             >
               {t("aiFix")}
             </button>
             {!diagram && (
-              <button type="button" disabled={busy} onClick={openEdit} className={`${btn} text-on-surface-muted hover:bg-surface-container-high`}>
+              <button type="button" disabled={busy} onClick={openEdit} className={`${act} text-on-surface-muted`}>
                 {t("fixOther")}
               </button>
             )}
             {keepable && (
-              <button type="button" disabled={busy} onClick={() => chat.keep(loc)} className={`${btn} text-on-surface-muted hover:bg-surface-container-high`}>
+              <button type="button" disabled={busy} onClick={() => chat.keep(loc)} className={`${act} text-on-surface-muted`}>
                 {t("keep")}
               </button>
             )}
-            <RejectWithNote label={t("dropPart")} align="left" disabled={busy} onReject={(note) => chat.reject(loc, note)} className={`${btn} text-error hover:bg-error-container`} />
+            <RejectWithNote label={t("dropPart")} align="left" disabled={busy} onReject={(note) => chat.reject(loc, note)} className={`${act} text-error`} />
           </div>
           {keepable && <p className="text-caption text-on-surface-muted">{t("keepHint")}</p>}
         </div>
-      ) : chat.canRedraft && (failed || missing || editing) ? (
+      ) : chat.canRedraft && missing ? (
         <>
-          <EditPanel loc={loc} chat={chat} editing={editing} />
+          {/* Hướng sửa gõ ở ô chat chính (chip "Đang trả lời"), không mở thêm ô gõ trong thẻ */}
+          <div>
+            <button type="button" disabled={busy} onClick={openEdit} className={`${act} text-on-surface-muted`}>
+              {t("fixOther")}
+            </button>
+          </div>
           {keepable && (
             // C-5: chỉ lỗi luật (cờ đỏ mới) - lỗi "chữ cũ không còn khớp" không có lựa chọn này
             <div className="flex flex-col gap-1">
               <div>
-                <button type="button" disabled={busy} onClick={() => chat.keep(loc)} className={`${btn} bg-surface-container-high text-on-surface`}>
+                <button type="button" disabled={busy} onClick={() => chat.keep(loc)} className={`${act} text-on-surface-muted`}>
                   {t("keep")}
                 </button>
               </div>
@@ -461,31 +411,31 @@ function LocationCard({ loc, chat }: { loc: CrLocation; chat: CrChat }) {
           )}
           <div>
             {missing ? (
-              <button type="button" disabled={busy} onClick={() => chat.reject(loc)} className={`${btn} text-error px-0`}>
+              <button type="button" disabled={busy} onClick={() => chat.reject(loc)} className={`${act} text-error`}>
                 {t("skipMissing")}
               </button>
             ) : (
-              <RejectWithNote label={t("dropThis")} align="left" disabled={busy} onReject={(note) => chat.reject(loc, note)} className={`${btn} text-error px-0`} />
+              <RejectWithNote label={t("dropThis")} align="left" disabled={busy} onReject={(note) => chat.reject(loc, note)} className={`${act} text-error`} />
             )}
           </div>
         </>
       ) : !accepted && !missing ? (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-0.5 -ml-1.5">
           {warned ? (
-            <button type="button" disabled={busy || !chat.canRedraft} onClick={() => chat.proceed(loc)} className={`${btn} bg-on-surface text-surface`}>
+            <button type="button" disabled={busy || !chat.canRedraft} onClick={() => chat.proceed(loc)} className={`${act} text-on-surface`}>
               {t("proceed")}
             </button>
           ) : (
-            <button type="button" disabled={busy} onClick={() => chat.accept(loc)} className={`${btn} bg-success text-on-primary`}>
+            <button type="button" disabled={busy} onClick={() => chat.accept(loc)} className={`${act} text-success`}>
               {t("accept")}
             </button>
           )}
           {chat.canRedraft && !diagram && (
-            <button type="button" disabled={busy} onClick={openEdit} className={`${btn} bg-surface-container-high text-on-surface`}>
+            <button type="button" disabled={busy} onClick={openEdit} className={`${act} text-on-surface-muted`}>
               {t("redo")}
             </button>
           )}
-          <RejectWithNote label={diagram ? t("keepDiagram") : t("reject")} align="left" disabled={busy} onReject={(note) => chat.reject(loc, note)} className={`${btn} bg-error-container text-error`} />
+          <RejectWithNote label={diagram ? t("keepDiagram") : t("reject")} align="left" disabled={busy} onReject={(note) => chat.reject(loc, note)} className={`${act} text-error`} />
         </div>
       ) : null}
     </article>
@@ -505,7 +455,7 @@ function ApprovedBatch({ locations, failing, chat }: { locations: CrLocation[]; 
   const strong = (c: ReactNode) => <strong>{c}</strong>;
   const bad = (c: ReactNode) => <strong className="text-error">{c}</strong>;
   return (
-    <AiBubble step={t("step", { count: locations.length })} label={t("label")} flat>
+    <AiBubble label={t("label")} flat>
       <p>
         {t.rich("summary", { total: locations.length, ready: ready.length, strong })}
         {failing.length > 0 && <> {t.rich("summaryFailing", { count: failing.length, bad })}</>}
@@ -559,179 +509,312 @@ const READABLE_VIOLATION_RULES: ReadonlySet<string> = new Set([
 ]);
 const readableViolations = (l: CrLocation) => (l.verify?.violations ?? []).filter((v) => READABLE_VIOLATION_RULES.has(v.rule));
 
-const SHORT = 40;
-const short = (s: string): string => (s.length > SHORT ? `${s.slice(0, SHORT - 1)}…` : s);
+/** Kiểu thay đổi của một chỗ - để gom nhóm Sửa / Thêm / Bỏ / Ghi chú như lời AI trả lời. */
+type ChangeKind = "edit" | "add" | "remove" | "comment";
+const KINDS: readonly ChangeKind[] = ["edit", "add", "remove", "comment"];
+const KIND_ICON = { edit: "pencil", add: "plus", remove: "trash", comment: "info" } as const;
+const kindOf = (l: CrLocation): ChangeKind => {
+  if (l.conclusion === "comment") return "comment";
+  const change = l.display?.change;
+  if (change === "add" || change === "remove") return change;
+  if (removedOf(l).length) return "remove";
+  return l.path.endsWith("[]") ? "add" : "edit";
+};
+
+/** Câu AI viết cho người dùng: chỉ hiểu `**đậm**` (giá trị mới), phần còn lại in nguyên văn. */
+function AiText({ text }: { text: string }) {
+  return <>{text.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <strong key={i} className="font-bold">{part}</strong> : part))}</>;
+}
 
 /**
- * Một dòng trong danh sách gom (FLF-495): mục + tên ngắn + trạng thái + Đồng ý / Bỏ. Chỗ đổi xem trên tài liệu (nút "Xem trên tài
- * liệu"), không in diff chữ trong chat; bấm mũi tên mở chi tiết (diff, lý do, giả định) kèm Sửa lại.
+ * Lời AI trả lời trong khung CR như chat thường (không khung): đoạn cách nhau dòng trống, "- " / "1. " thành danh sách
+ * (thụt vào = danh sách con), `**đậm**`. Không dựng HTML từ chữ model.
+ */
+function AiReply({ text }: { text: string }) {
+  type List = { ordered: boolean; items: { text: string; sub: string[] }[] };
+  const blocks: ReactNode[] = [];
+  let list = null as List | null;
+  const flush = (l: List | null) => {
+    if (!l) return;
+    const Tag = l.ordered ? "ol" : "ul";
+    blocks.push(
+      <Tag key={blocks.length} className={`${l.ordered ? "list-decimal" : "list-disc"} pl-5 flex flex-col gap-1`}>
+        {l.items.map((it, i) => (
+          <li key={i}>
+            <AiText text={it.text} />
+            {it.sub.length > 0 && (
+              <ul className="list-disc pl-5 text-on-surface-muted">
+                {it.sub.map((s, j) => (
+                  <li key={j}>
+                    <AiText text={s} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </Tag>
+    );
+  };
+  for (const raw of text.split("\n")) {
+    const line = raw.trimEnd();
+    const m = /^(\s*)(?:([-*])|(\d+)[.)])\s+(.*)$/.exec(line);
+    const current: List | null = list;
+    if (m) {
+      if (m[1].length >= 2 && current && current.items.length > 0) current.items[current.items.length - 1].sub.push(m[4]);
+      else {
+        const ordered = !!m[3];
+        if (!current || current.ordered !== ordered) {
+          flush(current);
+          list = { ordered, items: [{ text: m[4], sub: [] }] };
+        } else current.items.push({ text: m[4], sub: [] });
+      }
+    } else {
+      flush(current);
+      list = null;
+      if (line.trim()) blocks.push(<p key={blocks.length}><AiText text={line} /></p>);
+    }
+  }
+  flush(list);
+  return <div className="flex flex-col gap-2 text-on-surface">{blocks}</div>;
+}
+
+/** Tên một chỗ trong danh sách: mã ngắn (đậm khi `strong`) · mục (chữ thường, mờ). Hình gốc giữ tên hình. */
+function useLocName(): (l: CrLocation) => { code: string; section: string } {
+  const tDiagram = useTranslations("mode1.originalDiagram");
+  const { sectionTitle } = useMode1Labels();
+  const short = useLocShortTitle();
+  return (l) => (isDiagramLocation(l) ? { code: diagramLocationTitle(l, tDiagram), section: "" } : { code: short(l), section: sectionTitle(l.section_id, l.section_title) });
+}
+
+function LocName({ loc, strong = false }: { loc: CrLocation; strong?: boolean }) {
+  const { code, section } = useLocName()(loc);
+  return (
+    <>
+      <span className={strong ? "font-bold" : undefined}>{code}</span>
+      {section && <span className="font-normal text-on-surface-muted"> · {section}</span>}
+    </>
+  );
+}
+
+/** Một nhóm trong lời đề xuất: tiêu đề (cấp 1) rồi các chỗ thụt vào (cấp 2), kẻ mảnh giữa các chỗ. */
+function BatchGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col" aria-label={title}>
+      <h4 className="text-body font-bold text-on-surface">{title}</h4>
+      <ul className="pl-4 flex flex-col divide-y-[0.5px] divide-outline">{children}</ul>
+    </section>
+  );
+}
+
+/** Dòng một chỗ: icon | tên + nút (cùng hàng) / lời giải thích ngay dưới, thẳng hàng với tên (cấp 3). */
+const rowCls = "scroll-mt-4 grid grid-cols-[16px_1fr] gap-x-3 py-2.5";
+
+/** Nút chữ (không nền) trong dòng đề xuất / thẻ quyết riêng. */
+const act = "px-1.5 py-0.5 rounded-inner text-body font-bold cursor-pointer hover:bg-surface-container-high disabled:opacity-50 disabled:cursor-default";
+
+/** Câu giải thích một chỗ: lời AI (ngôn ngữ chat); đề xuất cũ chưa có thì dùng lý do. */
+const explainOf = (l: CrLocation, humanize: (s: string) => string): string | null =>
+  l.proposal?.explanation ?? (l.reason && !isAutoRejectReason(l.reason) ? humanize(l.reason) : null);
+
+/**
+ * Một chỗ trong lời đề xuất: icon kiểu đổi + tên ngắn (bấm ⇒ chọn cho ô chat + tài liệu nhảy tới, rê chuột ⇒ viền giữ trên tài
+ * liệu) + câu AI giải thích + nút chữ Đồng ý / Sửa lại / Bỏ. Đã đồng ý ⇒ chữ "Đã đồng ý". Chỗ bạn đã bỏ không nằm ở đây.
  */
 function BatchRow({ loc, chat }: { loc: CrLocation; chat: CrChat }) {
   const t = useTranslations("mode1.crThread.batch");
   const tLoc = useTranslations("mode1.crThread.loc");
-  const { sectionTitle, humanizeText } = useMode1Labels();
+  const { humanizeText } = useMode1Labels();
   const locTitle = useLocTitle();
   const viewOnDocument = useViewOnDocument();
-  const editing = chat.redraftFor === loc.location_id;
-  const [open, setOpen] = useState(false);
-  const expanded = open || editing;
+  const hoverOnDocument = useHoverOnDocument();
+  /** Phần tin chat đang nhắm vào (chip "Đang trả lời"): tên đổi màu chính, viền giữ trên tài liệu. */
+  const selected = chat.redraftFor === loc.location_id;
   const p = loc.proposal;
   const accepted = chat.isAccepted(loc);
   const busy = chat.busy !== null;
   const title = locTitle(loc);
+  const canView = !!viewOnDocument && loc.conclusion === "edit";
+  const canPick = chat.canRedraft && !accepted && loc.conclusion === "edit";
+  const desc = explainOf(loc, humanizeText);
 
   return (
-    <li id={`cr-loc-${loc.location_id}`} className={`scroll-mt-4 rounded-control ${accepted ? "bg-success-soft" : "bg-surface-container-low"} px-2.5 py-1.5`}>
-      <div className="flex items-start gap-2">
-        <div className="flex-1 min-w-0">
-          <p className="text-body truncate" title={`${sectionTitle(loc.section_id, loc.section_title)} - ${title}`}>
-            <strong className="text-on-surface">{sectionTitle(loc.section_id, loc.section_title)}</strong>
-            <span className="text-on-surface-muted"> - {title}</span>
-          </p>
-          {loc.conclusion === "comment" && p?.comment_text && <p className="flex items-center gap-1.5 text-caption text-info"><Icon name="info" size={12} className="shrink-0" /><span className="truncate">{short(humanizeText(p.comment_text))}</span></p>}
-        </div>
-        {viewOnDocument && loc.conclusion === "edit" && (
-          <button type="button" onClick={() => viewOnDocument(loc.location_id)} className="shrink-0 text-caption font-bold text-primary hover:underline cursor-pointer whitespace-nowrap">
-            {tLoc("viewOnDocument")}
+    <li id={`cr-loc-${loc.location_id}`} aria-current={selected || undefined} onMouseEnter={() => hoverOnDocument?.(loc.location_id)} onMouseLeave={() => hoverOnDocument?.(null)} className={rowCls}>
+      <Icon name={KIND_ICON[kindOf(loc)]} size={16} className="mt-0.5 text-on-surface-muted" />
+      <div className="min-w-0 flex flex-col gap-0.5">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <button
+            type="button"
+            // Bấm tên = xem bên tài liệu; muốn gõ hướng sửa thì bấm "Sửa lại" (chip trong ô chat chỉ đến từ đó)
+            disabled={!canView}
+            onClick={() => canView && viewOnDocument(loc.location_id)}
+            title={canView ? tLoc("viewOnDocument") : undefined}
+            className={`min-w-0 text-left text-body rounded-inner decoration-primary underline-offset-[3px] enabled:cursor-pointer enabled:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${selected ? "text-primary" : "text-on-surface"}`}
+          >
+            <LocName loc={loc} strong />
           </button>
-        )}
-        {accepted ? (
-          <span className="shrink-0 px-2 py-0.5 rounded-full text-caption font-bold bg-success text-on-primary">{tLoc("accepted")}</span>
-        ) : editing ? null : (
-          <>
-            <button type="button" disabled={busy} onClick={() => chat.accept(loc)} aria-label={t("acceptRow", { title })} className={`${btn} px-2.5 py-0.5 bg-success text-on-primary`}>
-              {tLoc("accept")}
-            </button>
-            <RejectWithNote label={tLoc("reject")} ariaLabel={t("rejectRow", { title })} disabled={busy} onReject={(note) => chat.reject(loc, note)} className={`${btn} px-2.5 py-0.5 bg-error-container text-error`} />
-          </>
-        )}
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-label={expanded ? t("collapse", { title }) : t("expand", { title })}
-          onClick={() => {
-            if (editing) chat.cancelRedraft();
-            setOpen(!expanded);
-          }}
-          className="shrink-0 w-6 h-6 grid place-items-center rounded-control hover:bg-surface-container text-on-surface-muted cursor-pointer"
-        >
-          <DisclosureChevron open={expanded} />
-        </button>
-      </div>
-      {expanded && (
-        <div className="mt-1.5 flex flex-col gap-1.5" aria-label={t("detailAria", { id: loc.location_id })}>
-          {loc.conclusion === "edit" && p && <ProposalDiff loc={loc} />}
-          <OthersPending loc={loc} />
-          {loc.conclusion === "comment" && p?.comment_text && <p className="text-info flex items-start gap-1.5"><Icon name="info" size={14} className="mt-0.5 shrink-0" /><span>{humanizeText(p.comment_text)}</span></p>}
-          {loc.reason && <p className="text-on-surface-muted">{tLoc("reason", { reason: humanizeText(loc.reason) })}</p>}
-          <AssumptionsNote assumptions={p?.assumptions} />
-          {editing ? (
-            <EditPanel loc={loc} chat={chat} editing />
-          ) : (
-            chat.canRedraft && (
-              <div className="flex flex-wrap gap-1.5">
-                <button type="button" disabled={busy} onClick={() => chat.startRedraft(loc.location_id)} className={`${btn} bg-surface-container-high text-on-surface`}>
-                  {tLoc("redo")}
+          <span className="ml-auto flex items-center gap-0.5">
+            {accepted ? (
+              <span className="text-body font-bold text-success">{tLoc("accepted")}</span>
+            ) : (
+              <>
+                <button type="button" disabled={busy} onClick={() => chat.accept(loc)} aria-label={t("acceptRow", { title })} className={`${act} text-success`}>
+                  {tLoc("accept")}
                 </button>
-              </div>
-            )
-          )}
+                {canPick && (
+                  <button type="button" disabled={busy} onClick={() => chat.startRedraft(loc.location_id)} aria-label={t("redoRow", { title })} className={`${act} text-on-surface-muted`}>
+                    {tLoc("redo")}
+                  </button>
+                )}
+                <RejectWithNote label={tLoc("reject")} ariaLabel={t("rejectRow", { title })} disabled={busy} onReject={(note) => chat.reject(loc, note)} className={`${act} text-error`} />
+              </>
+            )}
+          </span>
         </div>
-      )}
+        {desc && (
+          <p className="text-on-surface">
+            <AiText text={desc} />
+          </p>
+        )}
+        {loc.conclusion === "comment" && p?.comment_text && (
+          <p className="flex items-start gap-1.5 text-info">
+            <Icon name="info" size={14} className="mt-0.5 shrink-0" />
+            <span>{humanizeText(p.comment_text)}</span>
+          </p>
+        )}
+        <OthersPending loc={loc} />
+        <AssumptionsNote assumptions={p?.assumptions} />
+      </div>
     </li>
   );
 }
 
+/** Chỗ AI xem nhưng giữ nguyên: nhóm "Giữ nguyên", mỗi chỗ tên ngắn (+ "Vẫn muốn sửa") và lý do của AI ngay dưới. */
+function UnchangedList({ locations, chat }: { locations: CrLocation[]; chat: CrChat }) {
+  const t = useTranslations("mode1.crThread.dropped");
+  const { humanizeText } = useMode1Labels();
+  if (!locations.length) return null;
+  const action = (l: CrLocation) =>
+    !chat.canRedraft ? null : isDiagramLocation(l) ? (
+      // BE tính lại ngay (không AI): dữ liệu hình thể hiện đã đổi thì đề xuất thay hình quay lại
+      <button type="button" disabled={chat.busy !== null} onClick={() => void chat.redraft(l.location_id, "Tính lại đề xuất vẽ lại hình gốc")} className={`${act} text-on-surface-muted`}>
+        {t("recheckDiagram")}
+      </button>
+    ) : chat.redraftFor === l.location_id ? null : (
+      <button type="button" disabled={chat.busy !== null} onClick={() => chat.startRedraft(l.location_id)} className={`${act} text-on-surface-muted`}>
+        {t("askChange")}
+      </button>
+    );
+  return (
+    <BatchGroup title={t("unchangedTitle")}>
+      {locations.map((l) => (
+        <li key={l.location_id} id={`cr-loc-${l.location_id}`} className={rowCls}>
+          <Icon name="eye" size={16} className="mt-0.5 text-on-surface-muted" />
+          <div className="min-w-0 flex flex-col gap-0.5">
+            <div className="flex items-baseline gap-2">
+              <span className="min-w-0">
+                <LocName loc={l} strong />
+              </span>
+              <span className="ml-auto shrink-0">{action(l)}</span>
+            </div>
+            <p className="text-on-surface-muted">
+              <AiText text={explainOf(l, humanizeText) ?? t("noReason")} />
+            </p>
+          </div>
+        </li>
+      ))}
+    </BatchGroup>
+  );
+}
+
+/** Đề xuất bạn đã bỏ: nhóm "Bạn đã bỏ" ở cuối, chữ mờ, "Đưa lại" chép về bản AI đã soạn (không có bản đó thì gõ hướng sửa). */
+function UserDroppedList({ locations, chat }: { locations: CrLocation[]; chat: CrChat }) {
+  const t = useTranslations("mode1.crThread.dropped");
+  if (!locations.length) return null;
+  return (
+    <BatchGroup title={t("userDroppedTitle")}>
+      {locations.map((l) => (
+        <li key={l.location_id} id={`cr-loc-${l.location_id}`} className={`${rowCls} text-on-surface-muted`}>
+          <Icon name={KIND_ICON[kindOf(l)]} size={16} className="mt-0.5" />
+          <div className="min-w-0 flex flex-col gap-0.5">
+            <div className="flex items-baseline gap-2">
+              <span className="min-w-0">
+                <LocName loc={l} strong />
+              </span>
+              {/* Chỉ khi còn bản AI đã soạn: đưa lại = lấy lại đúng đề xuất đó (lỡ bấm Bỏ), không bắt gõ lại */}
+              {l.can_restore && (
+                <button
+                  type="button"
+                  disabled={chat.busy !== null}
+                  onClick={() => chat.restore(l)}
+                  className={`${act} ml-auto shrink-0 text-primary`}
+                >
+                  {t("bringBack")}
+                </button>
+              )}
+            </div>
+            <p>{t("keptNote")}</p>
+          </div>
+        </li>
+      ))}
+    </BatchGroup>
+  );
+}
+
 /**
- * FLF-375: bước đề xuất gom một khung — các phần đã đạt kiểm thành danh sách gọn + **Đồng ý tất cả**; phần phải quyết
- * riêng (`needsOwnCard`) giữ thẻ có nút riêng như cũ.
+ * FLF-375: lời đề xuất như một câu trả lời của AI - câu mở đầu đếm số chỗ, việc cần bạn quyết riêng lên đầu, rồi các nhóm
+ * Sửa / Thêm / Bỏ / Ghi chú (dòng phẳng, kẻ mảnh), chỗ không đổi, đề xuất bạn đã bỏ (một dòng mờ, "Đưa lại"), **Đồng ý tất cả**.
  */
-function ProposalBatch({ projectId, locations, chat }: { projectId: string; locations: CrLocation[]; chat: CrChat }) {
+function ProposalBatch({ projectId, locations, dropped, chat }: { projectId: string; locations: CrLocation[]; dropped: CrLocation[]; chat: CrChat }) {
   const t = useTranslations("mode1.crThread.batch");
+  const locale = useLocale();
+  const viewOnDocument = useViewOnDocument();
+  const userDropped = dropped.filter((l) => l.manual && !isDiagramLocation(l));
   const rows = locations.filter((l) => !needsOwnCard(l));
   // Hình gốc sẽ bị thay (đề xuất của code, kiểm đạt) ⇒ một khối có ảnh trước / sau thay cho mỗi hình một thẻ chữ
   const diagrams = locations.filter((l) => isDiagramLocation(l) && l.conclusion === "edit" && !!l.proposal && !isFailing(l));
   const own = locations.filter((l) => needsOwnCard(l) && !diagrams.includes(l));
-  const pending = rows.filter((l) => !chat.isAccepted(l));
-  const viewOnDocument = useViewOnDocument();
+  const live = rows.filter((l) => l.conclusion !== "not_related");
+  const pending = live.filter((l) => !chat.isAccepted(l));
+  const groups = KINDS.map((kind) => ({ kind, items: rows.filter((l) => kindOf(l) === kind) })).filter((g) => g.items.length > 0);
+  const parts = KINDS.map((kind) => ({ kind, count: live.filter((l) => kindOf(l) === kind).length }))
+    .filter((x) => x.count > 0)
+    .map((x) => t(`part.${x.kind}`, { count: x.count }));
   return (
-    <div className="flex flex-col gap-2">
-      {viewOnDocument && (rows.length > 0 || own.length > 0) && (
-        <div>
-          <button type="button" onClick={() => viewOnDocument(null)} className={`${btn} bg-surface-container-high text-on-surface`}>
-            {t("viewAllOnDocument")}
-          </button>
-        </div>
-      )}
-      {/* FLF-375 (spec 04): việc cần bạn quyết lên đầu; phần đã đạt kiểm thu gọn bên dưới */}
+    <div className="flex flex-col gap-4">
+      {parts.length > 0 && <p>{t("intro", { parts: new Intl.ListFormat(locale, { type: "conjunction" }).format(parts) })}</p>}
+      {/* FLF-375 (spec 04): việc cần bạn quyết lên đầu */}
       <OriginalDiagramGroup projectId={projectId} locations={diagrams} chat={chat} />
       {own.length > 0 && (
-        <section className="flex flex-col gap-2" aria-label={t("ownAria")}>
-          <p className="font-bold text-accent-gold-text">{t("ownTitle", { count: own.length })}</p>
-          {own.map((l) => (
-            <LocationCard key={l.location_id} loc={l} chat={chat} />
-          ))}
+        <section className="flex flex-col" aria-label={t("ownAria")}>
+          <h4 className="text-body font-bold text-accent-gold-text">{t("ownTitle", { count: own.length })}</h4>
+          <div className="flex flex-col divide-y-[0.5px] divide-outline">
+            {own.map((l) => (
+              <LocationCard key={l.location_id} loc={l} chat={chat} />
+            ))}
+          </div>
         </section>
       )}
-      {rows.length > 0 && (
-        <ul className="flex flex-col gap-1" aria-label={t("listAria")}>
-          {rows.map((l) => (
+      {groups.map((g) => (
+        <BatchGroup key={g.kind} title={t(`group.${g.kind}`)}>
+          {g.items.map((l) => (
             <BatchRow key={l.location_id} loc={l} chat={chat} />
           ))}
-        </ul>
-      )}
-      {pending.length > 0 && (
+        </BatchGroup>
+      ))}
+      <UnchangedList locations={dropped.filter((l) => !userDropped.includes(l))} chat={chat} />
+      <UserDroppedList locations={userDropped} chat={chat} />
+      {viewOnDocument && live.some((l) => l.conclusion === "edit") && <p className="text-on-surface-muted">{t("clickHint")}</p>}
+      {/* Chỉ một phần chờ quyết thì nút Đồng ý của dòng đó là đủ, không lặp "Đồng ý tất cả" */}
+      {pending.length > 1 && (
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" disabled={chat.busy !== null} onClick={() => chat.acceptMany(pending)} className={`${btn} bg-success text-on-primary`}>
+          <button type="button" disabled={chat.busy !== null} onClick={() => chat.acceptMany(pending)} className={`${btn} bg-on-surface text-surface`}>
             {t("acceptAll", { count: pending.length })}
           </button>
-          <span className="text-caption text-on-surface-muted">{t("perRowHint")}</span>
+          <InfoTip text={t("perRowHint")} />
         </div>
       )}
     </div>
-  );
-}
-
-/** Phần không sửa (AI thấy không liên quan / bạn đã bỏ) — thu gọn, đưa lại được. */
-function DroppedList({ locations, chat }: { locations: CrLocation[]; chat: CrChat }) {
-  const t = useTranslations("mode1.crThread.dropped");
-  const tDiagram = useTranslations("mode1.originalDiagram");
-  const { humanizeText } = useMode1Labels();
-  const locTitle = useLocTitle();
-  if (!locations.length) return null;
-  return (
-    <details className="group text-body text-on-surface-muted">
-      <summary className={`${SUMMARY_RESET_CLASS} flex items-center gap-1 cursor-pointer font-semibold`}>
-        <DisclosureChevron />
-        {t("summary", { count: locations.length })}
-      </summary>
-      <ul className="mt-1.5 flex flex-col gap-1.5">
-        {locations.map((l) => (
-          <li key={l.location_id} className="flex flex-col gap-1">
-            <span>
-              <strong className="text-on-surface">{isDiagramLocation(l) ? diagramLocationTitle(l, tDiagram) : locTitle(l)}</strong>
-              {l.reason ? ` - ${isAutoRejectReason(l.reason) ? t("noReason") : humanizeText(l.reason)}` : ""}
-            </span>
-            {isDiagramLocation(l) ? (
-              // BE tính lại ngay (không AI): dữ liệu hình thể hiện đã đổi thì đề xuất thay hình quay lại
-              chat.canRedraft && (
-                <button type="button" disabled={chat.busy !== null} onClick={() => void chat.redraft(l.location_id, "Tính lại đề xuất vẽ lại hình gốc")} className="self-start underline">
-                  {t("recheckDiagram")}
-                </button>
-              )
-            ) : chat.redraftFor === l.location_id ? (
-              <RedraftBox loc={l} chat={chat} onClose={chat.cancelRedraft} />
-            ) : (
-              chat.canRedraft && (
-                <button type="button" disabled={chat.busy !== null} onClick={() => chat.startRedraft(l.location_id)} className="self-start underline">
-                  {t("bringBack")}
-                </button>
-              )
-            )}
-          </li>
-        ))}
-      </ul>
-    </details>
   );
 }
 
@@ -748,10 +831,21 @@ function ReadyToSubmit({ c, locations, chat, myUserId }: { c: CrDetail["change_r
   const t = useTranslations("mode1.crThread");
   const removed = removedOfAll(locations);
   const notMine = myUserId !== null && c.created_by !== myUserId;
+  // Bỏ hết đề xuất ⇒ CR không đổi gì trong tài liệu: xác nhận vô nghĩa (cờ tạo ra CR vẫn còn) ⇒ ẩn nút, nói rõ, cho huỷ
+  const empty = !locations.some((l) => l.conclusion === "edit" || l.conclusion === "comment");
   return (
-    <AiBubble step={t("readyStep")} label={t("readyLabel")}>
+    <AiBubble label={t("readyLabel")} flat>
       {notMine ? (
         <p className="text-accent-gold-text">{t("notRequester", { who: personLabel(c.created_by_name, c.created_by_email, c.requester) ?? "" })}</p>
+      ) : empty ? (
+        <>
+          <p>{(c.flag_ids?.length ?? 0) > 0 ? t("readyEmptyFlag") : t("readyEmpty")}</p>
+          <div>
+            <button type="button" disabled={chat.busy !== null} onClick={chat.cancelEmpty} className={`${act} -ml-1.5 text-error`}>
+              {t("cancelEmpty", { crId: c.cr_id })}
+            </button>
+          </div>
+        </>
       ) : (
         <>
           <p>{t("readyText")}</p>
@@ -770,6 +864,25 @@ function ReadyToSubmit({ c, locations, chat, myUserId }: { c: CrDetail["change_r
         </>
       )}
     </AiBubble>
+  );
+}
+
+/** Mã CR + người yêu cầu + tiến trình: ghim ở đầu khung chat (`ChatPane.pinned`), ngoài vùng cuộn. Chưa mở CR ⇒ không có. */
+export function CrThreadHeader({ projectId, chat }: { projectId: string; chat: CrChat }) {
+  const t = useTranslations("mode1.crThread");
+  const c = chat.detail?.change_request;
+  if (!c) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2 text-body text-on-surface-muted">
+        <span className="font-bold text-primary-hover">{c.cr_id}</span>
+        <span className="truncate">· {c.requester}</span>
+        <Link href={`/projects/${projectId}/change-requests/${c.cr_id}`} className="ml-auto underline shrink-0">
+          {t("openCr")}
+        </Link>
+      </div>
+      <CrTimeline status={c.status} compact />
+    </div>
   );
 }
 
@@ -818,7 +931,7 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
     return (
       <div className="flex flex-col gap-3" aria-label={t("rootAria")}>
         {chat.sent && (
-          <AiBubble step={t("sentStep")} label={t("sentLabel")}>
+          <AiBubble label={t("sentLabel")}>
             <p>
               {t.rich("sentText", {
                 crId: chat.sent,
@@ -868,7 +981,6 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
   const toReview = d.locations.filter((l) => l.conclusion !== "not_related" || isFailing(l));
   const dropped = d.locations.filter((l) => l.conclusion === "not_related" && !isFailing(l));
   const proposed = c.status !== "draft" && c.status !== "clarifying" && c.status !== "awaiting_answers" && c.status !== "impact_review";
-  const settled = toReview.filter((l) => l.conclusion !== null && !isFailing(l) && chat.isAccepted(l)).length;
   const blockers = [...chat.failing, ...chat.unconcluded.filter((l) => !isFailing(l))];
   const conflicts = d.locations.filter((l) => !!l.conflict);
   const jump = (locId: string) => document.getElementById(`cr-loc-${locId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -878,17 +990,13 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
   const attachedNow = c.materials.filter((m) => m.round === askRound);
   const otherMaterials = c.materials.filter((m) => m.round !== askRound);
   const approved = fromApprovedPreview(d);
+  // Thẻ hỏi đang mở: nó là thứ duy nhất cần người dùng lúc này; dữ kiện thiếu và phần liên quan nói lại đúng điều đang hỏi
+  const asking = c.status === "awaiting_answers" && d.pending_questions.length > 0;
+  // AI còn đang viết đề xuất (còn chỗ chưa kết luận): chỉ hiện phần liên quan, bảng đề xuất ra khi viết xong - không hiện dở dang
+  const drafting = c.status === "proposing" && d.locations.some((l) => !l.manual && l.conclusion === null);
 
   return (
     <div className="flex flex-col gap-3" aria-label={t("crAria", { crId: c.cr_id })}>
-      <div className="flex items-center gap-2 text-body text-on-surface-muted">
-        <span className="font-bold text-primary-hover">{c.cr_id}</span>
-        <span className="truncate">· {c.requester}</span>
-        <Link href={`/projects/${projectId}/change-requests/${c.cr_id}`} className="ml-auto underline shrink-0">
-          {t("openCr")}
-        </Link>
-      </div>
-      <CrTimeline status={c.status} compact />
 
       <RequestBubble text={c.description} flagIds={c.flag_ids ?? []} flags={flags} />
       {c.amendments.map((a, i) => (
@@ -896,7 +1004,7 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
       ))}
 
       {(c.clarifications.length > 0 || d.pending_questions.length > 0) && (
-        <AiBubble step={t("clarifyStep")} label={t("clarifyLabel")} flat>
+        <AiBubble label={t("clarifyLabel")} flat>
           <ClarifyPanel
             key={`${c.clarifications.length}:${d.pending_questions.join("|")}`}
             cr={c}
@@ -936,7 +1044,7 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
           busy={chat.busy === "material"}
         />
       )}
-      {c.missing_info.length > 0 && (
+      {c.missing_info.length > 0 && !asking && (
         <AiBubble label={t("missingInfoLabel")} flat>
           <p className="font-semibold text-on-surface">{t("missingInfoTitle")}</p>
           <ul className="list-disc pl-5 text-on-surface">
@@ -956,41 +1064,28 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
       )}
       {/* FLF-375: chỗ ngoài lô đã duyệt (AI đề xuất thêm, sơ đồ gốc vẽ lại) ⇒ người dùng quyết như mọi CR */}
       {approved && proposed && toReview.some((l) => !l.found_by.includes("preview")) && (
-        <AiBubble step={t("proposeStep", { settled, total: toReview.length })} label={t("proposeLabel")} flat>
-          <p className="text-on-surface-muted">{t("proposeHint")}</p>
-          <ProposalBatch projectId={projectId} locations={toReview.filter((l) => !l.found_by.includes("preview"))} chat={chat} />
-          <DroppedList locations={dropped} chat={chat} />
+        <AiBubble label={t("proposeLabel")} flat>
+          <ProposalBatch projectId={projectId} locations={toReview.filter((l) => !l.found_by.includes("preview"))} dropped={dropped} chat={chat} />
         </AiBubble>
       )}
 
-      {/* Đã có đề xuất: danh sách phần liên quan chỉ lặp lại danh sách đề xuất bên dưới ⇒ thu về một dòng, bấm mới mở */}
-      {!approved && d.locations.length > 0 && proposed && toReview.length > 0 && (
-        <CollapsedImpact label={t("impactLabel")} step={t("impactStep", { count: d.locations.length })}>
-          <ul className="list-disc pl-5">
+      {/* Đã có đề xuất: danh sách đề xuất đã là các phần liên quan ⇒ không in lại bước Phần liên quan */}
+      {!approved && !asking && d.locations.length > 0 && (!proposed || drafting) && (
+        <AiBubble label={t("impactLabel")} flat>
+          <p>{t("impactIntro", { count: d.locations.length })}</p>
+          <ul className="list-disc pl-5 flex flex-col gap-0.5">
             {d.locations.map((l) => (
               <li key={l.location_id}>
-                {sectionTitle(l.section_id, l.section_title)} - {locTitle(l)}
-              </li>
-            ))}
-          </ul>
-        </CollapsedImpact>
-      )}
-
-      {!approved && d.locations.length > 0 && !(proposed && toReview.length > 0) && (
-        <AiBubble step={t("impactStep", { count: d.locations.length })} label={t("impactLabel")} flat>
-          <ul className="list-disc pl-5">
-            {d.locations.map((l) => (
-              <li key={l.location_id}>
-                {sectionTitle(l.section_id, l.section_title)} - {locTitle(l)}
+                <LocName loc={l} />
               </li>
             ))}
           </ul>
           {c.status === "impact_review" && !c.paused && d.propose_estimate && (
             <p className="text-accent-gold-text">{t("estimate", { locations: d.propose_estimate.locations, batches: d.propose_estimate.batches, credits: d.propose_estimate.credits })}</p>
           )}
-          {c.status === "impact_review" && !c.paused && (
+          {c.status === "impact_review" && !c.paused && !busy && d.propose_estimate && (
             <div>
-              <button type="button" disabled={busy} onClick={chat.proposeNow} className={`${btn} bg-on-surface text-surface`}>
+              <button type="button" onClick={chat.proposeNow} className={`${btn} bg-on-surface text-surface`}>
                 {t("proposeNow")}
               </button>
             </div>
@@ -998,20 +1093,15 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
         </AiBubble>
       )}
 
-      {!approved && proposed && (toReview.length > 0 || dropped.length > 0) && (
-        <AiBubble step={t("proposeStep", { settled, total: toReview.length })} label={t("proposeLabel")} flat>
-          {toReview.length > 0 ? (
-            <p className="text-on-surface-muted">{t("proposeHint")}</p>
-          ) : (
-            <p className="text-on-surface-muted">{t("proposeNone")}</p>
-          )}
-          <ProposalBatch projectId={projectId} locations={toReview} chat={chat} />
-          <DroppedList locations={dropped} chat={chat} />
+      {!approved && proposed && !drafting && (toReview.length > 0 || dropped.length > 0) && (
+        <AiBubble label={t("proposeLabel")} flat>
+          {toReview.length === 0 && !dropped.some((l) => l.manual) && <p className="text-on-surface-muted">{t("proposeNone")}</p>}
+          <ProposalBatch projectId={projectId} locations={toReview} dropped={dropped} chat={chat} />
         </AiBubble>
       )}
 
       {conflicts.length > 0 && (
-        <AiBubble step={t("conflictStep")} label={t("conflictLabel")} flat>
+        <AiBubble label={t("conflictLabel")} flat>
           <p>{t("conflictIntro", { count: conflicts.length })}</p>
           {conflicts.map((l) => (
             <ConflictCard key={l.location_id} loc={l} chat={chat} request={c.description} />
@@ -1019,7 +1109,7 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
         </AiBubble>
       )}
       {c.status === "manual_fix" && !c.paused && conflicts.length === 0 && (
-        <AiBubble step={t("manualStep")} label={t("manualLabel")}>
+        <AiBubble label={t("manualLabel")}>
           {blockers.length > 0 ? (
             <>
               <p>{t.rich("manualBlockers", { count: blockers.length, strong: (c) => <strong>{c}</strong> })}</p>
@@ -1049,8 +1139,8 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
       {chat.replies.map((r, i) => (
         <div key={i} className="flex flex-col gap-2">
           <UserBubble>{r.question}</UserBubble>
-          <AiBubble label={t("replyLabel")}>
-            <p className="whitespace-pre-wrap">{r.reply}</p>
+          <AiBubble label={t("replyLabel")} flat>
+            <AiReply text={r.reply} />
           </AiBubble>
         </div>
       ))}

@@ -36,6 +36,15 @@ export const getCrDocumentDiff = (projectId: string, crId: string) => apiCall<Cr
 /** BF §3.2: mục đang có bản sửa chưa xác nhận của CR chưa đóng, ai giữ. */
 export const getPendingSections = (projectId: string) => apiCall<PendingSection[]>(`${crs(projectId)}/pending-sections`);
 
+/** Chỗ liên quan của một cờ trước khi tạo CR: phần tử bị cờ + chỗ nhắc tên / mã của nó (tất định, không credit). */
+export interface FlagRelated {
+  flag_id: string;
+  target: string | null;
+  locations: { path: string; section_id: string; is_target: boolean }[];
+}
+export const getFlagRelated = (projectId: string, flagId: string) =>
+  apiCall<FlagRelated>(`/projects/${encodeURIComponent(projectId)}/flags/${encodeURIComponent(flagId)}/related`);
+
 /** Các bước không có body: làm rõ (C-2), tìm vị trí + khoá (C-3), đề xuất (C-4), kiểm (C-5), nộp, sửa lại, resume. */
 export type CrAction = "clarify" | "impact" | "propose" | "verify" | "submit" | "revise" | "resume";
 
@@ -54,8 +63,12 @@ export const amendCr = (projectId: string, crId: string, instruction: string) =>
  * FLF-375 (BF nguyên tắc 9): tin nhắn trong lúc CR mở — lệnh sửa ⇒ BE gộp vào CR (như `amendCr`), câu hỏi ⇒ AI trả lời
  * từ SRS + trạng thái CR, không thành yêu cầu bổ sung.
  */
-export const sendCrMessage = (projectId: string, crId: string, text: string, language?: "vi" | "en") =>
-  apiCall<CrDetail & { message: CrMessageOutcome }>(`${cr(projectId, crId)}/messages`, post({ text, ...(language ? { language } : {}) }));
+/** `locationId` = phần đề xuất đang chọn: hướng sửa ⇒ BE soạn lại đúng phần đó (`redrafted`), câu hỏi vẫn được trả lời. */
+export const sendCrMessage = (projectId: string, crId: string, text: string, language?: "vi" | "en", locationId?: string) =>
+  apiCall<CrDetail & { message: CrMessageOutcome }>(
+    `${cr(projectId, crId)}/messages`,
+    post({ text, ...(language ? { language } : {}), ...(locationId ? { location_id: locationId } : {}) })
+  );
 
 /** Phase 7: đính kèm đoạn văn bản nguồn (chỉ khi CR ở `draft` / `awaiting_answers`). */
 export const addCrMaterialText = (projectId: string, crId: string, body: { name: string; text: string }) =>

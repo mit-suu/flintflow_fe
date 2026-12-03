@@ -20,11 +20,8 @@ interface ChatInputProps {
   placeholder?: string;
   /** Có thẻ câu hỏi ngay trên ⇒ thu ô nhập về một hàng (đính kèm · ô gõ · gửi). */
   compact?: boolean;
-  /** Có ⇒ hiện chip "Sửa tài liệu": bật lên thì nội dung gửi đi là lệnh sửa tài liệu, không phải tin chat. */
-  onToggleEditMode?: () => void;
+  /** Tin sắp gửi đi đường lệnh sửa (CR đang mở / ý định sửa một lần): ẩn nút đính kèm. */
   editMode?: boolean;
-  /** Lý do khoá chip (vd. step đang chạy) — có ⇒ chip mờ, hover ra lý do. */
-  editDisabledReason?: string | null;
   /**
    * Có ⇒ hiện chip "Hỏi kiến thức BA": bật lên thì câu gửi đi là câu hỏi tri thức, trả lời có trích
    * dẫn nguồn. Loại trừ với chip "Sửa tài liệu" — hai chế độ đi hai đường gửi khác nhau.
@@ -53,9 +50,7 @@ export default function ChatInput({
   onRemoveAttachment,
   placeholder,
   compact = false,
-  onToggleEditMode,
   editMode = false,
-  editDisabledReason = null,
   onToggleKnowledgeMode,
   knowledgeMode = false,
   knowledgeHidden = false,
@@ -179,31 +174,6 @@ export default function ChatInput({
         <div className={compact ? "contents" : "@container flex items-center justify-between gap-2 pt-1"}>
           <div className={`flex items-center gap-1.5 min-w-0 ${compact ? "order-1" : ""}`}>
             {!compact && toolbarExtra}
-            {onToggleEditMode && !compact && (
-              <ChatToolbarTip
-                label={t("editMode")}
-                hint={editDisabledReason && !editMode ? editDisabledReason : editMode ? t("editOff") : t("editHint")}
-              >
-                {(describedBy) => (
-                  <button
-                    type="button"
-                    onClick={onToggleEditMode}
-                    disabled={Boolean(editDisabledReason) && !editMode}
-                    aria-pressed={editMode}
-                    aria-label={t("editMode")}
-                    aria-describedby={describedBy}
-                    // Thanh công cụ hẹp ⇒ nút rút về ô vuông chỉ còn icon, nhường chỗ cho nút gửi ở lề phải.
-                    // Khoá ⇒ bỏ sự kiện chuột để khung bọc nhận hover và hiện lý do khoá.
-                    className={`h-8 pl-2 pr-2.5 shrink-0 ${CHIP_ICON_ONLY_CLASS} rounded-control flex items-center gap-1.5 whitespace-nowrap text-body font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:pointer-events-none ${
-                      editMode ? "bg-primary-soft text-primary-hover" : "text-on-surface-muted hover:bg-surface-container-high hover:text-on-surface"
-                    }`}
-                  >
-                    <Icon name="pencil" size={15} weight={editMode ? "bold" : "regular"} />
-                    <span data-chip-label className={CHIP_LABEL_CLASS}>{t("editMode")}</span>
-                  </button>
-                )}
-              </ChatToolbarTip>
-            )}
             {/* Hiện CẢ khi thu gọn, chỉ bỏ nhãn: thu gọn nghĩa là đang có thẻ hỏi của bước, mà "không
                 biết trả lời nên hỏi kiến thức" chính là lúc cần chip này nhất. Ẩn nó đi thì chế độ gửi
                 đang bật không còn tín hiệu nào, và câu trả lời bước sẽ bị gửi thành câu hỏi tri thức. */}

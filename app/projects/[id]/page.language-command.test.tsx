@@ -140,10 +140,9 @@ describe("WorkspacePage - lệnh đổi ngôn ngữ tài liệu trong chat (FLF-
     expect(writes.some((w) => w.path.endsWith("/document-language"))).toBe(false);
   }, 30_000);
 
-  it("chip Sửa tài liệu bật: lệnh dịch không thành lệnh sửa (/changes/preview); đóng thẻ ⇒ câu về lại ô chat", async () => {
+  it("lệnh dịch không thành lệnh sửa (/changes/preview); đóng thẻ ⇒ câu về lại ô chat", async () => {
     renderWithIntl(<WorkspacePage />);
     await screen.findByTitle(/^Ngôn ngữ tài liệu/);
-    fireEvent.click(screen.getByRole("button", { name: "Sửa tài liệu" }));
 
     await type("đổi ngôn ngữ tài liệu sang tiếng Việt");
     const card = await screen.findByRole("status", { name: "Ngôn ngữ tài liệu" });

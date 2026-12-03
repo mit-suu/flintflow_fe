@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import Icon from "@/components/ui/Icon";
 import SearchInput from "@/components/ui/SearchInput";
+import { STICKY_FADE } from "@/components/ui/sticky-styles";
 import { useSectionOptions } from "@/components/org-template/mapping-review";
 import { CONTENT_SLOTS } from "@/lib/constants/content-slots";
 import { plainHeading } from "@/lib/constants/fpt-sections";
@@ -173,10 +174,8 @@ export default function DocTreePanel({ nodes, playKey, readOnly = false, busy = 
     const first = shown.find((n) => n.bin === activeBin);
     const el = first ? rowRefs.current.get(first.key) : undefined;
     if (!el) return;
-    const top = el.getBoundingClientRect().top - paper.getBoundingClientRect().top + paper.scrollTop;
-    const bottom = top + el.offsetHeight;
-    if (top >= paper.scrollTop && bottom <= paper.scrollTop + paper.clientHeight) return;
-    paper.scrollTo({ top: Math.max(top - 56, 0), behavior: scan.reduceMotion ? "auto" : "smooth" });
+    // "nearest": chỉ cuộn khi dòng đang khuất
+    el.scrollIntoView?.({ block: "nearest", behavior: scan.reduceMotion ? "auto" : "smooth" });
   }, [activeBin, raw, shown, scan.reduceMotion]);
 
   // ─── Ghi ───────────────────────────────────────────────────────
@@ -400,9 +399,9 @@ export default function DocTreePanel({ nodes, playKey, readOnly = false, busy = 
 
         {/* Trang tài liệu */}
         <div className="relative rounded-card bg-surface-container-lowest shadow-[0_1px_2px_rgba(30,25,60,0.06),0_10px_30px_-14px_rgba(30,25,60,0.22)]">
-          <div ref={paperRef} data-testid="absorb-paper" className={`ff-scroll max-h-[640px] overflow-y-auto rounded-card lg:max-h-[calc(100dvh-220px)] ${locked && raw ? "pointer-events-none" : ""}`}>
+          <div ref={paperRef} data-testid="absorb-paper" className={`rounded-card ${locked && raw ? "pointer-events-none" : ""}`}>
             {!raw && selectable.length > 0 && (
-              <div className="sticky top-0 z-[5] flex items-center gap-2.5 rounded-t-card bg-surface-container-lowest px-6 pt-3 pb-2 sm:pl-8">
+              <div className={`sticky top-0 z-[5] flex items-center gap-2.5 rounded-t-card bg-surface-container-lowest px-6 pt-3 pb-2 sm:pl-8 ${STICKY_FADE}`}>
                 {!readOnly && (
                   <label className="inline-flex cursor-pointer items-center gap-2.5 text-[13px] font-bold text-on-surface">
                     <PickBox checked={pickedShown === selectable.length} indeterminate={pickedShown > 0} onChange={pickAll} label={t("selectAll")} />

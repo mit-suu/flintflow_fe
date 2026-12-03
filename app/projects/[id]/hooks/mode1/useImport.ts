@@ -180,13 +180,17 @@ export function useImport(projectId: string, { pollMs = EXTRACT_POLL_MS }: { pol
     },
     /** FLF-456: lưu ngôn ngữ tài liệu khi file chỉ còn khung ⇒ credit mới (có phần dịch nếu khác ngôn ngữ file). */
     setSkeletonLanguage: (language: "en" | "vi") => run("language", () => setSkeletonLanguage(projectId, importId, language)),
-    /** Nút Bắt đầu: một mạch I-4 ⇒ baseline 0.1 ⇒ kiểm tra. `confirmLatest` = câu trả lời "đây là bản mới nhất". */
-    start: (confirmLatest: boolean) =>
-      run("start", async () => {
-        const res = await startExtraction(projectId, importId, confirmLatest);
-        setStarted(true);
-        return res;
-      }),
+    /**
+     * Nút Bắt đầu: một mạch I-4 ⇒ baseline 0.1 ⇒ kiểm tra. `confirmLatest` = câu trả lời "đây là bản mới nhất". Chuyển sang màn đọc
+     * file ngay lúc bấm (BE có thể mất vài chục giây đọc tài liệu tham khảo / viết lại file trước khi trả lời); BE từ chối (thiếu
+     * credit, sai trạng thái) ⇒ quay lại màn đọc khung kèm lỗi.
+     */
+    start: async (confirmLatest: boolean) => {
+      setStarted(true);
+      const res = await run("start", () => startExtraction(projectId, importId, confirmLatest));
+      if (res === null && alive.current) setStarted(false);
+      return res;
+    },
     /** #10 chạy nền ở mọi bước đang dừng; chạy tiếp tới cùng đích (trang tạo CR). */
     resume: () =>
       run("resume", async () => {

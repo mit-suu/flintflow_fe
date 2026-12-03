@@ -3,6 +3,7 @@
 import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Icon from "@/components/ui/Icon";
+import Skeleton from "@/components/ui/Skeleton";
 import type { Block, InlineRun, TableCell } from "@/types/document";
 import type { CrDocumentDiff, CrLocation, DocChange, DocDiffBlock, DocDiffItem, DocDiffRow, DocDiffSection } from "@/types/change-request";
 import { useCrDocumentDiff } from "../../hooks/mode1/useCrDocumentDiff";
@@ -10,6 +11,7 @@ import { BlockView, Runs, depthOf, followsHeading, headingSize } from "../Docume
 import { diffWords } from "./word-diff";
 import { useLocTitle } from "./LocationDisplay";
 import { needsOwnCard } from "./Mode1CrThread";
+import { isDiagramLocation } from "./OriginalDiagramChange";
 
 /**
  * FLF-495: chế độ "Xem CR trên tài liệu" - đề xuất của CR tô thẳng lên tài liệu (xoá đỏ gạch ngang, thêm xanh lá, sửa tô chữ đổi;
@@ -33,6 +35,8 @@ export interface CrDocDecide {
   busy: boolean;
   onAccept: (loc: CrLocation) => void;
   onReject: (loc: CrLocation) => void;
+  /** "Sửa lại": chọn phần này cho ô chat (chip "Đang trả lời") - hướng sửa gõ ở ô chat chính, không mở ô gõ trên tài liệu. */
+  onRedraft?: (loc: CrLocation) => void;
 }
 
 interface DecideCtx {
@@ -81,6 +85,11 @@ function DecisionButtons({ loc, decide }: { loc: CrLocation; decide: CrDocDecide
       <button type="button" disabled={decide.busy} onClick={() => decide.onAccept(loc)} aria-label={t("acceptRow", { title })} className={`${btn} bg-success text-on-primary`}>
         {tLoc("accept")}
       </button>
+      {decide.onRedraft && !isDiagramLocation(loc) && (
+        <button type="button" disabled={decide.busy} onClick={() => decide.onRedraft?.(loc)} aria-label={t("redoRow", { title })} className={`${btn} bg-surface-container-high text-on-surface`}>
+          {tLoc("redo")}
+        </button>
+      )}
       <button type="button" disabled={decide.busy} onClick={() => decide.onReject(loc)} aria-label={t("rejectRow", { title })} className={`${btn} bg-error-container text-error`}>
         {tLoc("reject")}
       </button>
@@ -98,7 +107,11 @@ function Decision({ at, as = "div", span = 1 }: { at: string; as?: "div" | "tr" 
     .filter((l): l is CrLocation => !!l && l.conclusion === "edit" && !!l.proposal && !needsOwnCard(l));
   if (bars.length === 0) return null;
   const inner = bars.map((l) => (
-    <div key={l.location_id} data-testid="cr-doc-decision" className="flex items-center justify-end gap-1.5 py-0.5">
+    <div
+      key={l.location_id}
+      data-testid="cr-doc-decision"
+      className="flex items-center justify-end gap-1.5 py-0.5"
+    >
       <DecisionButtons loc={l} decide={ctx.decide} />
     </div>
   ));
@@ -126,6 +139,8 @@ interface CrDocumentDiffViewProps {
   proposalCount?: number;
   /** Có ⇒ hiện Đồng ý / Bỏ từng đề xuất ngay trên tài liệu. */
   decide?: CrDocDecide;
+  /** Phần giữ viền tím: đang rê chuột trên đề xuất trong khung chat, không thì phần đang chọn. */
+  highlightId?: string | null;
 }
 
 /** Khoá tải lại: đổi khi kết luận / đề xuất của bất kỳ vị trí nào đổi (Sửa lại, Bỏ, AI soạn lại). */
@@ -138,7 +153,7 @@ export const crProposalsKey = (locations: readonly Pick<CrLocation, "location_id
 
 /** Mỗi cấp mục con thụt vào bấy nhiêu px - cùng `DocumentPane`. */
 const INDENT_PER_LEVEL = 20;
-const FLASH_MS = 1600;
+const FLASH_MS = 4000;
 
 const BOX: Record<Exclude<DocChange, "unchanged" | "modified" | "moved">, string> = {
   added: "bg-success-soft rounded-control px-2 py-1",
@@ -153,7 +168,9 @@ const ROW_TINT: Record<DocChange, string> = {
   modified: "",
 };
 
-const FLASH = "data-[flash=true]:ring-2 data-[flash=true]:ring-primary motion-safe:transition-shadow";
+/** `flash` = vừa cuộn tới (nháy vài giây); `hold` = phần đang chọn / đang rê chuột trong khung chat (giữ tới khi bỏ). */
+const FLASH =
+  "data-[flash=true]:ring-2 data-[flash=true]:ring-primary data-[hold=true]:ring-2 data-[hold=true]:ring-primary motion-safe:transition-shadow";
 
 const runsText = (runs: readonly InlineRun[]): string => runs.map((r) => r.text).join("");
 const cellText = (cell: TableCell): string => runsText(cell);
@@ -312,7 +329,7 @@ function SectionBlock({ section, projectId, si }: { section: DocDiffSection; pro
           {section.number ? `${section.number}. ` : ""}
           {section.heading_before ? <WordDiff before={section.heading_before} after={section.heading} /> : section.heading}
         </h5>
-        {section.change !== "modified" && (
+        {(section.change === "added" || section.change === "removed") && (
           <span className={`text-caption font-extrabold px-2 py-0.5 rounded-full ${section.change === "added" ? "bg-success-soft text-success" : "bg-error-container text-error"}`}>
             {t(section.change === "added" ? "sectionAdded" : "sectionRemoved")}
           </span>
@@ -327,6 +344,13 @@ function SectionBlock({ section, projectId, si }: { section: DocDiffSection; pro
   );
 }
 
+/** Phần tử của một vị trí: phần tử riêng mang `location_id`, không có thì mục chứa nó. */
+const findTarget = (root: HTMLElement, locationId: string): { own: HTMLElement | null; target: HTMLElement | null } => {
+  const own = root.querySelector<HTMLElement>(`[data-location-id="${CSS.escape(locationId)}"]`);
+  const target = own ?? Array.from(root.querySelectorAll<HTMLElement>("[data-cr-locations]")).find((el) => el.dataset.crLocations?.split(" ").includes(locationId)) ?? null;
+  return { own, target };
+};
+
 /** Cuộn tới phần tử và nháy viền một lần; người bật giảm chuyển động thì nhảy thẳng, viền đứng yên. */
 const reveal = (el: HTMLElement): void => {
   const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -337,7 +361,7 @@ const reveal = (el: HTMLElement): void => {
   }, FLASH_MS);
 };
 
-export default function CrDocumentDiffView({ projectId, crId, refreshKey = "", focus, onExit, decide, proposalCount }: CrDocumentDiffViewProps) {
+export default function CrDocumentDiffView({ projectId, crId, refreshKey = "", focus, onExit, decide, proposalCount, highlightId = null }: CrDocumentDiffViewProps) {
   const t = useTranslations("mode1.crDocView");
   const { diff, loading, error } = useCrDocumentDiff(projectId, crId, true, refreshKey);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -367,9 +391,7 @@ export default function CrDocumentDiffView({ projectId, crId, refreshKey = "", f
     if (!focus || !diff || loading || focus.nonce === handled.current) return;
     const root = rootRef.current;
     if (!root) return;
-    const id = CSS.escape(focus.locationId);
-    const own = root.querySelector<HTMLElement>(`[data-location-id="${id}"]`);
-    const target = own ?? Array.from(root.querySelectorAll<HTMLElement>("[data-cr-locations]")).find((el) => el.dataset.crLocations?.split(" ").includes(focus.locationId));
+    const { own, target } = findTarget(root, focus.locationId);
     if (!target) return;
     handled.current = focus.nonce;
     const all = points();
@@ -377,7 +399,21 @@ export default function CrDocumentDiffView({ projectId, crId, refreshKey = "", f
     reveal(target);
   }, [focus, diff, loading, points]);
 
+  // Phần đang chọn / đang rê ở khung chat ⇒ giữ viền tím ở chỗ đó (không cuộn - cuộn chỉ khi bấm)
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!highlightId || !diff || loading || !root) return;
+    const { target } = findTarget(root, highlightId);
+    if (!target) return;
+    target.dataset.hold = "true";
+    return () => {
+      delete target.dataset.hold;
+    };
+  }, [highlightId, diff, loading]);
+
   const count = diff?.change_count ?? 0;
+  // BE trả cả tài liệu (mục không đổi = `unchanged`) ⇒ đếm / báo rỗng theo mục có đổi
+  const changedSections = diff?.sections.filter((s) => s.change !== "unchanged").length ?? 0;
   const anchors = useMemo(() => buildAnchors(diff), [diff]);
   const decideCtx = useMemo<DecideCtx | null>(() => (decide ? { decide, anchors } : null), [decide, anchors]);
   return (
@@ -386,7 +422,7 @@ export default function CrDocumentDiffView({ projectId, crId, refreshKey = "", f
       <div className="sticky top-0 z-10 -mx-8 px-8 py-2 flex items-center gap-2 flex-wrap bg-primary-soft text-on-surface">
         <Icon name="file" size={14} className="text-primary" />
         <span className="text-body font-bold" aria-live="polite">
-          {loading && !diff ? t("loading") : proposalCount !== undefined ? t("titleProposals", { crId, count: proposalCount }) : t("title", { crId, sections: diff?.sections.length ?? 0, count })}
+          {loading && !diff ? t("loading") : proposalCount !== undefined ? t("titleProposals", { crId, count: proposalCount }) : t("title", { crId, sections: changedSections, count })}
         </span>
         <span className="flex-1" />
         <button
@@ -422,7 +458,17 @@ export default function CrDocumentDiffView({ projectId, crId, refreshKey = "", f
           {t("staleNotice")}
         </p>
       )}
-      {diff && diff.sections.length === 0 && <p className="text-body text-on-surface-muted italic">{t("empty")}</p>}
+      {loading && !diff && !error && (
+        // BE dựng bản so sánh mất vài giây: khung chờ thay cho pane trắng
+        <div className="flex flex-col gap-3 pt-2" aria-hidden>
+          <Skeleton className="h-6 w-1/3" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-11/12" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-4 w-4/5" />
+        </div>
+      )}
+      {diff && changedSections === 0 && <p className="text-body text-on-surface-muted italic">{t("empty")}</p>}
       {diff?.sections.map((section, si) => (
         <SectionBlock key={section.id} section={section} projectId={projectId} si={si} />
       ))}
