@@ -89,6 +89,10 @@ interface ChatPaneProps {
   inputPlaceholder?: string;
   /** Placeholder khi chip "Sửa tài liệu" bật (mode 1: theo bước của change request trong chat). */
   editPlaceholder?: string;
+  /** FLF-519: chip đính kèm trong ô nhập (cờ của CR sắp tạo, "Đang trả lời"). Không có ⇒ ô nhập như cũ. */
+  composerAttachments?: ReactNode;
+  /** FLF-519: còn chip cờ ⇒ gửi được với ô gõ trống. */
+  allowEmptySend?: boolean;
   /** Đầu thanh tiêu đề, trước tên pane (vd. nút lịch sử phiên chat). */
   headerStart?: ReactNode;
   /** Bên phải thanh tiêu đề, trước chip bước (vd. nút "Tài liệu" của dự án). */
@@ -177,6 +181,8 @@ export default function ChatPane({
   emptyState,
   inputPlaceholder,
   editPlaceholder,
+  composerAttachments,
+  allowEmptySend,
   headerStart,
   headerEnd,
   flushLeft = false,
@@ -463,6 +469,8 @@ export default function ChatPane({
                   knowledgeMode={knowledgeMode}
                   knowledgeHidden={knowledgeHidden}
                   toolbarExtra={inputTools}
+                  attachments={composerAttachments}
+                  allowEmptySend={allowEmptySend}
                   placeholder={
                     // Chế độ tri thức xét trước cả thẻ hỏi: khi có thẻ hỏi, ô nhập thu gọn và chip chỉ
                     // còn icon, nên placeholder là tín hiệu rõ nhất cho biết câu gõ ra sẽ đi đâu.

@@ -7,6 +7,7 @@ import { CR_TERMINAL_STATUSES, type CrLocation } from "@/types/change-request";
 import Icon from "@/components/ui/Icon";
 import PageSkeleton from "@/components/ui/PageSkeleton";
 import { AiWaitLine } from "@/components/ui/ai-activity";
+import CrStepProgress, { stepOfBusy } from "./cr-step-progress";
 import { useChangeRequest, type CrBusy } from "../../hooks/mode1/useChangeRequest";
 import ChangeGroupPanel from "./ChangeGroupPanel";
 import ClarifyPanel from "./ClarifyPanel";
@@ -160,7 +161,13 @@ export default function CrWorkspace({ projectId, crId, onChanged, readOnly = fal
         </div>
       )}
 
-      {cr.busy && AI_BUSY.has(cr.busy) && <AiWaitLine label={tAi("working")} kind="document" />}
+      {/* FLF-519: bước của CR ⇒ danh sách bước; việc AI khác (khoá lại, chạy tiếp, đọc tài liệu) giữ dòng chờ chung */}
+      {cr.busy && AI_BUSY.has(cr.busy) &&
+        (stepOfBusy(cr.busy) ? (
+          <CrStepProgress step={stepOfBusy(cr.busy)!} locations={locations.length} />
+        ) : (
+          <AiWaitLine label={tAi("working")} kind="document" />
+        ))}
 
       {next}
 

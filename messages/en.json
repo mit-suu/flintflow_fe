@@ -4333,6 +4333,29 @@
     }
   },
   "mode1": {
+    "composerChips": {
+      "fromFlag": "From flag:",
+      "fromFlagLabel": "From flag",
+      "fromFlags": "From {count} flags",
+      "expand": "Click to see it in full",
+      "collapse": "Click to collapse",
+      "removeFlag": "Remove flag {title} from the request",
+      "removedAll": "Flag removed. Click \"Create CR\" on the flag in the right panel to attach it again.",
+      "metaSection": "Section: {section}",
+      "metaKind": "Type: {kind}",
+      "replying": "Replying to:",
+      "cancelReply": "Cancel reply"
+    },
+    "crSteps": {
+      "aria": "Change request progress",
+      "clarify": "Clarify the request",
+      "impact": "Find the places to change",
+      "propose": "Write a proposal for each place",
+      "verify": "Check consistency",
+      "review": "Waiting for your review",
+      "answered": "{count, plural, one {answered # question} other {answered # questions}}",
+      "locations": "{count, plural, one {# place} other {# places}}"
+    },
     "crThread": {
       "busy": {
         "create": "Opening the change request…",
@@ -4354,10 +4377,11 @@
         "decide": "Saving your choice…"
       },
       "approved": {
-        "step": "Approved changes ({count} parts)",
+        "step": "Changes approved in the preview",
         "label": "Changes approved in the preview",
-        "intro": "Exactly the changes you approved in the preview - no need to review each part again. Open an item to see the details.",
-        "busy": "Preparing the changes you approved…"
+        "busy": "Preparing the changes you approved…",
+        "summary": "You approved {total, plural, one {# change} other {# changes}} in the preview. <strong>{ready, plural, one {# part is} other {# parts are}} approved</strong> and will be written to the document when the CR completes.",
+        "summaryFailing": "<bad>{count, plural, one {# part needs} other {# parts need}} fixing</bad> because the automatic check did not pass."
       },
       "batch": {
         "listAria": "Proposal list",
@@ -4367,7 +4391,7 @@
         "ownAria": "Needs your separate review",
         "ownTitle": "Needs your separate review ({count})",
         "acceptAll": "Accept all ({count})",
-        "perRowHint": "Redo a part: click ▸",
+        "perRowHint": "Redo a part: click its row",
         "viewAllOnDocument": "View changes on the document",
         "acceptRow": "Accept {title}",
         "rejectRow": "Drop {title}"
@@ -4428,7 +4452,14 @@
         "keep": "Keep my version",
         "keepHint": "Keeping this adds a new red flag to the document, and that flag blocks Submit for review until it is resolved.",
         "keptNote": "You kept your version - the remaining red flag will block Submit for review.",
-        "viewOnDocument": "View on document"
+        "viewOnDocument": "View on document",
+        "needsFix": "Needs fixing:",
+        "autoCheck": "Automatic check: {reason}",
+        "aiFix": "Let AI fix this part",
+        "fixOther": "Type another direction",
+        "dropPart": "Drop this part",
+        "fixInstruction": "Fix this part so it passes the automatic check: {reasons}",
+        "fixInstructionPlain": "Fix this part so it passes the automatic check."
       },
       "dropped": {
         "summary": "{count, plural, one {# part not edited (unrelated or dropped by you)} other {# parts not edited (unrelated or dropped by you)}}",
@@ -4462,7 +4493,7 @@
       "openOwnAny": "Open the unfinished change request",
       "proposeStep": "③ Proposed edits - {settled}/{total} settled",
       "proposeLabel": "Proposed edits",
-      "proposeHint": "Accept every part that passed the checks at once with \"Accept all\"; click ▸ to view, redo or drop a part. Once all are settled, the system checks them automatically.",
+      "proposeHint": "Accept every part that passed the checks at once with \"Accept all\"; click a row to view, redo or drop that part. Once all are settled, the system checks them automatically.",
       "proposeNone": "AI found no part that needs editing. Open the list below to bring back any part you still want to edit.",
       "manualStep": "④ Check - needs your action",
       "manualLabel": "Needs fixing",
@@ -4498,7 +4529,6 @@
         "atProposal": "① When the AI drafted",
         "current": "② Now ({who})",
         "yours": "③ Your proposal",
-        "request": "Original request: “{request}”",
         "redraft": "Let the AI redraft on the current content",
         "drop": "Drop the request",
         "redraftInstruction": "Apply the original request to the current content and keep what {who} just changed. Original request: {request}. If the request touches exactly the part that was just changed, ask me instead of choosing.",
@@ -4506,7 +4536,16 @@
         "titleTimed": "{title} was changed by {who} at {when}, after the AI drafted your proposal ({since}). Your proposal has not been written.",
         "legend": "Coloured like Track Changes: strikethrough = removed, highlighted = added (compared with ①).",
         "question": "The AI asks",
-        "answerOther": "Answer differently…"
+        "answerOther": "Answer differently…",
+        "notWritten": "Your proposal has not been written. Original request: “{request}”.",
+        "askAgain": "AI asks again: {question}",
+        "cardTitle": "{who} edited {title} after AI drafted your proposal",
+        "cardTitleTimed": "{who} edited {title} at {when}, after AI drafted the proposal ({since})",
+        "cardCurrent": "② {who}'s edit",
+        "cardYours": "③ Yours",
+        "cardLegend": "Highlighted = text added compared with ①.",
+        "cardDrop": "Drop this request",
+        "request": "Original request: “{request}”"
       },
       "conflictStep": "Someone just edited the same place",
       "conflictLabel": "Places edited by someone else while waiting",
@@ -4693,6 +4732,9 @@
       "paste": "+ Paste text",
       "reading": "Reading document…",
       "attach": "+ Attach file",
+      "pasteLink": "Paste text",
+      "attachLink": "Attach file",
+      "asEvidence": "as evidence, you still need to pick an answer",
       "fileAria": "Choose a supporting document file",
       "accept": ".docx, .pdf, .txt, .md or an image (images cost 1 credit for AI to read)",
       "assumptionsAria": "Assumptions to confirm",
@@ -4762,12 +4804,23 @@
       }
     },
     "clarify": {
-      "round": "Round {round}",
-      "unknown": "Unknown - AI will make an assumption",
       "aria": "Answer the clarifying questions",
-      "need": "AI needs more information before locating and writing the content (round {round}/{max}):",
-      "needConfirm": "The change request conflicts with what the document says now - choose how to handle it before going on (round {round}):",
-      "hint": "Pick a suggestion or type your own answer. If you don't know, click “Skip” - AI will make an assumption and flag it for the reviewer to confirm."
+      "needChoose": "AI needs you to choose",
+      "questionOf": "Question {i}/{n}",
+      "optionsAria": "Options",
+      "other": "Other...",
+      "otherAria": "Other answer",
+      "otherPlaceholder": "Type your answer",
+      "fromAttachedOption": "Follow the document just attached",
+      "fromAttached": "Follow the document just attached: {name}",
+      "attached": "Added:",
+      "removeAttached": "Remove document {name}",
+      "skip": "Skip",
+      "next": "Next",
+      "submit": "Send answers",
+      "skipped": "Skipped",
+      "keptBlank": "Keep as it is",
+      "afterNote": "Once you answer, AI finds the places to change and writes the proposals. For any question you skip, AI records an assumption for the reviewer to confirm."
     },
     "reasonDialog": {
       "reasonAria": "Reason",

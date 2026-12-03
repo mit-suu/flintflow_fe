@@ -58,13 +58,18 @@ interface MaterialAdderProps {
   busy?: boolean;
   /** Đã đủ số tài liệu tối đa. */
   full?: boolean;
+  /**
+   * FLF-519: `links` = hai link nhỏ "Dán văn bản · Đính kèm file" kèm chú thích "làm căn cứ, vẫn cần chọn đáp án" (dưới
+   * đáp án của khung làm rõ); mặc định là hai nút như form tạo CR.
+   */
+  variant?: "buttons" | "links";
 }
 
 /**
  * Thêm tài liệu bổ sung (phase 7): dán văn bản nguồn (email, biên bản…) hoặc chọn file .docx/.pdf/.txt/.md/ảnh.
  * AI đọc tài liệu này để lấy dữ kiện khi làm rõ và khi viết nội dung.
  */
-export function MaterialAdder({ onAddText, onAddFile, busy = false, full = false }: MaterialAdderProps) {
+export function MaterialAdder({ onAddText, onAddFile, busy = false, full = false, variant = "buttons" }: MaterialAdderProps) {
   const t = useTranslations("mode1.crMaterials");
   const [pasting, setPasting] = useState(false);
   const [name, setName] = useState("");
@@ -76,7 +81,8 @@ export function MaterialAdder({ onAddText, onAddFile, busy = false, full = false
   return (
     <div className="flex flex-col gap-2">
       {pasting && (
-        <div className="flex flex-col gap-1.5 bg-surface-container-low rounded-control p-2.5">
+        // Dạng link nằm trong khung làm rõ đã có nền ⇒ form dán không thêm một lớp nền nữa
+        <div className={`flex flex-col gap-1.5 ${variant === "links" ? "" : "bg-surface-container-low rounded-control p-2.5"}`}>
           <input
             aria-label={t("nameAria")}
             value={name}
@@ -113,6 +119,34 @@ export function MaterialAdder({ onAddText, onAddFile, busy = false, full = false
           </div>
         </div>
       )}
+      <input
+        ref={fileInput}
+        type="file"
+        accept={CR_MATERIAL_ACCEPT}
+        aria-label={t("fileAria")}
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void onAddFile(file);
+        }}
+      />
+      {variant === "links" ? (
+        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption text-on-surface-muted">
+          {!pasting && (
+            <>
+              <button type="button" disabled={busy} onClick={() => setPasting(true)} className="font-semibold text-primary-hover hover:underline disabled:opacity-50 cursor-pointer">
+                {t("pasteLink")}
+              </button>
+              <span aria-hidden>·</span>
+            </>
+          )}
+          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} className="font-semibold text-primary-hover hover:underline disabled:opacity-50 cursor-pointer">
+            {busy ? t("reading") : t("attachLink")}
+          </button>
+          <span>{t("asEvidence")}</span>
+        </p>
+      ) : (
       <div className="flex flex-wrap gap-2">
         {!pasting && (
           <button type="button" disabled={busy} onClick={() => setPasting(true)} className="px-3 py-1 rounded-control bg-primary-soft text-body font-bold text-primary-hover disabled:opacity-50">
@@ -122,20 +156,9 @@ export function MaterialAdder({ onAddText, onAddFile, busy = false, full = false
         <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} className="px-3 py-1 rounded-control bg-primary-soft text-body font-bold text-primary-hover disabled:opacity-50">
           {busy ? t("reading") : t("attach")}
         </button>
-        <input
-          ref={fileInput}
-          type="file"
-          accept={CR_MATERIAL_ACCEPT}
-          aria-label={t("fileAria")}
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) void onAddFile(file);
-          }}
-        />
         <span className="self-center text-caption text-on-surface-muted">{t("accept")}</span>
       </div>
+      )}
     </div>
   );
 }
@@ -145,7 +168,7 @@ export function AssumptionsNote({ assumptions }: { assumptions: string[] | undef
   const t = useTranslations("mode1.crMaterials");
   if (!assumptions?.length) return null;
   return (
-    <div className="bg-accent-gold-soft rounded-inner px-2.5 py-1.5 text-body text-accent-gold-text" aria-label={t("assumptionsAria")}>
+    <div className="text-body text-accent-gold-text" aria-label={t("assumptionsAria")}>
       <p className="font-bold">{t("assumptionsTitle")}</p>
       <ul className="list-disc pl-5">
         {assumptions.map((a, i) => (

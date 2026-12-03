@@ -25,6 +25,7 @@ export function useFlagCrHref(projectId: string): (flag: Flag) => string {
         .filter(Boolean)
         .join("\n"),
       source: "gap_report",
+      flag_ids: [f.id],
       ref: f.section_id ? L.sectionName(f.section_id) : undefined,
     });
 }

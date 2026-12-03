@@ -15,6 +15,7 @@ import type { OrgRole } from "@/types/organization";
 import { useMode1Labels } from "./i18n";
 import { crHref } from "./prefill";
 import { useFlagCrHref } from "./flag-cr-href";
+import DisclosureChevron, { SUMMARY_RESET_CLASS } from "@/components/ui/disclosure-chevron";
 
 interface ReviewPackagePanelProps {
   projectId: string;
@@ -202,8 +203,11 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
       )}
       {/* FLF-480 (B13): lý do các vòng "Yêu cầu sửa" trước lần gửi lại hiện tại — trước đây mất khi gửi lại. */}
       {pkg.rounds.length > 0 && (
-        <details className="text-body text-on-surface-muted">
-          <summary className="cursor-pointer select-none font-semibold text-on-surface-medium">{t("previousRounds", { count: pkg.rounds.length })}</summary>
+        <details className="group text-body text-on-surface-muted">
+          <summary className={`${SUMMARY_RESET_CLASS} flex items-center gap-1 cursor-pointer select-none font-semibold text-on-surface-medium`}>
+            <DisclosureChevron />
+            {t("previousRounds", { count: pkg.rounds.length })}
+          </summary>
           <ul className="list-disc pl-4 mt-1 flex flex-col gap-1">
             {pkg.rounds.map((round, i) => (
               <li key={i}>{round.reason ? t("previousRoundReason", { reason: round.reason }) : null}</li>

@@ -7,6 +7,7 @@ import { parseChatQuestion, replyContainsQuestion } from "@/lib/question-options
 import { displayUserText } from "./user-text";
 import { AiWaitLine } from "@/components/ui/ai-activity";
 import KnowledgeAnswer from "./KnowledgeAnswer";
+import DisclosureChevron, { SUMMARY_RESET_CLASS } from "@/components/ui/disclosure-chevron";
 
 type KnowledgeShape = { reply: string; grounded: boolean; citations: KnowledgeCitation[] };
 
@@ -373,8 +374,8 @@ export default function ChatBubble({
 
           {!isStreaming && parsed.openQuestions.length > 0 && answered !== undefined && (
             // P05: câu đã trả lời ⇒ thu gọn, chữ mờ, không số thứ tự — không còn trông như câu đang chờ
-            <details className="text-body text-on-surface-muted">
-              <summary className="cursor-pointer select-none">{t("answered", { answer: answered.length > 80 ? `${answered.slice(0, 77)}…` : answered })}</summary>
+            <details className="group text-body text-on-surface-muted">
+              <summary className={`${SUMMARY_RESET_CLASS} flex items-center gap-1 cursor-pointer select-none`}><DisclosureChevron />{t("answered", { answer: answered.length > 80 ? `${answered.slice(0, 77)}…` : answered })}</summary>
               <ul className="mt-1.5 flex flex-col gap-1 pl-4 list-disc" aria-label={t("openQuestions")}>
                 {parsed.openQuestions.map((question, i) => (
                   <li key={i}>{question}</li>

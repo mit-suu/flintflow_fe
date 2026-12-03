@@ -18,6 +18,8 @@ export interface CrPrefill {
   requester?: string;
   /** UC-49: comment còn mở được chuyển thành CR này (nguồn "Góp ý của người xem"). */
   comment_id?: string;
+  /** FLF-519: cờ CR này sửa - thành chip trong ô chat, chữ cờ không dán vào ô gõ. */
+  flag_ids?: string[];
 }
 
 /** Tiêu đề CR từ câu lệnh sửa: dòng đầu, tối đa 80 ký tự (như BE `prefillFrom`). */
@@ -44,7 +46,9 @@ export const crHref = (projectId: string, crId: string): string => `/projects/${
  */
 export const crPrefillHref = (projectId: string, prefill: CrPrefill): string => {
   const params = new URLSearchParams({ crdraft: "1" });
-  const text = [prefill.title, prefill.description].filter((x) => x && x.trim()).filter((x, i, all) => all.indexOf(x) === i).join("\n");
+  // FLF-519: có cờ ⇒ cờ thành chip (`flag_ids`), ô gõ để trống cho hướng sửa của người dùng
+  if (prefill.flag_ids?.length) params.set("flag_ids", prefill.flag_ids.join(","));
+  const text = prefill.flag_ids?.length ? "" : [prefill.title, prefill.description].filter((x) => x && x.trim()).filter((x, i, all) => all.indexOf(x) === i).join("\n");
   if (text) params.set("text", text);
   for (const key of ["source", "ref", "requester", "preview_id", "comment_id"] as const) if (prefill[key]) params.set(key, prefill[key]!);
   return `/projects/${projectId}?${params.toString()}`;
@@ -58,6 +62,8 @@ export interface ChatCrDraft {
   requester?: string;
   preview_id?: string;
   comment_id?: string;
+  /** FLF-519: cờ đính kèm dạng chip. Link cũ không có ⇒ luồng dán chữ như trước. */
+  flag_ids?: string[];
 }
 
 /** FLF-375: đọc câu + nguồn điền sẵn cho khung chat (`crPrefillHref`); không phải link điền sẵn ⇒ `null`. */
@@ -72,5 +78,6 @@ export const readChatCrDraft = (params: URLSearchParams): ChatCrDraft | null => 
     requester: params.get("requester") ?? undefined,
     preview_id: params.get("preview_id") ?? undefined,
     comment_id: params.get("comment_id") ?? undefined,
+    flag_ids: params.get("flag_ids")?.split(",").map((id) => id.trim()).filter(Boolean) || undefined,
   };
 };

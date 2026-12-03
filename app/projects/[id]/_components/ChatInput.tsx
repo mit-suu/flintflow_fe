@@ -37,6 +37,10 @@ interface ChatInputProps {
   toolbarExtra?: ReactNode;
   /** Có ⇒ khi `sending`, nút gửi thành nút dừng và phím Esc dừng lượt AI đang chạy (như Esc của Claude Code). */
   onStop?: () => void;
+  /** FLF-519: chip đính kèm (cờ, "Đang trả lời") nằm TRONG khung ô nhập, trên dòng gõ. */
+  attachments?: ReactNode;
+  /** FLF-519: có chip cờ ⇒ ô gõ trống vẫn gửi được. */
+  allowEmptySend?: boolean;
 }
 
 export default function ChatInput({
@@ -57,6 +61,8 @@ export default function ChatInput({
   knowledgeHidden = false,
   toolbarExtra,
   onStop,
+  attachments,
+  allowEmptySend = false,
 }: ChatInputProps) {
   const t = useTranslations("workspace.chatInput");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -90,8 +96,9 @@ export default function ChatInput({
     return () => clearTimeout(timer);
   }, [draft, inputMessage, setInputMessage]);
 
+  const hasContent = Boolean(draft.trim()) || pendingAttachments.length > 0 || allowEmptySend;
   const send = () => {
-    if ((!draft.trim() && pendingAttachments.length === 0) || sending) return;
+    if (!hasContent || sending) return;
     onSendMessage(draft);
     setDraft("");
   };
@@ -153,7 +160,8 @@ export default function ChatInput({
       )}
 
       {/* Input box */}
-      <div className={`rounded-card ${compact ? "px-2 py-1.5 flex items-end gap-1.5" : "p-3 flex flex-col gap-2.5"} bg-surface-container-lowest shadow-[0_1px_2px_rgba(25,24,23,0.04),0_8px_24px_rgba(25,24,23,0.05)] ring-primary/30 focus-within:ring-2 transition-shadow`}>
+      <div className={`rounded-card ${compact ? "px-2 py-1.5 flex items-end gap-1.5" : "p-3 flex flex-col gap-2.5"} bg-surface-container-lowest shadow-[0_1px_2px_rgba(25,24,23,0.04),0_8px_24px_rgba(25,24,23,0.05)] ring-primary/30 focus-within:ring-2 transition-shadow${compact && attachments ? " flex-wrap" : ""}`}>
+        {attachments && <div className={compact ? "order-0 basis-full" : ""}>{attachments}</div>}
         <textarea
           ref={textareaRef}
           id="flintflow-chat-input"
@@ -267,14 +275,10 @@ export default function ChatInput({
                   <button
                     type="button"
                     onClick={send}
-                    disabled={
-                      (!draft.trim() && pendingAttachments.length === 0) ||
-                      sending
-                    }
+                    disabled={!hasContent || sending}
                     aria-label={t("sendLabel")}
                     className={`w-8 h-8 rounded-control flex items-center justify-center text-on-primary transition-[background-color,transform] duration-150 active:scale-95 cursor-pointer disabled:pointer-events-none ${
-                      (draft.trim() || pendingAttachments.length > 0) &&
-                      !sending
+                      hasContent && !sending
                         ? "bg-primary hover:bg-primary-hover"
                         : "bg-surface-container-highest text-on-surface-subtle"
                     }`}

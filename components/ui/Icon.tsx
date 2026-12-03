@@ -28,6 +28,7 @@ import {
   EyeOff,
   FilePlus,
   FileText,
+  Flag,
   Folder,
   History,
   Languages,
@@ -111,6 +112,7 @@ const ICONS = {
   feedback: MessageSquareText,
   file: FileText,
   "file-template": FilePlus,
+  flag: Flag,
   folder: Folder,
   layers: Layers,
   /** Cài đặt sơ đồ trong menu ⋯ của workspace: mỗi mục một icon riêng (ERD, sequence, giao diện màn hình). */

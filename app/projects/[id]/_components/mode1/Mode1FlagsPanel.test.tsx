@@ -28,7 +28,7 @@ const flag = (id: string, over: Partial<Flag> = {}): Flag => ({
 });
 
 describe("Mode1FlagsPanel", () => {
-  it("cờ đỏ ⇒ link Tạo CR mở form 3.1 điền sẵn nguồn gap report + mục của cờ", () => {
+  it("cờ đỏ ⇒ link Tạo CR mở khung chat với cờ thành chip, nguồn gap report + mục của cờ", () => {
     renderWithIntl(<Mode1FlagsPanel projectId={P} flags={[flag("F1")]} />);
     const list = screen.getByRole("region", { name: "Cờ đỏ đang chặn release" });
     expect(within(list).getByText("Cờ đỏ đang chặn release (1)")).toBeInTheDocument();
@@ -37,9 +37,8 @@ describe("Mode1FlagsPanel", () => {
     expect(href.startsWith(`/projects/${P}?crdraft=1&`)).toBe(true);
     const prefill = readChatCrDraft(new URLSearchParams(href.split("?")[1]));
     expect(prefill).toMatchObject({ source: "gap_report", ref: "5.1 Business Rules" });
-    expect(prefill?.text.split("\n")[0]).toContain("Business Rules trống");
-    expect(prefill?.text).toContain("Mục còn trống, mục 5.1 Business Rules");
-    expect(prefill?.text).not.toContain("section_empty");
+    // FLF-519: cờ thành chip trong ô chat (flag_ids); chữ cờ không còn dán vào ô gõ
+    expect(prefill).toMatchObject({ text: "", flag_ids: ["F1"] });
     expect(within(list).getByText("Mục còn trống")).toHaveAttribute("title", "section_empty");
   });
 

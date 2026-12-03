@@ -11,6 +11,7 @@ import BrokenLinksNotice from "./BrokenLinksNotice";
 import CancelMigrationButton from "./CancelMigrationButton";
 import { MOVE_KEY, moveTargetKindOf, useChoiceLabel, type MoveTargetKind } from "./choice-label";
 import { fold } from "./TargetPicker";
+import DisclosureChevron, { SUMMARY_RESET_CLASS } from "@/components/ui/disclosure-chevron";
 
 interface ReviewStepProps {
   migration: Migration;
@@ -119,8 +120,11 @@ export default function ReviewStep({ migration, busy, onDecide, onEditPairs, onE
         </section>
       )}
 
-      <details className="rounded-card bg-surface-container-low p-3">
-        <summary className="cursor-pointer text-body font-bold text-on-surface">{t("matchedTitle", { count: groups.matched.length })}</summary>
+      <details className="group rounded-card bg-surface-container-low p-3">
+        <summary className={`${SUMMARY_RESET_CLASS} flex items-center gap-1 cursor-pointer text-body font-bold text-on-surface`}>
+          <DisclosureChevron />
+          {t("matchedTitle", { count: groups.matched.length })}
+        </summary>
         <ul className="mt-2 flex flex-col gap-1">
           {groups.matched.map((m) => {
             const followers = migration.pairing.followers.filter((f) => f.parent_old_key === m.old_key).length;

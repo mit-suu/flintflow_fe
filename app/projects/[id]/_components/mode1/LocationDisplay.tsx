@@ -36,7 +36,7 @@ export function ProposalDiff({ loc }: { loc: CrLocation }) {
   if (d.change === "add") return <BlockDiff entry={{ block_id: null, change: "added", after: d.after ?? "" }} />;
   if (d.change !== "edit") return null;
   // Đề xuất chưa chạy thử được (op hỏng) — nói rõ, không hiện thành "xoá"
-  if (d.after === null) return <p className="text-body rounded-control bg-accent-gold-soft px-3 py-2 text-accent-gold-text">{t("noPreview")}</p>;
+  if (d.after === null) return <p className="text-body text-accent-gold-text">{t("noPreview")}</p>;
   // Trước và sau như nhau (vd bỏ một mục phạm vi khi phần phạm vi đang trống) ⇒ nói thẳng là không đổi gì, không vẽ ô rỗng
   if (d.after.trim() === (d.before ?? "").trim()) return <p className="text-body rounded-control bg-surface-container-high px-3 py-2 text-on-surface-variant">{t("noChange")}</p>;
   return <BlockDiff entry={textChange(d.before ?? "", d.after)} />;

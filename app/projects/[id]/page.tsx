@@ -95,6 +95,8 @@ import RunPill from "./_components/RunPill";
 import { recordStepStat } from "@/lib/step-stats";
 import CrPrefillCard from "./_components/mode1/CrPrefillCard";
 import Mode1CrThread from "./_components/mode1/Mode1CrThread";
+import { ComposerChips, useFlagChip } from "./_components/mode1/composer-chips";
+import { useLocTitle } from "./_components/mode1/LocationDisplay";
 import CrDocumentDiffView, { crProposalsKey, type CrDocFocus } from "./_components/mode1/CrDocumentDiffView";
 import { CrDocumentViewContext } from "./_components/mode1/cr-document-view-context";
 import { usePendingSections } from "./hooks/mode1/usePendingSections";
@@ -1627,12 +1629,25 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
   // cầu vào ô chat và nhớ nguồn cho thẻ chọn nguồn; người dùng đọc / sửa câu rồi gửi. Đọc lại mỗi khi link đổi: bấm "Tạo CR"
   // ngay trong dự án chỉ đổi query (không mở lại trang), đọc một lần lúc mở trang thì link đó không làm gì.
   const searchParams = useSearchParams();
+  const flagChip = useFlagChip();
+  const locTitle = useLocTitle();
+  // FLF-519: bắt đầu soạn lại một đề xuất (mọi lối `startRedraft`) ⇒ con trỏ vào ô chat, nơi có chip "Đang trả lời"
+  useEffect(() => {
+    if (crChat.redraftFor) focusInputAtEnd();
+  }, [crChat.redraftFor]);
   const crDraftQuery = searchParams.get("crdraft") === "1" || searchParams.get("new") === "1" ? searchParams.toString() : null;
   // FLF-480 (B12): tách phần áp dụng draft để "Tạo CR" trong hộp xem trước gọi trực tiếp, không phải vòng qua URL
   // (router.push về chính trang đang mở không mount lại trang nên effect đọc URL không chạy).
   const applyChatCrDraft = (draft: ChatCrDraft) => {
-    crChat.setPrefill({ kind: draft.source, ref: draft.ref, requester: draft.requester, previewId: draft.preview_id, commentId: draft.comment_id });
-    startEditing(draft.text);
+    // FLF-519: cờ thành chip trong ô chat (mang `flag_ids` khi tạo CR), ô gõ để trống cho hướng sửa của người dùng
+    const flagChips = (draft.flag_ids ?? []).map((id) => flagChip(id, flags));
+    // Đang có CR mở: chip chỉ dành cho CR sắp tạo ⇒ dán nội dung cờ vào ô gõ như trước (gửi đi là bổ sung CR đang mở)
+    if (crChat.detail && flagChips.length) {
+      startEditing(flagChips.map((f) => f.text ?? f.title).join("\n"));
+      return;
+    }
+    crChat.setPrefill({ kind: draft.source, ref: draft.ref, requester: draft.requester, previewId: draft.preview_id, commentId: draft.comment_id, ...(flagChips.length ? { flags: flagChips } : {}) });
+    startEditing(flagChips.length ? "" : draft.text);
   };
   useEffect(() => {
     if (!mode1 || !ws.ready || !crDraftQuery) return;
@@ -1780,11 +1795,40 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
       },
       postChatLine: (text) => ws.appendLocalMessage(text, viewedStep ?? null, "ai"),
       showSection,
-      createCrFromFlags: mode1 ? crChat.startFromFlags : undefined,
+      // FLF-519: nhóm cờ thành chip trong ô chat (như "Tạo CR" ở panel cờ); người dùng gõ hướng sửa hoặc để trống rồi gửi
+      createCrFromFlags: mode1
+        ? (req) => {
+            if (editDisabledReason) {
+              setToast(editDisabledReason);
+              return false;
+            }
+            const chips = req.flag_ids.map((id) => flagChip(id, flags, req.flag_messages?.[id]));
+            // Đang có CR mở: chip chỉ dành cho CR sắp tạo ⇒ dán nội dung cờ vào ô gõ (gửi đi là bổ sung CR đang mở)
+            if (crChat.detail) {
+              startEditing(chips.map((f) => f.text ?? f.title).join("\n"));
+              return true;
+            }
+            crChat.startFromFlags(chips, req.requester);
+            startEditing(req.text);
+            return true;
+          }
+        : undefined,
     },
   });
 
   if (!ws.ready) return <WorkspaceLoading projectId={projectId} />;
+
+  // FLF-519: chip trong ô chat - cờ của CR sắp tạo (chỉ trước khi gửi) và "Đang trả lời" khi soạn lại một đề xuất
+  const redraftLoc = crChat.redraftFor ? crChat.detail?.locations.find((l) => l.location_id === crChat.redraftFor) : undefined;
+  const beforeSend = crChat.detail === null && crChat.pending === null;
+  const composerChips = (
+    <ComposerChips
+      flags={beforeSend ? (crChat.prefill?.flags ?? []) : []}
+      onRemoveFlag={crChat.removePrefillFlag}
+      removedAll={beforeSend && !!crChat.prefill?.flagsRemoved}
+      reply={redraftLoc ? { title: locTitle(redraftLoc), onCancel: crChat.cancelRedraft } : null}
+    />
+  );
 
   /** FLF-244: phiên phụ chỉ hỏi đáp + lệnh sửa — thẻ hỏi, thẻ cổng, tiến trình bước chỉ hiện ở phiên chính. */
   const onPipelineSession = ws.isPipelineActive;
@@ -2092,7 +2136,9 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     // FLF-318: chưa có CR đang mở mà lệnh là thêm / xoá use case (hoặc đang trả lời câu hỏi của lệnh đó) ⇒ đi đúng vòng hỏi
     // đáp + bản xem trước như trước baseline (màn riêng / popup, ai xử lý, giữ / bỏ use case đề xuất, xoá cả luồng); xong
     // thì "Tạo change request" mang bản xem trước đó. Lệnh khác vẫn mở CR thẳng trong chat như cũ.
-    if (!crChat.detail && !crChat.pending && (useCaseTurnsRef.current || editUseCaseIntent(text))) {
+    // CR tạo từ cờ (có chip) không đi vòng thêm / xoá use case: vòng đó không mang flag_ids
+    const fromFlagChips = (crChat.prefill?.flags?.length ?? 0) > 0;
+    if (!crChat.detail && crChat.pending === null && !fromFlagChips && (useCaseTurnsRef.current || editUseCaseIntent(text))) {
       useCaseTurnsRef.current = [...(useCaseTurnsRef.current ?? []), text.trim()];
       return submitEditInstruction(text);
     }
@@ -2645,6 +2691,8 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
           onGoToPipeline={ws.pipelineSession ? () => void ws.selectSession(ws.pipelineSession!) : undefined}
           readOnlyNotice={canEdit ? undefined : t("page.viewerNotice")}
           editPlaceholder={mode1 ? crChat.inputHint : undefined}
+          composerAttachments={mode1 && editMode ? composerChips : undefined}
+          allowEmptySend={mode1 && editMode && crChat.canSendEmpty}
           editMode={editMode}
           onToggleEditMode={() => (editMode ? setEditMode(false) : startEditing())}
           editDisabledReason={editDisabledReason}
@@ -2709,7 +2757,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
           {mode1 && ws.crPrefill && <CrPrefillCard projectId={projectId} prefill={ws.crPrefill} onDismiss={ws.dismissCrPrefill} />}
           {mode1 && editMode && (
             <CrDocumentViewContext.Provider value={viewCrOnDocument}>
-              <Mode1CrThread projectId={projectId} chat={crChat} me={ws.user?.name ?? ""} myUserId={ws.user?.id ?? null} canTopUp={ws.orgRole === "lead"} />
+              <Mode1CrThread projectId={projectId} chat={crChat} me={ws.user?.name ?? ""} myUserId={ws.user?.id ?? null} canTopUp={ws.orgRole === "lead"} flags={flags} />
             </CrDocumentViewContext.Provider>
           )}
           {/* FLF-432 (QLHS #10, luồng C #2): bước tới lượt chưa chạy mà không có lượt nào đang chạy (BE khởi động lại giữa

@@ -6,6 +6,7 @@ import { FPT_SECTIONS } from "@/lib/constants/fpt-sections";
 import type { Locale } from "@/lib/i18n";
 import type { MappingHeadingPatch, StructurePreview as Preview } from "@/types/import";
 import { importSectionTitle } from "./section-titles";
+import DisclosureChevron, { SUMMARY_RESET_CLASS } from "@/components/ui/disclosure-chevron";
 
 interface SectionLabelsProps {
   sections: Preview["sections"];
@@ -96,7 +97,10 @@ export default function SectionLabels({ sections, busy = false, onRelabel }: Sec
       {featured.length > 0 && <ul aria-label={t("featuredLabel")} className="flex flex-col gap-2">{featured.map(row)}</ul>}
       {others.length > 0 && (
         <details className="group">
-          <summary className="cursor-pointer text-caption font-bold text-primary">{t("others", { count: others.length })}</summary>
+          <summary className={`${SUMMARY_RESET_CLASS} flex items-center gap-1 cursor-pointer text-caption font-bold text-primary`}>
+            <DisclosureChevron size={12} />
+            {t("others", { count: others.length })}
+          </summary>
           <ul className="mt-2 flex flex-col gap-2">{others.map(row)}</ul>
         </details>
       )}

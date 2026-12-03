@@ -4333,6 +4333,29 @@
     }
   },
   "mode1": {
+    "composerChips": {
+      "fromFlag": "Từ cờ:",
+      "fromFlagLabel": "Từ cờ",
+      "fromFlags": "Từ {count} cờ",
+      "expand": "Bấm để xem đầy đủ",
+      "collapse": "Bấm để thu lại",
+      "removeFlag": "Gỡ cờ {title} khỏi yêu cầu",
+      "removedAll": "Đã gỡ cờ. Bấm \"Tạo CR\" ở cờ trong panel phải để gắn lại.",
+      "metaSection": "Mục: {section}",
+      "metaKind": "Loại: {kind}",
+      "replying": "Đang trả lời:",
+      "cancelReply": "Huỷ trả lời"
+    },
+    "crSteps": {
+      "aria": "Tiến trình change request",
+      "clarify": "Làm rõ yêu cầu",
+      "impact": "Tìm vị trí cần sửa",
+      "propose": "Viết đề xuất cho từng vị trí",
+      "verify": "Kiểm tra nhất quán",
+      "review": "Chờ bạn duyệt",
+      "answered": "đã trả lời {count} câu",
+      "locations": "{count} vị trí"
+    },
     "crThread": {
       "busy": {
         "create": "Đang mở change request…",
@@ -4354,10 +4377,11 @@
         "decide": "Đang lưu lựa chọn của bạn…"
       },
       "approved": {
-        "step": "Thay đổi đã duyệt ({count} phần)",
+        "step": "Thay đổi đã duyệt ở bản xem trước",
         "label": "Thay đổi đã duyệt ở bản xem trước",
-        "intro": "Đúng các thay đổi bạn đã duyệt ở bản xem trước - không cần duyệt lại từng phần. Mở từng mục để xem chi tiết.",
-        "busy": "Đang chuẩn bị đúng các thay đổi đã duyệt…"
+        "busy": "Đang chuẩn bị đúng các thay đổi đã duyệt…",
+        "summary": "Bạn đã duyệt {total} thay đổi trong bản xem trước. <strong>{ready} phần đã duyệt sẵn</strong>, sẽ ghi vào tài liệu khi CR hoàn tất.",
+        "summaryFailing": "<bad>{count} phần cần sửa</bad> vì kiểm tra tự động chưa qua."
       },
       "batch": {
         "listAria": "Danh sách đề xuất",
@@ -4367,7 +4391,7 @@
         "ownAria": "Cần bạn xem riêng",
         "ownTitle": "Cần bạn xem riêng ({count})",
         "acceptAll": "Đồng ý tất cả ({count})",
-        "perRowHint": "Sửa lại một phần: bấm ▸",
+        "perRowHint": "Sửa lại một phần: bấm vào dòng của phần đó",
         "viewAllOnDocument": "Xem các thay đổi trên tài liệu",
         "acceptRow": "Đồng ý {title}",
         "rejectRow": "Bỏ {title}"
@@ -4428,7 +4452,14 @@
         "keep": "Giữ theo ý mình",
         "keepHint": "Giữ bản này thì tài liệu có cờ đỏ mới, và cờ đó chặn Gửi duyệt cho tới khi được xử lý.",
         "keptNote": "Bạn đã giữ theo ý mình - cờ đỏ còn lại sẽ chặn Gửi duyệt.",
-        "viewOnDocument": "Xem trên tài liệu"
+        "viewOnDocument": "Xem trên tài liệu",
+        "needsFix": "Cần sửa:",
+        "autoCheck": "Kiểm tra tự động: {reason}",
+        "aiFix": "AI sửa lại phần này",
+        "fixOther": "Gõ hướng sửa khác",
+        "dropPart": "Bỏ phần này",
+        "fixInstruction": "Sửa lại phần này cho đạt kiểm tra tự động: {reasons}",
+        "fixInstructionPlain": "Sửa lại phần này cho đạt kiểm tra tự động."
       },
       "dropped": {
         "summary": "Không sửa {count} phần (không liên quan hoặc bạn đã bỏ)",
@@ -4462,7 +4493,7 @@
       "openOwnAny": "Mở change request đang dở",
       "proposeStep": "③ Đề xuất sửa - đã chốt {settled}/{total}",
       "proposeLabel": "Đề xuất sửa",
-      "proposeHint": "Phần đã đạt kiểm tra đồng ý một lần bằng \"Đồng ý tất cả\"; bấm ▸ để xem, sửa lại hoặc bỏ từng phần. Chốt hết thì hệ thống tự kiểm tra.",
+      "proposeHint": "Phần đã đạt kiểm tra đồng ý một lần bằng \"Đồng ý tất cả\"; bấm vào từng dòng để xem, sửa lại hoặc bỏ phần đó. Chốt hết thì hệ thống tự kiểm tra.",
       "proposeNone": "AI thấy không phần nào cần sửa. Mở danh sách bên dưới để đưa lại phần nào bạn vẫn muốn sửa.",
       "manualStep": "④ Kiểm tra - cần bạn xử lý",
       "manualLabel": "Cần sửa",
@@ -4498,7 +4529,6 @@
         "atProposal": "① Lúc AI soạn",
         "current": "② Hiện tại ({who})",
         "yours": "③ Đề xuất của bạn",
-        "request": "Yêu cầu gốc: “{request}”",
         "redraft": "AI soạn lại trên nội dung hiện tại",
         "drop": "Bỏ yêu cầu",
         "redraftInstruction": "Áp yêu cầu gốc lên nội dung hiện tại, giữ nguyên phần {who} vừa sửa. Yêu cầu gốc: {request}. Nếu yêu cầu gốc đụng thẳng phần vừa sửa thì hỏi lại tôi, không tự chọn.",
@@ -4506,7 +4536,16 @@
         "titleTimed": "{title} đã được {who} sửa lúc {when}, sau khi AI soạn đề xuất cho bạn ({since}). Đề xuất của bạn chưa được ghi.",
         "legend": "Tô màu như Track Changes: gạch ngang = chữ bị bỏ, nền màu = chữ thêm vào (so với ①).",
         "question": "AI hỏi lại",
-        "answerOther": "Trả lời cách khác…"
+        "answerOther": "Trả lời cách khác…",
+        "notWritten": "Đề xuất của bạn chưa được ghi. Yêu cầu gốc: “{request}”.",
+        "askAgain": "AI hỏi lại: {question}",
+        "cardTitle": "{who} đã sửa {title}, sau khi AI soạn đề xuất cho bạn",
+        "cardTitleTimed": "{who} đã sửa {title} lúc {when}, sau khi AI soạn đề xuất ({since})",
+        "cardCurrent": "② {who} sửa",
+        "cardYours": "③ Của bạn",
+        "cardLegend": "Nền màu = chữ thêm vào so với ①.",
+        "cardDrop": "Bỏ yêu cầu này",
+        "request": "Yêu cầu gốc: “{request}”"
       },
       "conflictStep": "Có người vừa sửa cùng chỗ",
       "conflictLabel": "Chỗ bị người khác sửa trong lúc chờ",
@@ -4693,6 +4732,9 @@
       "paste": "+ Dán văn bản",
       "reading": "Đang đọc tài liệu…",
       "attach": "+ Đính kèm file",
+      "pasteLink": "Dán văn bản",
+      "attachLink": "Đính kèm file",
+      "asEvidence": "làm căn cứ, vẫn cần chọn đáp án",
       "fileAria": "Chọn file tài liệu bổ sung",
       "accept": ".docx, .pdf, .txt, .md hoặc ảnh (ảnh tốn 1 credit để AI đọc)",
       "assumptionsAria": "Giả định cần xác nhận",
@@ -4762,12 +4804,23 @@
       }
     },
     "clarify": {
-      "round": "Vòng {round}",
-      "unknown": "Chưa biết - AI sẽ giả định",
       "aria": "Trả lời câu hỏi làm rõ",
-      "need": "AI cần thêm thông tin trước khi tìm vị trí và viết nội dung (vòng {round}/{max}):",
-      "needConfirm": "Change request khác với nội dung đang có trong tài liệu - chọn cách xử lý trước khi đi tiếp (vòng {round}):",
-      "hint": "Chọn một gợi ý hoặc tự nhập câu trả lời. Câu chưa biết thì “Bỏ qua” - AI sẽ tự giả định và đánh dấu để người duyệt xác nhận."
+      "needChoose": "AI cần bạn chọn",
+      "questionOf": "Câu {i}/{n}",
+      "optionsAria": "Lựa chọn",
+      "other": "Khác...",
+      "otherAria": "Câu trả lời khác",
+      "otherPlaceholder": "Gõ câu trả lời của bạn",
+      "fromAttachedOption": "Lấy theo tài liệu vừa đính kèm",
+      "fromAttached": "Lấy theo tài liệu vừa đính kèm: {name}",
+      "attached": "Đã thêm:",
+      "removeAttached": "Gỡ tài liệu {name}",
+      "skip": "Bỏ qua",
+      "next": "Tiếp",
+      "submit": "Gửi trả lời",
+      "skipped": "Bỏ qua",
+      "keptBlank": "Giữ như cũ",
+      "afterNote": "Trả lời xong, AI tìm vị trí cần sửa rồi viết đề xuất. Câu nào bỏ qua, AI ghi giả định để người duyệt xác nhận."
     },
     "reasonDialog": {
       "reasonAria": "Lý do",
