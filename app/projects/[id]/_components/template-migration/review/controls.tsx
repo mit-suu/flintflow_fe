@@ -78,10 +78,17 @@ export function SelectionBar({ label, labelTitle, onClear, children, className }
 }
 
 /**
- * Nút trên thanh chọn. `ok` = nút trắng (duyệt / xếp, miễn phí), `ai` = nút tím kèm "tính credit". `onSpot` báo rê / focus vào nút để
- * nơi gọi làm nổi đúng các thẻ bị tác động.
+ * Nút trên thanh chọn. `ok` = nút trắng (duyệt / xếp, miễn phí), `ai` = nút tím kèm "tính credit", `plain` = nút chữ cho việc phụ.
+ * `onSpot` báo rê / focus vào nút để nơi gọi làm nổi đúng các thẻ bị tác động. `check = false` bỏ dấu ✓ của nút trắng (việc chính
+ * không phải duyệt); `spotHover` = rê / focus thì nút nền tím.
  */
-export function SelAction({ tone, cost, onClick, onSpot, title, disabled, children }: { tone: "ok" | "ai"; cost?: string; onClick: () => void; onSpot?: (on: boolean) => void; title?: string; disabled?: boolean; children: React.ReactNode }) {
+export function SelAction({ tone, cost, onClick, onSpot, title, disabled, check = true, spotHover = false, children }: { tone: "ok" | "ai" | "plain"; cost?: string; onClick: () => void; onSpot?: (on: boolean) => void; title?: string; disabled?: boolean; check?: boolean; spotHover?: boolean; children: React.ReactNode }) {
+  const look =
+    tone === "ok"
+      ? "bg-surface-container-lowest text-review-selbar hover:bg-surface-container-high"
+      : tone === "ai"
+        ? "bg-primary text-on-primary hover:bg-primary-hover"
+        : "bg-transparent text-on-primary hover:bg-on-primary/10";
   return (
     <button
       type="button"
@@ -92,9 +99,9 @@ export function SelAction({ tone, cost, onClick, onSpot, title, disabled, childr
       onMouseLeave={() => onSpot?.(false)}
       onFocus={() => onSpot?.(true)}
       onBlur={() => onSpot?.(false)}
-      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[9px] px-3 py-[7px] font-bold disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${tone === "ok" ? "bg-surface-container-lowest text-review-selbar hover:bg-surface-container-high" : "bg-primary text-on-primary hover:bg-primary-hover"}`}
+      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[9px] px-3 py-[7px] font-bold disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${look} ${spotHover ? "hover:!bg-primary hover:!text-on-primary focus-visible:!bg-primary focus-visible:!text-on-primary" : ""}`}
     >
-      {tone === "ok" && <Icon name="check" size={15} weight="bold" />}
+      {tone === "ok" && check && <Icon name="check" size={15} weight="bold" />}
       {children}
       {cost && (
         <span className="flex items-center gap-1.5 text-[11px] font-semibold text-on-primary/75">

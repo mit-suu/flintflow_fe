@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
-import type { CreditEstimate, StructurePreview as Preview } from "@/types/import";
-import StructureAbsorb, { StructureAbsorbLoading } from "./structure-absorb";
-import OutOfScopeNote from "./out-of-scope-note";
+import { useMemo } from "react";
+import type { CreditEstimate, MappingHeadingPatch, StructurePreview as Preview, TemplateProfile, TextSection } from "@/types/import";
+import { StructureAbsorbLoading } from "./structure-absorb";
 import ForeignProjectNotice from "./foreign-project-notice";
-import SectionLabels from "./section-labels";
-import type { MappingHeadingPatch } from "@/types/import";
+import DocTreePanel, { type PatchResult } from "./doc-tree-panel";
+import { buildDocTree, draftCounts } from "./doc-tree";
 
 /**
  * Màn đọc khung khi file còn đang tải / BE đang đọc khung — cùng khung với `StructurePreview` (tên file, tiêu đề, trang tài liệu
@@ -52,9 +52,11 @@ interface StructurePreviewProps {
   onStart: () => void;
   onDownloadGapReport: () => void;
   onPickAnother: () => void;
-  /** FLF-412: khối Giữ nội dung / Bỏ chữ theo mục (đặt trên bản đồ mục). */
-  textSections?: React.ReactNode;
-  /** FLF-456: ô ngôn ngữ tài liệu (chỉ hiện khi file chỉ còn khung) — đặt dưới khối Giữ / Bỏ chữ. */
+  /** Profile của file (heading_map: mục khớp, đoán, gợi ý) để dựng cây. */
+  profile?: TemplateProfile | null;
+  /** FLF-412: mục có chữ để Giữ / Bỏ chữ (khoá = block_id của heading). */
+  textSections?: TextSection[];
+  /** FLF-456: ô ngôn ngữ tài liệu (chỉ hiện khi file chỉ còn khung) - cạnh nút Chữ trong file. */
   skeletonLanguage?: React.ReactNode;
   /** FLF-412: đang lưu lựa chọn Bỏ chữ ⇒ chưa cho Bắt đầu (BE phải nhận lựa chọn trước khi viết lại file). */
   startBlocked?: boolean;
@@ -66,17 +68,25 @@ interface StructurePreviewProps {
   playKey?: string;
   /** FLF-458: file vừa tải lên lấy từ một project FlintFlow khác (I-1); `undefined` = không. */
   foreignProject?: { project_id: string; name: string | null } | null;
-  /** FLF-460: đổi nhãn mục (mục khớp, vào / ra Ngoài phạm vi); không truyền ⇒ không hiện khối đổi nhãn. */
-  onRelabel?: (patch: MappingHeadingPatch) => void;
+  /** Đổi nhãn cả lô heading (kéo vào nhóm, Move to…, Duyệt, Ngoài phạm vi); không truyền ⇒ cây chỉ xem. */
+  onPatch?: (headings: MappingHeadingPatch[]) => Promise<PatchResult>;
+  /** FLF-412: cả tập khoá Bỏ chữ; `false` khi lưu lỗi. */
+  onDropText?: (keys: string[]) => Promise<boolean>;
+  /** Vai trò không sửa được: cây chỉ xem, không có nút Bắt đầu. */
+  readOnly?: boolean;
 }
 
 /**
- * Màn đọc khung (business-flow §3.1.2) — kết quả Code đọc khung file **trước khi tốn credit**: câu tóm tắt, bản đồ mục theo thứ
- * tự trong file (Có / Còn trống / Ngoài phạm vi), báo cáo thiếu sót sơ bộ, một dòng credit + nút Bắt đầu. Không hỏi thêm gì:
- * cấu trúc đích đã chốt ở hộp Tạo dự án.
+ * Màn đọc khung (business-flow §3.1.2) - kết quả Code đọc khung file **trước khi tốn credit**: header (tên file, câu tóm tắt, số mục
+ * sẽ soạn, thẻ số liệu, credit + nút Bắt đầu), rồi cây "Your document" theo thứ tự file cạnh các nhóm FlintFlow nắm. Sửa mục khớp,
+ * duyệt mục đoán, Bỏ chữ và Ngoài phạm vi làm ngay trên cây; mọi thao tác ghi qua API, không tốn credit tới khi bấm Bắt đầu.
  */
-export default function StructurePreview({ fileName, preview, estimate, credits, busy = false, downloading = false, onStart, onDownloadGapReport, onPickAnother, footer, textSections, skeletonLanguage, startBlocked = false, unsureKind = false, playKey = "preview", foreignProject = null, onRelabel }: StructurePreviewProps) {
+export default function StructurePreview({ fileName, preview, estimate, credits, busy = false, downloading = false, onStart, onDownloadGapReport, onPickAnother, footer, profile = null, textSections, skeletonLanguage, startBlocked = false, unsureKind = false, playKey = "preview", foreignProject = null, onPatch, onDropText, readOnly = false }: StructurePreviewProps) {
   const t = useTranslations("workspace.import.preview");
+  const tt = useTranslations("workspace.import.tree");
+  const nodes = useMemo(() => buildDocTree(profile, preview, textSections ?? []), [profile, preview, textSections]);
+  const drafts = draftCounts(nodes);
+  const editable = !readOnly && !!onPatch && !!onDropText;
   const summary = preview?.summary ?? null;
   const counted = summary ? summary.present + summary.missing : 0;
   const balance = estimate ? (estimate.available_credits ?? credits) : credits;
@@ -90,59 +100,83 @@ export default function StructurePreview({ fileName, preview, estimate, credits,
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Đầu trang: tóm tắt bên trái; thẻ số liệu bên phải — cùng lưới với hai cột bên dưới nên thẳng hàng */}
-      <header className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-6 items-end">
-        <div className="flex flex-col gap-2 min-w-0 max-w-[680px]">
-          <p className="flex items-center gap-2 text-body min-w-0">
-            <span className="w-7 h-7 shrink-0 rounded-inner bg-primary-soft text-primary flex items-center justify-center">
+      {/* Header: tên file + tóm tắt bên trái; thẻ số liệu, credit và nút Bắt đầu bên phải (thay thanh credit dính đáy) */}
+      <header className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="flex min-w-0 max-w-[680px] flex-col gap-2">
+          <p className="flex min-w-0 items-center gap-2 text-body">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-inner bg-primary-soft text-primary">
               <Icon name="file" size={15} />
             </span>
             <span className="truncate font-medium text-on-surface" title={fileName}>
               {fileName}
             </span>
-            <button type="button" onClick={onPickAnother} disabled={busy} className="shrink-0 text-caption font-bold text-primary hover:underline cursor-pointer disabled:opacity-50">
-              {t("pickAnother")}
-            </button>
           </p>
           <h2 className="text-title font-bold text-on-surface">{summary ? t(summary.missing === 0 ? `summary.${summary.kind}Full` : `summary.${summary.kind}`, { present: summary.present, total: counted }) : t("summary.legacy")}</h2>
-          {/* FLF-411 U1-1: file chưa có mục nào viết ⇒ không có phần nào để "đọc" — câu riêng, không hứa đọc phần đã có / bản gốc 0.1.
-              FLF-463: nhãn "Khung mẫu" chỉ là nhãn tóm tắt — còn mục đã viết thì FlintFlow vẫn đọc mục đó như SRS đã viết */}
+          {/* FLF-411 U1-1: file chưa có mục nào viết ⇒ không có phần nào để "đọc" - câu riêng, không hứa đọc phần đã có / bản gốc 0.1.
+              FLF-463: nhãn "Khung mẫu" chỉ là nhãn tóm tắt - còn mục đã viết thì FlintFlow vẫn đọc mục đó như SRS đã viết */}
           {preview && summary && (
-            <p className="text-body text-on-surface-variant leading-relaxed">
+            <p className="text-body leading-relaxed text-on-surface-variant">
               {t(summary.present === 0 && preview.resolved_mode !== 1 ? `next.mode${preview.resolved_mode}Template` : `next.mode${preview.resolved_mode}`, { missing: summary.missing })}
             </p>
           )}
+          {preview && drafts.total > 0 && <p className="text-body text-on-surface-variant">{tt("redraft", drafts)}</p>}
         </div>
-        {preview && summary && (
-          <div className="flex flex-col gap-3 rounded-card bg-surface-container p-4">
-            <div className="flex items-baseline justify-between gap-3">
-              <p className="flex items-baseline gap-2 min-w-0">
-                <span className="text-metric font-bold text-on-surface tabular-nums">
+        <div className="flex flex-col gap-3">
+          {preview && summary && (
+            <div className="flex flex-col gap-3 rounded-card bg-surface-container p-4">
+              <p className="flex min-w-0 items-baseline gap-2">
+                <span className="text-metric font-bold tabular-nums text-on-surface">
                   {summary.present}
                   <span className="text-on-surface-muted">/{counted}</span>
                 </span>
                 <span className="text-body text-on-surface-variant">{t("stats.withContent")}</span>
               </p>
+              {/* Thanh chia: có nội dung · còn trống · ngoài phạm vi */}
+              <span aria-hidden className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-surface-container-high">
+                {summary.present > 0 && <span className="h-full bg-success" style={{ flexGrow: summary.present }} />}
+                {summary.missing > 0 && <span className="h-full bg-accent-gold" style={{ flexGrow: summary.missing }} />}
+                {summary.out_of_scope > 0 && <span className="h-full bg-on-surface/20" style={{ flexGrow: summary.out_of_scope }} />}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {stats.map((st) => (
+                  <span key={st.key} className={`inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-caption font-semibold ${st.className}`}>
+                    <Icon name={st.icon} size={12} />
+                    {t(`stats.${st.key}`, { count: st.count })}
+                  </span>
+                ))}
+                <Button size="sm" variant="ghost" icon="export" onClick={onDownloadGapReport} loading={downloading} className="ml-auto">
+                  {t("gapReport")}
+                </Button>
+              </div>
             </div>
-            {/* Thanh chia: có nội dung · còn trống · ngoài phạm vi */}
-            <span aria-hidden className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-surface-container-high">
-              {summary.present > 0 && <span className="h-full bg-success" style={{ flexGrow: summary.present }} />}
-              {summary.missing > 0 && <span className="h-full bg-accent-gold" style={{ flexGrow: summary.missing }} />}
-              {summary.out_of_scope > 0 && <span className="h-full bg-on-surface/20" style={{ flexGrow: summary.out_of_scope }} />}
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
-              {stats.map((st) => (
-                <span key={st.key} className={`inline-flex items-center gap-1.5 rounded-full px-2.5 h-7 text-caption font-semibold ${st.className}`}>
-                  <Icon name={st.icon} size={12} />
-                  {t(`stats.${st.key}`, { count: st.count })}
-                </span>
-              ))}
-              <Button size="sm" variant="ghost" icon="export" onClick={onDownloadGapReport} loading={downloading} className="ml-auto">
-                {t("gapReport")}
+          )}
+          {!readOnly && (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Button variant="ghost" onClick={onPickAnother} disabled={busy}>
+                {t("pickAnother")}
+              </Button>
+              <Button onClick={onStart} disabled={short || startBlocked} loading={busy} iconRight="arrow-right">
+                {busy ? t("starting") : estimate && estimate.ai_calls > 0 ? tt("startWith", { credits: estimate.credits }) : t("start")}
               </Button>
             </div>
-          </div>
-        )}
+          )}
+          {!readOnly && (
+            <p className="text-right text-caption text-on-surface-muted" role={short ? "alert" : undefined}>
+              {estimate ? (estimate.ai_calls === 0 ? t("credit.none") : t.rich("credit.estimate", { credits: estimate.credits, strong: (c) => <strong className="text-on-surface">{c}</strong> })) : t("credit.unknown")}
+              {!!estimate?.reference_documents && <> · {t("credit.referenceNote", { count: estimate.reference_documents, credits: estimate.reference_credits ?? 0 })}</>}
+              {balance !== null && <> · {t("credit.balance", { balance })}</>}
+              {short && (
+                <>
+                  {" "}
+                  <span className="text-accent-gold-text">{t("credit.short")}</span>{" "}
+                  <Link href="/home/billing" className="font-bold text-primary underline">
+                    {t("credit.topUp")}
+                  </Link>
+                </>
+              )}
+            </p>
+          )}
+        </div>
       </header>
 
       {foreignProject && <ForeignProjectNotice name={foreignProject.name} />}
@@ -154,45 +188,17 @@ export default function StructurePreview({ fileName, preview, estimate, credits,
         </p>
       )}
 
-      {textSections}
-
-      {skeletonLanguage}
-
-      {preview && <StructureAbsorb sections={preview.sections} playKey={playKey} />}
-
-      {preview && <OutOfScopeNote sections={preview.sections} />}
-
-      {preview && onRelabel && <SectionLabels sections={preview.sections} busy={busy || startBlocked} onRelabel={onRelabel} />}
-
-      {/* Thanh hành động dính đáy vùng cuộn: credit + Bắt đầu luôn trong tầm mắt, không phải cuộn xuống tìm */}
-      <div className="sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-card bg-surface-container-lowest/95 backdrop-blur px-4 py-3 shadow-[0_10px_32px_-10px_rgba(30,25,60,0.28)]">
-        <span className="w-9 h-9 shrink-0 rounded-control bg-primary-soft text-primary flex items-center justify-center">
-          <Icon name="savings" size={18} />
-        </span>
-        <p className="flex-1 min-w-[220px] text-body text-on-surface" role={short ? "alert" : undefined}>
-          {estimate
-            ? estimate.ai_calls === 0
-              ? t("credit.none")
-              : t.rich("credit.estimate", { credits: estimate.credits, strong: (c) => <strong>{c}</strong> })
-            : t("credit.unknown")}
-          {!!estimate?.reference_documents && (
-            <span className="text-on-surface-muted"> · {t("credit.referenceNote", { count: estimate.reference_documents, credits: estimate.reference_credits ?? 0 })}</span>
-          )}
-          {balance !== null && <span className="text-on-surface-muted"> · {t("credit.balance", { balance })}</span>}
-          {short && (
-            <>
-              {" "}
-              <span className="text-accent-gold-text">{t("credit.short")}</span>{" "}
-              <Link href="/home/billing" className="font-bold text-primary underline">
-                {t("credit.topUp")}
-              </Link>
-            </>
-          )}
-        </p>
-        <Button onClick={onStart} disabled={short || startBlocked} loading={busy} iconRight="arrow-right">
-          {busy ? t("starting") : t("start")}
-        </Button>
-      </div>
+      {preview && (
+        <DocTreePanel
+          nodes={nodes}
+          playKey={playKey}
+          readOnly={!editable}
+          busy={busy || startBlocked}
+          onPatch={onPatch ?? (async () => ({ ok: false }))}
+          onDropText={onDropText ?? (async () => false)}
+          skeletonLanguage={skeletonLanguage}
+        />
+      )}
 
       {footer}
     </div>

@@ -21,7 +21,6 @@ import { useImportSource } from "../../hooks/mode1/useImportSource";
 import { useMode1Project } from "../../hooks/mode1/useMode1Project";
 import ImportProgress from "./import-progress";
 import StructurePreview, { StructureReading } from "./structure-preview";
-import TextSections from "./text-sections";
 import SkeletonLanguage from "./skeleton-language";
 import StructureChangeNotice from "../mode1/structure-change-notice";
 import CreationProgress from "./creation-progress";
@@ -227,8 +226,10 @@ export default function ImportWorkspace({ projectId, onProjectChanged, pollMs }:
           foreignProject={doc.foreign_project ?? null}
           playKey={doc.id}
           startBlocked={imp.busy === "drop" || imp.busy === "relabel" || imp.busy === "language"}
-          onRelabel={(patch) => void imp.relabel(patch)}
-          textSections={<TextSections sections={imp.data?.text_sections ?? []} busy={imp.busy === "drop" || imp.busy === "start"} onChange={(keys) => void imp.setDropText(keys)} />}
+          profile={imp.data?.profile ?? null}
+          textSections={imp.data?.text_sections ?? undefined}
+          onPatch={imp.relabelMany}
+          onDropText={imp.setDropText}
           skeletonLanguage={<SkeletonLanguage state={imp.data?.skeleton_language ?? null} busy={imp.busy === "drop" || imp.busy === "language" || imp.busy === "start"} onChange={(language) => void imp.setSkeletonLanguage(language)} />}
         />
       );
