@@ -89,7 +89,10 @@
         "verification": "Verification",
         "business_rules": "Business rules",
         "messages": "Messages",
-        "functional_requirements": "Functional requirements"
+        "functional_requirements": "Functional requirements",
+        "distribution": "Distribution",
+        "constraints": "Design constraints",
+        "standards": "Standards compliance"
       }
     },
     "billingData": {
@@ -3461,22 +3464,6 @@
       },
       "preview": {
         "pickAnother": "Choose another file",
-        "drop": {
-          "title": "Content in the file",
-          "hint": "Took this file from another project without deleting the old text? Choose Drop text for that section: FlintFlow keeps only the section name and layout, then drafts it again for your project.",
-          "keep": "Keep content",
-          "drop": "Drop text",
-          "keepInfoLabel": "About Keep content",
-          "keepInfo": "The text in this section belongs to your project. FlintFlow reads it as project data.",
-          "dropInfoLabel": "About Drop text",
-          "dropInfo": "The text in this section belongs to the template (for example, old project content that was never deleted). FlintFlow keeps only the section name, table column headers and guidance text; sub-sections for functions, use cases and screens are dropped too. The section is drafted again for your project.",
-          "dropAll": "Drop all",
-          "keepAll": "Keep all",
-          "dropAllInfoLabel": "About Drop all",
-          "dropAllInfo": "Use this when the file is a template taken from another project and the old content was never deleted. Only the layout is kept and every section is drafted again.",
-          "keepAllInfo": "Set every section back to Keep content: FlintFlow reads all text in the file as project data.",
-          "choiceLabel": "Keep or drop the text of {title}"
-        },
         "summary": {
           "written": "Written SRS · {present}/{total} sections have content",
           "template": "Template outline · {present}/{total} sections have content",
@@ -3652,31 +3639,6 @@
         "fileDuplicate": "{name}: {message}",
         "dismiss": "Dismiss"
       },
-      "relabel": {
-        "title": "Section labels",
-        "hint": "FlintFlow matches each section of your file to the standard template. Uncertain matches are marked so you can check them; you can change the match or move a section in or out of Out of scope. Changes here cost no credit and call no AI.",
-        "featuredLabel": "Sections to review or relabelled",
-        "uncertain": "Not sure",
-        "needsReview": "Needs review",
-        "guess": "Could it be {title}?",
-        "scope": {
-          "out_of_scope": "You set it to Out of scope",
-          "in_scope": "You set it to In scope"
-        },
-        "matchLabel": "Matches",
-        "matchAria": "Change the match of {title}",
-        "matchKeep": "Keep as is",
-        "ownSection": "Own section of the file",
-        "moveOut": "Move to Out of scope",
-        "moveIn": "Move into scope",
-        "resetScope": "Let the system decide",
-        "others": "Relabel other sections ({count})"
-      },
-      "outOfScope": {
-        "title": "Out of scope",
-        "hint": "{count, plural, one {This section is} other {These sections are}} not part of a software requirements specification under ISO/IEC/IEEE 29148 (for example a cost estimate). FlintFlow keeps the text as is: it does not draft it, check it or count it toward readiness. To change the text in a section, ask in the chat.",
-        "listLabel": "Out-of-scope sections"
-      },
       "skeletonLanguage": {
         "title": "Document language",
         "hint": "No section keeps its content, only the outline. Choose the language of your document. If it differs from the file, the headings, table column headers and guidance text are translated once when you press Start; the translation is included in the credits below.",
@@ -3709,14 +3671,86 @@
           "common": "Common requirements & glossary",
           "verbatim": "Kept as written"
         },
-        "binCount": "{count} sections",
-        "binMissing": "{count} sections · empty - will be drafted",
-        "binVerbatim": "{count} sections of your own",
+        "binCount": "{count, plural, one {# section} other {# sections}}",
+        "binMissing": "{count, plural, one {# section} other {# sections}} · empty - will be drafted",
+        "binVerbatim": "{count, plural, one {# section} other {# sections}} of your own",
         "binEmpty": "Not in the file - will be drafted",
         "reading": "Reading the document structure",
         "readingTitle": "Reading the document structure…",
         "readingHint": "FlintFlow reads the outline of your file to see which sections are there - no credits used yet.",
         "readingBin": "Reading…"
+      },
+      "tree": {
+        "title": "Your document",
+        "sections": "{count, plural, one {# section} other {# sections}}",
+        "onlyNeedsLook": "Only needs a look",
+        "search": "Find a section",
+        "textInFile": "Text in file",
+        "keepAll": "Keep all",
+        "dropAll": "Drop all",
+        "guesses": "{count, plural, one {# guess} other {# guesses}}",
+        "unsure": "{count} not sure",
+        "approveAll": "Approve all",
+        "legendGuess": "Guess",
+        "legendNone": "Can't tell",
+        "legendText": "Drag them to the right group, or tick to approve or drop text.",
+        "hide": "Hide",
+        "selectAll": "Select all",
+        "selectAllCount": "{count, plural, one {# section} other {# sections}}",
+        "selectAllShown": "{count} shown",
+        "select": "Select {title}",
+        "srGuess": "(guess)",
+        "srNone": "(not sure)",
+        "empty": "Nothing left to check.",
+        "tip": {
+          "guess": "FlintFlow guessed this one. Drag it to a group to change it, or tick it and press Approve.",
+          "none": "FlintFlow can't tell what this section holds. Drag it to a group on the right.",
+          "oos": "Out of scope, kept as is.",
+          "ok": "Drag onto a group on the right to change it.",
+          "chapter": "Dragging or ticking a chapter takes all {count} sections under it.",
+          "added": "Not in your file. Written by FlintFlow after Start."
+        },
+        "tag": {
+          "empty": "empty",
+          "oos": "out of scope",
+          "dropped": "text dropped",
+          "new": "new"
+        },
+        "selected": "{count} selected",
+        "action": {
+          "approve": "Approve {count}",
+          "move": "Move to…",
+          "drop": "Drop text",
+          "keep": "Keep text",
+          "oos": "Out of scope",
+          "inScope": "Back in scope"
+        },
+        "move": {
+          "titleOne": "What does “{title}” hold?",
+          "titleMany": "Move {count} sections to…",
+          "search": "Find a kind of content",
+          "suggestions": "Suggestions",
+          "notRead": "Not read"
+        },
+        "target": {
+          "oos": "Out of scope",
+          "oosHint": "not part of an SRS, kept as is",
+          "unmapped": "Kept as is, not read",
+          "unmappedHint": "heading stays, text not read"
+        },
+        "kindsTitle": "Drop on the exact part",
+        "toast": {
+          "moved": "Moved {moved} of {total} to {bin}.",
+          "stayed": "{count, plural, one {{names} stays: it does not belong here.} other {{names} stay: they do not belong here.}}",
+          "undo": "Undo",
+          "overlap": "{a} and {b} would print the same content twice. Keep only one of them.",
+          "failed": "Couldn't save the change.",
+          "retry": "Try again",
+          "close": "Close"
+        },
+        "redraft": "{total, plural, one {# section} other {# sections}} will be drafted ({empty} empty, {dropped} text dropped, {added} added).",
+        "startWith": "Start · {credits} credits",
+        "untitled": "Untitled section"
       }
     },
     "srsAttachment": {

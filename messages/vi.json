@@ -89,7 +89,10 @@
         "verification": "Kiểm chứng",
         "business_rules": "Quy tắc nghiệp vụ",
         "messages": "Thông báo",
-        "functional_requirements": "Yêu cầu chức năng"
+        "functional_requirements": "Yêu cầu chức năng",
+        "distribution": "Phân tán",
+        "constraints": "Ràng buộc thiết kế",
+        "standards": "Tuân thủ tiêu chuẩn"
       }
     },
     "billingData": {
@@ -3461,22 +3464,6 @@
       },
       "preview": {
         "pickAnother": "Chọn file khác",
-        "drop": {
-          "title": "Nội dung trong file",
-          "hint": "File lấy từ dự án khác mà chưa xoá chữ cũ? Chọn Bỏ chữ cho mục đó: FlintFlow chỉ giữ tên mục và bố cục rồi soạn lại cho dự án của bạn.",
-          "keep": "Giữ nội dung",
-          "drop": "Bỏ chữ",
-          "keepInfoLabel": "Giải thích Giữ nội dung",
-          "keepInfo": "Chữ trong mục này là của dự án bạn. FlintFlow đọc thành dữ liệu của dự án.",
-          "dropInfoLabel": "Giải thích Bỏ chữ",
-          "dropInfo": "Chữ trong mục này là của mẫu (ví dụ, nội dung dự án cũ chưa xoá). FlintFlow chỉ giữ tên mục, tiêu đề cột bảng và chữ hướng dẫn; mục con theo chức năng, use case, màn hình cũng bị bỏ. Mục được soạn lại cho dự án của bạn.",
-          "dropAll": "Bỏ tất cả",
-          "keepAll": "Giữ tất cả",
-          "dropAllInfoLabel": "Giải thích Bỏ tất cả",
-          "dropAllInfo": "Dùng khi file là mẫu lấy từ dự án khác và chưa xoá nội dung cũ. Chỉ giữ bố cục, mọi mục được soạn lại.",
-          "keepAllInfo": "Đưa mọi mục về Giữ nội dung: FlintFlow đọc toàn bộ chữ trong file thành dữ liệu của dự án.",
-          "choiceLabel": "Giữ hay bỏ chữ của mục {title}"
-        },
         "summary": {
           "written": "SRS đã viết · {present}/{total} mục có nội dung",
           "template": "Khung mẫu · {present}/{total} mục có nội dung",
@@ -3652,31 +3639,6 @@
         "fileDuplicate": "{name}: {message}",
         "dismiss": "Đóng"
       },
-      "relabel": {
-        "title": "Nhãn từng mục",
-        "hint": "FlintFlow khớp mỗi mục của file với mẫu chuẩn. Mục khớp chưa chắc được đánh dấu để bạn xem lại; bạn có thể đổi mục khớp hoặc đưa mục vào / ra Ngoài phạm vi. Đổi ở đây không tốn credit và không gọi AI.",
-        "featuredLabel": "Các mục cần xem hoặc đã đổi nhãn",
-        "uncertain": "Chưa chắc",
-        "needsReview": "Cần xem",
-        "guess": "Có thể là {title}?",
-        "scope": {
-          "out_of_scope": "Bạn đặt là Ngoài phạm vi",
-          "in_scope": "Bạn đặt là Trong phạm vi"
-        },
-        "matchLabel": "Khớp với",
-        "matchAria": "Đổi mục khớp của {title}",
-        "matchKeep": "Giữ nguyên",
-        "ownSection": "Mục riêng của file",
-        "moveOut": "Đưa ra Ngoài phạm vi",
-        "moveIn": "Đưa vào phạm vi",
-        "resetScope": "Để hệ thống tự phân loại",
-        "others": "Đổi nhãn các mục khác ({count})"
-      },
-      "outOfScope": {
-        "title": "Ngoài phạm vi",
-        "hint": "{count, plural, one {Mục này không thuộc} other {Các mục này không thuộc}} tài liệu đặc tả yêu cầu phần mềm theo ISO/IEC/IEEE 29148 (ví dụ dự toán chi phí). FlintFlow giữ nguyên chữ, không soạn, không kiểm tra và không tính vào mức sẵn sàng. Muốn sửa chữ trong mục, bạn nhắn yêu cầu trong chat.",
-        "listLabel": "Các mục ngoài phạm vi"
-      },
       "skeletonLanguage": {
         "title": "Ngôn ngữ tài liệu",
         "hint": "Không mục nào giữ nội dung, file chỉ còn khung. Chọn ngôn ngữ cho tài liệu của bạn. Nếu khác ngôn ngữ của file, tiêu đề mục, tiêu đề cột bảng và chữ hướng dẫn được dịch một lần khi bạn bấm Bắt đầu; phần dịch đã nằm trong số credit bên dưới.",
@@ -3717,6 +3679,78 @@
         "readingTitle": "Đang đọc khung tài liệu…",
         "readingHint": "FlintFlow đọc mục lục của file để biết mục nào đã có - chưa tốn credit.",
         "readingBin": "Đang đọc…"
+      },
+      "tree": {
+        "title": "Tài liệu của bạn",
+        "sections": "{count} mục",
+        "onlyNeedsLook": "Chỉ mục cần xem",
+        "search": "Tìm mục",
+        "textInFile": "Chữ trong file",
+        "keepAll": "Giữ hết",
+        "dropAll": "Bỏ hết",
+        "guesses": "{count} mục đoán",
+        "unsure": "{count} chưa rõ",
+        "approveAll": "Duyệt hết",
+        "legendGuess": "Đoán",
+        "legendNone": "Chưa rõ",
+        "legendText": "Kéo vào đúng nhóm bên phải, hoặc tích để duyệt hay bỏ chữ.",
+        "hide": "Ẩn",
+        "selectAll": "Chọn tất cả",
+        "selectAllCount": "{count} mục",
+        "selectAllShown": "{count} mục đang hiện",
+        "select": "Chọn {title}",
+        "srGuess": "(đoán)",
+        "srNone": "(chưa rõ)",
+        "empty": "Không còn mục nào cần xem.",
+        "tip": {
+          "guess": "FlintFlow đoán mục này. Kéo vào nhóm khác để đổi, hoặc tích rồi bấm Duyệt.",
+          "none": "FlintFlow chưa rõ mục này chứa gì. Kéo vào một nhóm bên phải.",
+          "oos": "Ngoài phạm vi, giữ nguyên.",
+          "ok": "Kéo vào một nhóm bên phải để đổi.",
+          "chapter": "Kéo hoặc tích chương là áp cho cả {count} mục bên dưới.",
+          "added": "File không có mục này. FlintFlow soạn sau khi bấm Bắt đầu."
+        },
+        "tag": {
+          "empty": "trống",
+          "oos": "ngoài phạm vi",
+          "dropped": "đã bỏ chữ",
+          "new": "mới"
+        },
+        "selected": "Đã chọn {count}",
+        "action": {
+          "approve": "Duyệt {count}",
+          "move": "Chuyển tới…",
+          "drop": "Bỏ chữ",
+          "keep": "Giữ chữ",
+          "oos": "Ngoài phạm vi",
+          "inScope": "Đưa vào phạm vi"
+        },
+        "move": {
+          "titleOne": "“{title}” chứa nội dung gì?",
+          "titleMany": "Chuyển {count} mục tới…",
+          "search": "Tìm loại nội dung",
+          "suggestions": "Gợi ý",
+          "notRead": "Không đọc"
+        },
+        "target": {
+          "oos": "Ngoài phạm vi",
+          "oosHint": "không thuộc SRS, giữ nguyên",
+          "unmapped": "Giữ nguyên, không đọc",
+          "unmappedHint": "giữ heading, không đọc chữ"
+        },
+        "kindsTitle": "Thả vào đúng phần",
+        "toast": {
+          "moved": "Đã chuyển {moved}/{total} mục vào {bin}.",
+          "stayed": "{count, plural, other {{names} ở lại vì không thuộc nhóm này.}}",
+          "undo": "Hoàn tác",
+          "overlap": "{a} và {b} sẽ in cùng một nội dung hai lần. Chỉ giữ một bên.",
+          "failed": "Chưa lưu được thay đổi.",
+          "retry": "Thử lại",
+          "close": "Đóng"
+        },
+        "redraft": "{total} mục sẽ được soạn ({empty} trống, {dropped} đã bỏ chữ, {added} thêm mới).",
+        "startWith": "Bắt đầu · {credits} credit",
+        "untitled": "Mục riêng"
       }
     },
     "srsAttachment": {

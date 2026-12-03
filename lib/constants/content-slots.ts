@@ -30,7 +30,13 @@ export const CONTENT_SLOTS: readonly ContentSlot[] = Object.freeze([
   { id: "slot:references", parents: [] },
   { id: "slot:apportioning", parents: [] },
   { id: "slot:verification", parents: [] },
+  { id: "slot:distribution", parents: [] },
+  { id: "slot:constraints", parents: ["fixed:4.2.4"] },
+  { id: "slot:standards", parents: ["fixed:5.4"] },
 ] as const);
+
+/** Ô có dữ liệu riêng: mục cha không in phần này nên cùng có heading vẫn không in hai lần (như BE `OWN_DATA_SLOTS`). */
+const OWN_DATA_SLOTS: ReadonlySet<string> = new Set(["slot:constraints"]);
 
 export const isContentSlot = (id: string): boolean => CONTENT_SLOTS.some((s) => s.id === id);
 export const slotKey = (id: string): string => id.slice("slot:".length);
@@ -38,5 +44,5 @@ export const slotKey = (id: string): string => id.slice("slot:".length);
 /** Cặp (mục cha, slot) cùng được chọn ⇒ nội dung in hai lần (BE từ chối `IMPORT_INVALID_STATE`). */
 export const slotOverlaps = (sectionIds: Iterable<string>): [string, string][] => {
   const used = new Set(sectionIds);
-  return CONTENT_SLOTS.flatMap((s) => (used.has(s.id) ? s.parents.filter((p) => used.has(p)).map((p): [string, string] => [p, s.id]) : []));
+  return CONTENT_SLOTS.flatMap((s) => (used.has(s.id) && !OWN_DATA_SLOTS.has(s.id) ? s.parents.filter((p) => used.has(p)).map((p): [string, string] => [p, s.id]) : []));
 };

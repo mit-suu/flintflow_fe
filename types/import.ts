@@ -165,6 +165,15 @@ export interface HeadingMapEntry {
   guidance_blocks?: string[];
   /** FLF-362: nhãn số Word tự đánh của heading ("2.1.", "II.") — không nằm trong `heading_text`; hiển thị = nhãn + tiêu đề. */
   number_label?: string;
+  /** Gợi ý mục thay thế của heading đang đoán (tối đa 3, điểm giảm dần) - "Suggestions" của Move to… ở màn đọc khung. */
+  alternatives?: HeadingAlternative[];
+}
+
+/** Một gợi ý mục thay thế cho heading (`matched_title` = tên chuẩn của mục khớp với chữ heading). */
+export interface HeadingAlternative {
+  section_id: string;
+  score: number;
+  matched_title: string;
 }
 
 /** Nhãn họ mẫu của tài liệu upload (FLF-363) — tính sau khi khớp, chỉ để báo cáo. */
@@ -423,7 +432,11 @@ export interface StructurePreview {
     uncertain?: boolean;
     matched_title?: string;
     scope_label?: "out_of_scope" | "in_scope";
+    /** Mục chuẩn file không có (không `block_id`): heading của file mà mục đứng ngay sau; `null` = đầu tài liệu; thiếu (bản cũ) = cuối. */
+    after_block_id?: string | null;
   }[];
+  /** Mọi heading của file theo thứ tự (cây "Your document"); bản sơ bộ cũ không có. */
+  headings?: { block_id: string; title: string; level: number; number_label?: string; section_id: string }[];
   resolved_mode: 1 | 3 | 4;
   intent: "fixed" | "free";
   computed_at: string;

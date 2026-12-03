@@ -11,12 +11,14 @@ const preview: Preview = {
   intent: "fixed",
   computed_at: "2026-11-08T00:00:00.000Z",
   sections: [
-    { section_id: "fixed:1", title: "1 Overview", status: "present", order: 0 },
-    { section_id: "fixed:2.3", title: "2.3 Business rules", status: "missing", order: 1 },
-    { section_id: "fixed:2.2", title: "2.2 Use cases", status: "present", order: 2 },
-    { section_id: "custom:CS01", title: "Budget", status: "out_of_scope", order: 3 },
+    { section_id: "fixed:1", title: "1 Overview", status: "present", order: 0, block_id: "b1" },
+    { section_id: "fixed:2.3", title: "2.3 Business rules", status: "missing", order: 1, block_id: "b2" },
+    { section_id: "fixed:2.2", title: "2.2 Use cases", status: "present", order: 2, block_id: "b3" },
+    { section_id: "custom:CS01", title: "Budget", status: "out_of_scope", order: 3, block_id: "b4" },
   ],
 };
+/** Các dòng của cây "Tài liệu của bạn" theo thứ tự hiện. */
+const treeRows = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>("[data-row]")];
 const estimate = (credits: number, available: number | null): CreditEstimate => ({ text_batches: 3, diagram_images: 1, ai_calls: 4, credits, available_credits: available });
 const handlers = () => ({ onStart: vi.fn(), onDownloadGapReport: vi.fn(), onPickAnother: vi.fn() });
 
@@ -24,16 +26,18 @@ describe("StructurePreview - màn đọc khung (business-flow §3.1.2)", () => {
   // Đã xem hiệu ứng cắt mục ⇒ vào thẳng trạng thái đã lắng (nhãn trạng thái + mục còn trống hiện đủ)
   beforeEach(() => localStorage.setItem("ff:absorb-seen:preview", "1"));
 
-  it("tóm tắt, bản đồ mục theo thứ tự file kèm trạng thái chữ (không chỉ màu), mục ngoài phạm vi có ghi chú; 1 dòng credit + Bắt đầu", () => {
+  it("tóm tắt, cây mục theo thứ tự file kèm nhãn chữ (không chỉ màu), mục ngoài phạm vi có nhãn; credit + Bắt đầu ở header", () => {
     const h = handlers();
-    renderWithIntl(<StructurePreview fileName="SRS.docx" preview={preview} estimate={estimate(12, 100)} credits={100} {...h} />);
+    const { container } = renderWithIntl(<StructurePreview fileName="SRS.docx" preview={preview} estimate={estimate(12, 100)} credits={100} {...h} />);
     expect(screen.getByRole("heading", { name: "SRS đã viết · 2/3 mục có nội dung" })).toBeInTheDocument();
     expect(screen.getByText(/Còn 1 mục trống/)).toBeInTheDocument();
-    const rows = screen.getAllByRole("listitem").map((li) => li.textContent);
+    const rows = treeRows(container).map((r) => r.textContent);
     expect(rows[0]).toContain("1 Overview");
     expect(rows[1]).toContain("2.3 Business rules");
-    expect(rows[1]).toContain("Còn trống");
-    expect(rows[3]).toContain("Ngoài phạm vi");
+    expect(rows[1]).toContain("trống");
+    expect(rows[3]).toContain("Budget");
+    expect(rows[3]).toContain("ngoài phạm vi");
+    expect(screen.getByRole("button", { name: /Bắt đầu · 12 credit/ })).toBeInTheDocument();
     expect(screen.getByText(/~/)).toHaveTextContent("Dự kiến ~12 credit");
     expect(screen.getByText(/bạn còn 100/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Bắt đầu/ }));
@@ -44,36 +48,29 @@ describe("StructurePreview - màn đọc khung (business-flow §3.1.2)", () => {
     expect(h.onPickAnother).toHaveBeenCalled();
   });
 
-  it("FLF-455: có mục Ngoài phạm vi ⇒ khối riêng nêu tên mục và nói rõ giữ nguyên; không có mục nào ⇒ không hiện khối", () => {
+  it("FLF-455: mục Ngoài phạm vi nằm đúng chỗ trong cây, nhãn chữ + tooltip nói giữ nguyên; không có khối riêng, không FPT / gạch dài", () => {
     const { container, unmount } = renderWithIntl(<StructurePreview fileName="SRS.docx" preview={preview} estimate={null} credits={10} {...handlers()} />);
-    const note = screen.getByRole("region", { name: "Ngoài phạm vi" });
-    expect(note).toHaveTextContent("ISO/IEC/IEEE 29148");
-    expect(note).toHaveTextContent("giữ nguyên chữ, không soạn, không kiểm tra");
-    expect(screen.getByRole("list", { name: "Các mục ngoài phạm vi" })).toHaveTextContent("Budget");
+    const oos = treeRows(container).find((r) => r.textContent?.includes("Budget"))!;
+    expect(oos).toHaveTextContent("ngoài phạm vi");
+    expect(oos.getAttribute("title")).toContain("Ngoài phạm vi, giữ nguyên");
     expect(container.textContent).not.toMatch(/FPT|—/);
     unmount();
-    const none: Preview = { ...preview, summary: { ...preview.summary, out_of_scope: 0 }, sections: preview.sections.filter((s) => s.status !== "out_of_scope") };
-    renderWithIntl(<StructurePreview fileName="SRS.docx" preview={none} estimate={null} credits={10} {...handlers()} />);
-    expect(screen.queryByRole("region", { name: "Ngoài phạm vi" })).not.toBeInTheDocument();
-  });
-
-  it("FLF-455: khối Ngoài phạm vi bản tiếng Anh không lẫn chữ Việt", () => {
     const en = renderWithIntl(<StructurePreview fileName="SRS.docx" preview={preview} estimate={null} credits={10} {...handlers()} />, "en");
-    expect(screen.getByRole("region", { name: "Out of scope" })).toHaveTextContent("ISO/IEC/IEEE 29148");
+    expect(treeRows(en.container)[3]).toHaveTextContent("out of scope");
     expect(vietnameseLeftovers(en.container)).toEqual([]);
   });
 
-  it("P09 (#15): mục có trích đoạn ⇒ hiện chữ FlintFlow đọc được (không phải thanh xám); mục còn trống không có chữ", () => {
+  it("P09 (#15): mục có trích đoạn ⇒ tooltip của dòng hiện chữ FlintFlow đọc được; mục còn trống không có chữ", () => {
     const withExcerpt: Preview = {
       ...preview,
       sections: preview.sections.map((s) =>
         s.section_id === "fixed:1" ? { ...s, excerpt: "Lumen is a course management SaaS for small training centres." } : s
       ),
     };
-    renderWithIntl(<StructurePreview fileName="SRS.docx" preview={withExcerpt} estimate={null} credits={10} {...handlers()} />);
-    const rows = screen.getAllByRole("listitem");
-    expect(rows[0]).toHaveTextContent("Lumen is a course management SaaS for small training centres.");
-    expect(rows[1].textContent).not.toContain("Lumen");
+    const { container } = renderWithIntl(<StructurePreview fileName="SRS.docx" preview={withExcerpt} estimate={null} credits={10} {...handlers()} />);
+    const rows = treeRows(container);
+    expect(rows[0].getAttribute("title")).toContain("Lumen is a course management SaaS for small training centres.");
+    expect(rows[1].getAttribute("title")).not.toContain("Lumen");
   });
 
   it("thiếu credit ⇒ khoá Bắt đầu + link nạp credit", () => {
@@ -98,14 +95,14 @@ describe("StructurePreview - màn đọc khung (business-flow §3.1.2)", () => {
     const tpl: Preview = {
       ...preview,
       summary: { present: 0, missing: 3, out_of_scope: 1, kind: "template" },
-      sections: [...preview.sections.slice(0, 3), { section_id: "custom:CS02", title: "custom:CS02", status: "out_of_scope", order: 3 }],
+      sections: [...preview.sections.slice(0, 3), { section_id: "custom:CS02", title: "custom:CS02", status: "out_of_scope", order: 3, block_id: "b5" }],
     };
     const { container } = renderWithIntl(<StructurePreview fileName="Report3.docx" preview={tpl} estimate={null} credits={5} {...handlers()} />);
     expect(screen.getByText(/File là khung mẫu, chưa có nội dung để đọc/)).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/đọc phần đã có|bản gốc 0\.1/);
     expect(container.textContent).not.toContain("custom:CS02");
-    // Tên chung "Mục riêng" ở bản đồ mục và ở khối Ngoài phạm vi (FLF-455), không in mã nội bộ
-    expect(screen.getAllByText("Mục riêng")).toHaveLength(2);
+    // Tên chung "Mục riêng" trên cây, không in mã nội bộ
+    expect(screen.getAllByText("Mục riêng")).toHaveLength(1);
   });
 
   it("FLF-463: nhãn Khung mẫu mà còn mục đã viết ⇒ vẫn nói đọc phần đã có rồi soạn mục còn thiếu, không nói \"chưa có nội dung để đọc\"", () => {
