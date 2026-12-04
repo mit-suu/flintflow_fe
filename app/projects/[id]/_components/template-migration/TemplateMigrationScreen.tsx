@@ -11,6 +11,7 @@ import { useTemplateMigration } from "../../hooks/useTemplateMigration";
 import type { MigrationTargetQuery } from "./href";
 import { migrationMissingLabel, openMigrationMissing } from "./missing-flags";
 import MissingSectionsCard from "./MissingSectionsCard";
+import OpenCrNotice from "./OpenCrNotice";
 import ReviewStep from "./ReviewStep";
 import RevertMigrationButton from "./RevertMigrationButton";
 import SummaryStep from "./SummaryStep";
@@ -102,6 +103,7 @@ export default function TemplateMigrationScreen({ projectId, orgId, orgRole, fla
           {m.error}
         </p>
       )}
+      <OpenCrNotice projectId={projectId} items={m.openCrs} />
 
       {step === "target" && (
         <TargetPicker

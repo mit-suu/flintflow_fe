@@ -4027,6 +4027,7 @@
     "TEMPLATE_MIGRATION_REVERT_BLOCKED": "Changes were written after the template change, so it cannot be undone. Use Change template to go back to the previous template.",
     "TEMPLATE_MIGRATION_LINKS_BROKEN": "Cannot apply because links between sections would break.",
     "TEMPLATE_MIGRATION_SPINE_REJECTED": "Cannot apply because the content after the template change is not valid.",
+    "TEMPLATE_MIGRATION_OPEN_CR": "An open change request touches sections that will be dropped or moved. Finish or cancel it, then continue.",
     "TEMPLATE_MIGRATION_TARGET_UNAVAILABLE": "The target template's file is no longer in storage. Pick another template.",
     "TEMPLATE_MIGRATION_BUILD_FAILED": "Could not build the document file for the new template. Try another template or file.",
     "TEMPLATE_MIGRATION_TRANSLATION_FAILED": "Translating the content to the new template's language failed. Nothing was written; try again later.",
@@ -5670,6 +5671,10 @@
         "apply": "Apply"
       },
       "stale": "The document changed while this was being prepared, so nothing was applied. Review your choices on this step and continue.",
+      "openCr": "The template cannot be changed yet because open change requests touch sections that will be dropped or moved:",
+      "openCrHelp": "Finish (submit for review) or cancel these change requests, then continue. Your choices on this step are kept.",
+      "openCrSections": "Sections: {sections}",
+      "openCrMore": "and {count} more change requests",
       "applyingElsewhere": "This template change is being applied in another session. Wait for it to finish, then reload.",
       "refresh": "Reload",
       "untranslatedNote": "{count, plural, one {# passage} other {# passages}} could not be translated and keep the original text{sections, select, none {} other { in these sections: {sections}}}. Fix them through a change request.",
