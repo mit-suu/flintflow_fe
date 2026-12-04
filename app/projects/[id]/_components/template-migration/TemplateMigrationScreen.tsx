@@ -147,6 +147,7 @@ export default function TemplateMigrationScreen({ projectId, orgId, orgRole, fla
           applying={m.busy === "apply"}
           busy={m.busy !== null}
           brokenLinks={m.brokenLinks}
+          rejectedItems={m.rejectedItems}
           onApply={() => void afterChange(m.readyAndApply)}
           onBack={current.state === "ready" ? undefined : () => setViewApply(false)}
           onCancel={() => void afterChange(m.cancel)}

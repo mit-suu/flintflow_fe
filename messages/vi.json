@@ -4998,6 +4998,10 @@
         "release_scope": "Phạm vi phát hành",
         "in": "Trong phạm vi",
         "out": "Ngoài phạm vi",
+        "relation_verbs": "Động từ quan hệ",
+        "states": "Trạng thái",
+        "transitions": "Chuyển trạng thái",
+        "interactions": "Tương tác",
         "flows_in": "Dữ liệu đi vào",
         "flows_out": "Dữ liệu đi ra"
       },
@@ -5896,7 +5900,10 @@
         "languageChangeNoTranslation": "Ngôn ngữ tài liệu đổi từ {from} sang {to}, không dịch lại nội dung.",
         "linksNote": "Bỏ sửa có thể làm gãy liên kết; hệ thống kiểm trước khi ghi.",
         "linksBroken": "Chưa áp dụng được vì liên kết giữa các mục sẽ bị gãy:",
-        "linksBrokenHelp": "Chọn Giữ cho mục liên quan (hoặc Giữ hết) để áp dụng được."
+        "linksBrokenHelp": "Chọn Giữ cho mục liên quan (hoặc Giữ hết) để áp dụng được.",
+        "rejected": "Các mục sau không ghi được vào tài liệu theo mẫu mới:",
+        "rejectedHelp": "Sửa nội dung các mục này trong tài liệu rồi áp dụng lại.",
+        "rejectedUnknown": "Một mục không xác định được vị trí"
       }
     }
   }
