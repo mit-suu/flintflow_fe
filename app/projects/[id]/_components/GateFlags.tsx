@@ -18,6 +18,8 @@ export interface GateNewFlag {
 
 interface GateFlagsProps {
   blockingFlags?: BlockingFlag[];
+  /** Cờ nghi sai nghiệp vụ chưa được Lead xác nhận: liệt kê để Lead biết cờ nào, xác nhận ở panel Kiểm tra. */
+  suspectedFlags?: BlockingFlag[];
   onGoToStep?: (stepId: string) => void;
   newFlags?: GateNewFlag[];
   onFixFlag?: (flag: GateNewFlag) => void;
@@ -35,7 +37,7 @@ interface GateFlagsProps {
  * Phần cờ của tin gate: cờ đỏ đang chặn ký baseline (chip tới chỗ bị chặn) và cờ mới của lượt này (chip "Sửa theo đề xuất"
  * / "Giữ nguyên"). Màu chỉ phụ trợ — mỗi khối luôn có câu nói rõ mức độ.
  */
-export default function GateFlags({ blockingFlags = [], onGoToStep, newFlags = [], onFixFlag, onKeepFlag, locked, onKeepingChange }: GateFlagsProps) {
+export default function GateFlags({ blockingFlags = [], suspectedFlags = [], onGoToStep, newFlags = [], onFixFlag, onKeepFlag, locked, onKeepingChange }: GateFlagsProps) {
   const t = useTranslations("workspace.gateFlags");
   const [keeping, setKeepingState] = useState<string | null>(null);
   const setKeeping = (id: string | null) => {
@@ -65,7 +67,7 @@ export default function GateFlags({ blockingFlags = [], onGoToStep, newFlags = [
     }
   };
 
-  if (blockingFlags.length === 0 && newFlags.length === 0) return null;
+  if (blockingFlags.length === 0 && suspectedFlags.length === 0 && newFlags.length === 0) return null;
   return (
     <div className="flex flex-col gap-3">
       {blockingFlags.length > 0 && (
@@ -80,6 +82,15 @@ export default function GateFlags({ blockingFlags = [], onGoToStep, newFlags = [
                 </QuickReplyChip>
               )}
             </div>
+          ))}
+        </div>
+      )}
+
+      {suspectedFlags.length > 0 && (
+        <div role="alert" className="bg-error-container rounded-card px-3.5 py-3 flex flex-col gap-2 text-body leading-6 text-on-error-container">
+          <p className="font-semibold">{t("suspected", { count: suspectedFlags.length })}</p>
+          {suspectedFlags.map((flag) => (
+            <span key={flag.id}>{flag.message}</span>
           ))}
         </div>
       )}

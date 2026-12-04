@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import InfoTip from "@/components/ui/info-tip";
 import type { Flag } from "@/types/spine";
-import type { RedrawReport } from "../flag-rules";
+import { isBlockingFlag, type RedrawReport } from "../flag-rules";
 import Mode1FlagsPanel, { type FlagsFocus } from "./Mode1FlagsPanel";
 import ReviewPackagePanel from "./ReviewPackagePanel";
 import AutoPassedChip from "../AutoPassedChip";
@@ -87,7 +87,8 @@ export default function Mode1WorkspaceTools({
         refreshToken={refreshToken}
         role={readOnly ? "viewer" : orgRole}
         migrationMissing={openTemplateEmpty(flags).length}
-        redFlags={flags.filter((f) => f.level === "red" && !f.resolved_at && !f.waived_by_user)}
+        redFlags={flags.filter(isBlockingFlag)}
+        allFlags={flags}
         onChanged={onSpineChanged}
       />
     </div>

@@ -1546,6 +1546,11 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
         await spineState.reload();
         openIssues();
       }
+      if (err instanceof ApiClientError && err.code === "SUSPECTED_FLAGS_UNACKNOWLEDGED") {
+        // Lead chưa xác nhận hết cờ nghi sai nghiệp vụ (danh sách thật nằm ở khối xác nhận trong panel Kiểm tra) ⇒ tải lại cờ rồi mở panel
+        await spineState.reload();
+        openIssues();
+      }
       if (err instanceof ApiClientError && err.code === "REJECTION_COMMENTS_OPEN") {
         openComments((err.meta as { comment_ids?: string[] } | undefined)?.comment_ids);
       }
@@ -1993,6 +1998,11 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
   // 422 BASELINE_BLOCKED khi Accept ở S-9.5: danh sách cờ đang chặn đi kèm trong `meta.flags` (BUG-01)
   const blockingFlags: BlockingFlag[] | undefined =
     runner.state.error?.code === "BASELINE_BLOCKED" && Array.isArray(runner.state.error.meta?.flags)
+      ? (runner.state.error.meta.flags as BlockingFlag[])
+      : undefined;
+  // 422 SUSPECTED_FLAGS_UNACKNOWLEDGED khi Lead Accept ở S-9.5: cờ nghi sai nghiệp vụ chưa xác nhận đi kèm trong `meta.flags`
+  const suspectedFlags: BlockingFlag[] | undefined =
+    runner.state.error?.code === "SUSPECTED_FLAGS_UNACKNOWLEDGED" && Array.isArray(runner.state.error.meta?.flags)
       ? (runner.state.error.meta.flags as BlockingFlag[])
       : undefined;
   // Cờ MỚI của lượt này: BE chỉ báo số cờ đỏ/vàng tăng thêm (`red_delta`/`yellow_delta`), nên lấy chừng ấy cờ mở mới nhất.
@@ -2920,6 +2930,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
               settledAssumptionIds={settledAssumptionIds}
               onConfirmAssumptions={(ids) => confirmAllAssumptions(ids)}
               blockingFlags={blockingFlags}
+              suspectedFlags={suspectedFlags}
               canSignOff={ws.orgRole === "lead"}
               newFlags={newGateFlags}
               onFixFlag={fixFlagByChat}
@@ -3334,6 +3345,8 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
               mode1
                 ? undefined
                 : {
+                    projectId,
+                    flags,
                     role: ws.orgRole,
                     submission: spine?.baseline_submission ?? null,
                     blocking: documentIssues.blocking,

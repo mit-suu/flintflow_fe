@@ -99,6 +99,9 @@ export const friendlyError = (code: string, rawMessage = "", locale: Locale = cu
     case "BASELINE_BLOCKED":
       return { message: t("baselineBlocked"), actions: [{ kind: "dismiss", label: t("actions.viewFlags") }] };
 
+    case "SUSPECTED_FLAGS_UNACKNOWLEDGED":
+      return { message: t("suspectedUnacknowledged"), actions: [{ kind: "dismiss", label: t("actions.viewFlags") }] };
+
     case "NO_WORKING_DRAFT":
       // FLF-264: tài liệu tự dựng khi đọc ⇒ mã này chỉ còn nghĩa "dự án chưa chạy bước nào", không có việc gì để mời làm
       return { message: t("noWorkingDraft"), actions: [] };
