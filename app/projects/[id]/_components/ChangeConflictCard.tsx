@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import Icon from "@/components/ui/Icon";
 import { diffTokens } from "@/lib/word-diff";
 import type { ChangeConflict } from "../hooks/useChanges";
+import { VersionHead } from "./version-badge";
 
 interface ChangeConflictCardProps {
   conflict: ChangeConflict;
@@ -46,9 +47,11 @@ export default function ChangeConflictCard({ conflict, sectionName, busy = false
                   )}{" "}
                 </span>
               ));
-        const col = (head: string, body: ReactNode, tone: string) => (
+        const col = (n: 1 | 2 | 3, head: string, body: ReactNode, tone: string) => (
           <div className={`rounded-inner px-2 py-1.5 ${tone}`}>
-            <p className="text-caption font-bold mb-0.5">{head}</p>
+            <p className="text-caption font-bold mb-0.5">
+              <VersionHead n={n}>{head}</VersionHead>
+            </p>
             <p className="whitespace-pre-wrap break-words">{body}</p>
           </div>
         );
@@ -59,9 +62,9 @@ export default function ChangeConflictCard({ conflict, sectionName, busy = false
               <span>{when && since ? t("titleTimed", { title: where, who: c.changed_by, when, since }) : t("title", { title: where, who: c.changed_by })}</span>
             </p>
             <div className="grid grid-cols-1 gap-1.5">
-              {col(since ? `${t("atProposal")} (${since})` : t("atProposal"), c.at_proposal || "-", "bg-surface-container-lowest")}
-              {col(t("current", { who: when ? `${c.changed_by}, ${when}` : c.changed_by }), marked(c.current, "bg-info-border"), "bg-info-soft")}
-              {col(t("yours"), marked(c.proposal, "bg-success-border"), "bg-success-soft")}
+              {col(1, since ? `${t("atProposal")} (${since})` : t("atProposal"), c.at_proposal || "-", "bg-surface-container-lowest")}
+              {col(2, t("current", { who: when ? `${c.changed_by}, ${when}` : c.changed_by }), marked(c.current, "bg-info-border"), "bg-info-soft")}
+              {col(3, t("yours"), marked(c.proposal, "bg-success-border"), "bg-success-soft")}
             </div>
           </article>
         );

@@ -46,9 +46,11 @@ describe("ChatEditCard - hai người sửa cùng lúc (P12)", () => {
     renderWithIntl(
       <ChatEditCard {...base} conflict={conflict} sectionName={() => "5.5 Thuật ngữ"} onRedraft={onRedraft} onDropRequest={onDropRequest} />
     );
-    expect(screen.getByText(/① Lúc AI soạn/)).toBeInTheDocument();
-    expect(screen.getByText(/② Hiện tại \(Bình/)).toBeInTheDocument();
-    expect(screen.getByText("③ Đề xuất của bạn")).toBeInTheDocument();
+    // Số thứ tự của bản hiện trên nền tròn, chữ nhãn không còn ký tự ①②③
+    expect(screen.getByText(/^Lúc AI soạn/)).toBeInTheDocument();
+    expect(screen.getByText(/^Hiện tại \(Bình/)).toBeInTheDocument();
+    expect(screen.getByText("Đề xuất của bạn")).toBeInTheDocument();
+    expect(screen.getAllByText(/^[123]$/).map((e) => e.textContent)).toEqual(["1", "2", "3"]);
     expect(screen.getByText(/5\.5 Thuật ngữ - No-show/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Áp dụng" })).not.toBeInTheDocument();
     expect(screen.queryByText(/glossary|G07/)).not.toBeInTheDocument();
