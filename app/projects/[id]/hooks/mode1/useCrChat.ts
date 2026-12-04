@@ -817,6 +817,22 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
         await advance(d);
         return true;
       }),
+    /**
+     * "AI soạn lại cả cụm" (BF §3.2, thẻ người khác vừa sửa cùng chỗ): soạn lại từng chỗ rồi chạy tiếp một lần. Chỗ đụng thẳng
+     * phần vừa sửa thì BE chỉ đặt câu hỏi (không gọi AI). Một chỗ lỗi ⇒ dừng, chỗ đã soạn giữ nguyên. Trả CR sau lượt soạn cuối
+     * (trước khi chạy tiếp) để biết chỗ nào đã hết xung đột; `null` khi không soạn được chỗ nào.
+     */
+    redraftMany: (items: readonly { locId: string; instruction: string }[]) =>
+      withCr(async (id) => {
+        let last: CrDetail | null = null;
+        for (const it of items) {
+          const d = await call("redraft", () => draftInOwnerStep(projectId, id, it.locId, { instruction: it.instruction }));
+          if (!d) break;
+          last = d;
+        }
+        if (last) await advance(last);
+        return last;
+      }),
     accept: (loc: CrLocation) =>
       void withCr(async (id, d) => {
         const next = new Set(accepted);
@@ -858,14 +874,14 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
      * "Giữ tất cả" hình gốc: ghi từng chỗ rồi chạy tiếp một lần (gọi `reject` lặp lại sẽ chạy tiếp sau mỗi chỗ). Một chỗ lỗi ⇒
      * dừng, các chỗ đã ghi giữ nguyên, lỗi hiện như mọi thao tác khác.
      */
-    rejectMany: (locs: readonly CrLocation[]) =>
+    rejectMany: (locs: readonly CrLocation[], reasonOf?: (loc: CrLocation) => string) =>
       void withCr(async (id) => {
         let last: CrDetail | null = null;
         for (const loc of locs) {
           const d = await call("reject", () =>
             patchLocation(projectId, id, loc.location_id, {
               conclusion: "not_related",
-              reason: autoRejectReason(loc),
+              reason: reasonOf?.(loc) || autoRejectReason(loc),
             })
           );
           if (!d) return;

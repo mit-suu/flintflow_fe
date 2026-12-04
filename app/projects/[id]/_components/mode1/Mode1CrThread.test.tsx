@@ -279,7 +279,7 @@ const proposalsOf = async (n: number) => {
 };
 
 describe("Mode1CrThread - bước đề xuất gom một danh sách (FLF-375)", () => {
-  it("người khác vừa sửa cùng chỗ (conflict) ⇒ thẻ so sánh 3 cột, không nút ghi đè; Bỏ yêu cầu ⇒ không liên quan", async () => {
+  it("người khác vừa sửa cùng chỗ (conflict) ⇒ cụm theo người sửa, mở dòng thấy so sánh 3 cột, không nút ghi đè; Bỏ đề xuất ⇒ không liên quan", async () => {
     const d = await proposalsOf(1);
     const loc = d.locations[0];
     loc.conflict = {
@@ -295,17 +295,23 @@ describe("Mode1CrThread - bước đề xuất gom một danh sách (FLF-375)", 
     renderWithIntl(<Harness />);
     const conflict = await screen.findByLabelText("Chỗ bị người khác sửa trong lúc chờ");
     expect(conflict).toHaveTextContent("1 chỗ đã được người khác sửa");
-    const card = within(conflict).getByRole("article");
-    // BF §3.2: giờ người kia sửa và giờ AI soạn; ① so ② / ① so ③ tô màu như Track Changes
-    expect(card).toHaveTextContent(/Minh đã sửa .+ lúc \d{2}:\d{2}, sau khi AI soạn đề xuất \(\d{2}:\d{2}\)/);
-    expect(card).toHaveTextContent("Đề xuất của bạn chưa được ghi.");
-    expect(within(card).getByText("Ngưỡng 2 giây")).toBeInTheDocument();
-    expect(within(card).getAllByRole("deletion").map((e) => e.textContent)).toEqual(["2", "2"]);
-    expect(within(card).getAllByRole("insertion").map((e) => e.textContent)).toEqual(["3", "1"]);
-    expect(within(card).getByRole("button", { name: "AI soạn lại trên nội dung hiện tại" })).toBeInTheDocument();
-    expect(within(card).queryByRole("button", { name: /ghi đè/i })).not.toBeInTheDocument();
+    expect(conflict).toHaveTextContent("Đề xuất của bạn chưa được ghi.");
+    const cluster = within(conflict).getByLabelText("Các chỗ Minh đã sửa");
+    // BF §3.2: giờ người kia ghi và giờ AI soạn
+    expect(cluster).toHaveTextContent("Minh - 1 chỗ");
+    expect(cluster).toHaveTextContent(/Ghi lúc \d{2}:\d{2}, sau khi AI soạn đề xuất cho bạn \(\d{2}:\d{2}\)/);
+    expect(within(cluster).getByRole("button", { name: "AI soạn lại chỗ này" })).toBeInTheDocument();
+    expect(within(cluster).queryByRole("button", { name: /ghi đè/i })).not.toBeInTheDocument();
+    // Dòng thu gọn: chưa thấy so sánh; mở ra ⇒ ① so ② / ① so ③ tô màu như Track Changes
+    const row = within(cluster).getByRole("button", { expanded: false });
+    expect(row).toHaveTextContent("đổi nội dung");
+    expect(cluster).not.toHaveTextContent("Ngưỡng 2 giây");
+    fireEvent.click(row);
+    expect(cluster).toHaveTextContent("Ngưỡng 2 giây");
+    expect(within(cluster).getAllByRole("deletion").map((e) => e.textContent)).toEqual(["2", "2"]);
+    expect(within(cluster).getAllByRole("insertion").map((e) => e.textContent)).toEqual(["3", "1"]);
 
-    fireEvent.click(within(card).getByRole("button", { name: "Bỏ yêu cầu này" }));
+    fireEvent.click(within(cluster).getByRole("button", { name: "Bỏ đề xuất của tôi" }));
     await waitFor(() => expect(S().crs.get("CR-001")!.locations[0].conclusion).toBe("not_related"));
     expect(S().crs.get("CR-001")!.locations[0].reason).toBe("Bỏ vì mục đã được Minh sửa");
   });
@@ -323,13 +329,14 @@ describe("Mode1CrThread - bước đề xuất gom một danh sách (FLF-375)", 
     };
     d.change_request.status = "manual_fix";
     renderWithIntl(<Harness />);
-    const card = within(await screen.findByLabelText("Chỗ bị người khác sửa trong lúc chờ")).getByRole("article");
-    expect(card.textContent).not.toContain("|");
-    expect(within(card).getAllByRole("insertion").map((e) => e.textContent)).toEqual(expect.arrayContaining(["Xin"]));
-    expect(within(card).getAllByText("M2").length).toBeGreaterThanOrEqual(3);
+    const cluster = within(await screen.findByLabelText("Chỗ bị người khác sửa trong lúc chờ")).getByLabelText("Các chỗ Minh đã sửa");
+    fireEvent.click(within(cluster).getByRole("button", { expanded: false }));
+    expect(cluster.textContent).not.toContain("|");
+    expect(within(cluster).getAllByRole("insertion").map((e) => e.textContent)).toEqual(expect.arrayContaining(["Xin"]));
+    expect(within(cluster).getAllByText("M2").length).toBeGreaterThanOrEqual(3);
   });
 
-  it("yêu cầu gốc đụng thẳng phần vừa sửa ⇒ AI hỏi lại trong chat với gợi ý; chọn gợi ý ⇒ AI soạn lại theo câu trả lời", async () => {
+  it("yêu cầu gốc đụng thẳng phần vừa sửa ⇒ dòng tự mở câu hỏi với gợi ý; chọn gợi ý ⇒ AI soạn lại theo câu trả lời", async () => {
     const d = await proposalsOf(1);
     const loc = d.locations[0];
     loc.conflict = {
@@ -343,13 +350,54 @@ describe("Mode1CrThread - bước đề xuất gom một danh sách (FLF-375)", 
     d.change_request.status = "manual_fix";
 
     renderWithIntl(<Harness />);
-    const card = within(await screen.findByLabelText("Chỗ bị người khác sửa trong lúc chờ")).getByRole("article");
-    expect(within(card).getByLabelText("AI hỏi lại")).toHaveTextContent("Giữ bản nào?");
+    const cluster = within(await screen.findByLabelText("Chỗ bị người khác sửa trong lúc chờ")).getByLabelText("Các chỗ Minh đã sửa");
+    expect(cluster).toHaveTextContent("Minh - còn 1 chỗ cần bạn chọn");
+    expect(within(cluster).getByLabelText("AI hỏi lại")).toHaveTextContent("Giữ bản nào?");
     // Chưa trả lời thì không có nút soạn lại tự chọn
-    expect(within(card).queryByRole("button", { name: "AI soạn lại trên nội dung hiện tại" })).not.toBeInTheDocument();
-    fireEvent.click(within(card).getByRole("button", { name: "Dùng “Người mua” theo yêu cầu của tôi" }));
+    expect(within(cluster).queryByRole("button", { name: /^AI soạn lại/ })).not.toBeInTheDocument();
+    fireEvent.click(within(cluster).getByRole("button", { name: "Dùng “Người mua” theo yêu cầu của tôi" }));
     await waitFor(() => expect(S().crs.get("CR-001")!.locations[0].reason).toBe("Soạn lại theo hướng: Dùng “Người mua” theo yêu cầu của tôi"));
     expect(S().crs.get("CR-001")!.locations[0].conflict).toBeNull();
+  });
+
+  it("nhiều chỗ ⇒ gom theo người sửa; AI soạn lại cả cụm ⇒ soạn từng chỗ của cụm đó, báo đã soạn lại; cụm khác giữ nguyên", async () => {
+    const d = await proposalsOf(3);
+    const at = (who: string, text: string) => ({ at_proposal: `${text} cũ`, current: `${text} mới`, proposal: `${text} của tôi`, changed_by: who, changed_at: null, proposed_at: null });
+    d.locations[0].conflict = at("Minh", "Actor: A01");
+    d.locations[1].conflict = at("Minh", "A");
+    d.locations[2].conflict = at("Lan", "C");
+    d.change_request.status = "manual_fix";
+
+    renderWithIntl(<Harness />);
+    const conflict = await screen.findByLabelText("Chỗ bị người khác sửa trong lúc chờ");
+    const minh = within(conflict).getByLabelText("Các chỗ Minh đã sửa");
+    const lan = within(conflict).getByLabelText("Các chỗ Lan đã sửa");
+    expect(minh).toHaveTextContent("Minh - 2 chỗ");
+    expect(minh).toHaveTextContent("đổi Actor");
+    expect(lan).toHaveTextContent("Lan - 1 chỗ");
+
+    fireEvent.click(within(minh).getByRole("button", { name: "AI soạn lại cả 2 chỗ" }));
+    await waitFor(() => expect(S().crs.get("CR-001")!.locations.slice(0, 2).every((l) => l.conflict === null)).toBe(true));
+    expect(S().crs.get("CR-001")!.locations[2].conflict).not.toBeNull();
+    expect(await within(conflict).findByText(/^Đã soạn lại 2 chỗ trên nội dung hiện tại/)).toBeInTheDocument();
+    expect(within(conflict).getByLabelText("Các chỗ Lan đã sửa")).toBeInTheDocument();
+  });
+
+  it("người kia đã xoá hẳn chỗ này ⇒ dòng ghi đã bị xoá; nút bỏ là Giữ việc xoá của người kia", async () => {
+    // Mock tính `current_text` từ Spine: phần tử BR-91 không có trong Spine ⇒ coi như đã bị xoá
+    const d = await proposalsOf(2);
+    const loc = d.locations[1];
+    loc.conflict = { at_proposal: "Ngưỡng 2 giây", current: "", proposal: "Ngưỡng 1 giây", changed_by: "Minh", changed_at: null, proposed_at: null };
+    d.change_request.status = "manual_fix";
+
+    renderWithIntl(<Harness />);
+    const cluster = within(await screen.findByLabelText("Chỗ bị người khác sửa trong lúc chờ")).getByLabelText("Các chỗ Minh đã sửa");
+    expect(within(cluster).getByRole("button", { expanded: false })).toHaveTextContent("đã bị xoá");
+    // BF §3.2: vẫn được bấm AI soạn lại (BE hỏi có thêm lại không)
+    expect(within(cluster).getByRole("button", { name: "AI soạn lại chỗ này" })).toBeInTheDocument();
+    fireEvent.click(within(cluster).getByRole("button", { name: "Giữ việc xoá của Minh" }));
+    await waitFor(() => expect(S().crs.get("CR-001")!.locations[1].conclusion).toBe("not_related"));
+    expect(S().crs.get("CR-001")!.locations[1].reason).toBe("Giữ việc xoá của Minh");
   });
 
   it("BF §3.2 / UC-45 A6: CR của người khác không vào khung chat của mình - không thẻ đề xuất, không nút xác nhận, lệnh sửa mở CR mới", async () => {

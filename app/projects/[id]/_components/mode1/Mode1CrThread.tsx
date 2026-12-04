@@ -12,9 +12,9 @@ import { AssumptionsNote, MaterialAdder, MaterialList } from "./CrMaterials";
 import { OthersPending, ProposalDiff, useLocTitle, useLocShortTitle } from "./LocationDisplay";
 import OriginalDiagramChange, { diagramLocationTitle, isDiagramLocation } from "./OriginalDiagramChange";
 import OriginalDiagramGroup from "./OriginalDiagramGroup";
+import ConflictClusters from "./ConflictClusters";
 import { useHoverOnDocument, useViewOnDocument } from "./cr-document-view-context";
 import { useMode1Labels } from "./i18n";
-import { diffLines, type DiffToken } from "@/lib/word-diff";
 import PausedBanner from "./PausedBanner";
 import RejectWithNote from "./RejectWithNote";
 import CrTimeline from "./CrTimeline";
@@ -148,114 +148,6 @@ function RequesterCard({ me, busy, onStart, onCancel, prefill }: { me: string; b
         </form>
       )}
     </AiBubble>
-  );
-}
-
-/**
- * FLF-375 — BF §3.2 "Hai người sửa cùng lúc": lúc xác nhận, người khác đã sửa đúng phần đề xuất định đổi ⇒ không ghi;
- * so sánh 3 cột (lúc AI soạn · hiện tại · đề xuất của bạn) + **AI soạn lại trên nội dung hiện tại** / **Bỏ yêu cầu**.
- * Không có nút ghi đè.
- */
-function ConflictCard({ loc, chat, request }: { loc: CrLocation; chat: CrChat; request: string }) {
-  const t = useTranslations("mode1.crThread.conflict");
-  const locale = useLocale();
-  const title = useLocTitle()(loc);
-  const c = loc.conflict!;
-  const busy = chat.busy !== null;
-  const clock = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) : null);
-  const when = clock(c.changed_at);
-  const since = clock(c.proposed_at);
-  // BF §3.2: ① so với ② = người khác đã đổi gì; ① so với ③ = mình định đổi gì — chỗ khác nhau tô màu như Track Changes
-  // FLF-480 (B18): so theo dòng rồi theo từ; dòng có "|" (hàng bảng) hiện từng ô một khung nhỏ
-  const mark = (tk: DiffToken, i: number, ins: string) => (
-    <span key={i}>
-      {tk.kind === "same" ? tk.text : tk.kind === "del" ? <del className="text-error">{tk.text}</del> : <ins className={`no-underline rounded px-0.5 ${ins}`}>{tk.text}</ins>}{" "}
-    </span>
-  );
-  const marked = (body: string | null, ins: string) =>
-    body === null ? (
-      "-"
-    ) : (
-      <>
-        {diffLines(c.at_proposal, body).map((tokens, li) => {
-          const cells: DiffToken[][] = [[]];
-          for (const tk of tokens) {
-            if (tk.text === "|") cells.push([]);
-            else cells[cells.length - 1].push(tk);
-          }
-          return cells.length > 1 ? (
-            <div key={li} className="flex gap-1 my-0.5">
-              {cells.map((cell, ci) => (
-                <span key={ci} className="flex-1 min-w-0 rounded-inner bg-surface-container px-1">
-                  {cell.map((tk, i) => mark(tk, i, ins))}
-                </span>
-              ))}
-            </div>
-          ) : (
-            <div key={li}>{tokens.map((tk, i) => mark(tk, i, ins))}</div>
-          );
-        })}
-      </>
-    );
-  // Ba phiên bản là ba dòng lưới: nhãn màu bên trái, chữ đã tô bên phải - không ô có nền / viền riêng
-  const row = (head: string, tone: string, body: ReactNode) => (
-    <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-2.5">
-      <dt className={`text-caption font-bold ${tone}`}>{head}</dt>
-      <dd className="whitespace-pre-wrap break-words">{body}</dd>
-    </div>
-  );
-  return (
-    <article className="rounded-card bg-surface-container-lowest border-2 border-accent-gold-border px-4 py-3.5 flex flex-col gap-2.5" aria-label={t("aria", { title })}>
-      <p className="flex items-start gap-2 font-bold text-accent-gold-text">
-        <Icon name="warning" size={16} className="mt-0.5 shrink-0" />
-        <span>{when && since ? t("cardTitleTimed", { title, who: c.changed_by, when, since }) : t("cardTitle", { title, who: c.changed_by })}</span>
-      </p>
-      <p className="text-on-surface-muted">{t("notWritten", { request })}</p>
-      <dl className="flex flex-col gap-2">
-        {row(since ? `${t("atProposal")} (${since})` : t("atProposal"), "text-on-surface-variant", c.at_proposal.includes("|") ? marked(c.at_proposal, "") : c.at_proposal)}
-        {row(t("cardCurrent", { who: c.changed_by }), "text-info", marked(c.current, "bg-info-soft"))}
-        {row(t("cardYours"), "text-success", marked(c.proposal, "bg-success-soft"))}
-      </dl>
-      <p className="text-caption text-on-surface-muted">{t("cardLegend")}</p>
-      {c.question ? (
-        // BF §3.2: yêu cầu gốc đụng thẳng phần vừa sửa ⇒ AI hỏi lại trong chat, không tự chọn
-        <div className="flex flex-col gap-2 pt-2.5 border-t border-outline-variant" aria-label={t("question")}>
-          <p className="font-bold text-on-surface">{t("askAgain", { question: c.question.text })}</p>
-          <div className="flex flex-wrap gap-2">
-            {c.question.suggestions.map((sug, i) => (
-              <button
-                key={sug}
-                type="button"
-                disabled={busy}
-                onClick={() => void chat.redraft(loc.location_id, sug)}
-                className={`${btn} ${i === 0 ? "bg-primary text-on-primary hover:bg-primary-hover" : "bg-surface-container-high text-on-surface"}`}
-              >
-                {sug}
-              </button>
-            ))}
-            <button type="button" disabled={busy} onClick={() => chat.startRedraft(loc.location_id)} className={`${btn} text-on-surface-muted hover:bg-surface-container-high`}>
-              {t("answerOther")}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void chat.redraft(loc.location_id, t("redraftInstruction", { who: c.changed_by, request }))}
-            className={`${btn} bg-primary text-on-primary hover:bg-primary-hover`}
-          >
-            {t("redraft")}
-          </button>
-        </div>
-      )}
-      <div className="flex justify-end">
-        <button type="button" disabled={busy} onClick={() => chat.reject(loc, t("dropReason", { who: c.changed_by }))} className={`${btn} text-error hover:bg-error-container`}>
-          {t("cardDrop")}
-        </button>
-      </div>
-    </article>
   );
 }
 
@@ -1102,10 +994,7 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
 
       {conflicts.length > 0 && (
         <AiBubble label={t("conflictLabel")} flat>
-          <p>{t("conflictIntro", { count: conflicts.length })}</p>
-          {conflicts.map((l) => (
-            <ConflictCard key={l.location_id} loc={l} chat={chat} request={c.description} />
-          ))}
+          <ConflictClusters projectId={projectId} conflicts={conflicts} chat={chat} request={c.description} />
         </AiBubble>
       )}
       {c.status === "manual_fix" && !c.paused && conflicts.length === 0 && (
