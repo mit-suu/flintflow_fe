@@ -7,6 +7,8 @@ import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
 import BrokenLinksNotice from "./BrokenLinksNotice";
 import CancelMigrationButton from "./CancelMigrationButton";
+import RejectedItemsNotice from "./RejectedItemsNotice";
+import type { RejectedItem } from "../../hooks/useTemplateMigration";
 import type { BrokenLink, Migration, OutlineEntry, OutlineStatus } from "@/types/template-migration";
 
 interface SummaryStepProps {
@@ -15,6 +17,8 @@ interface SummaryStepProps {
   busy: boolean;
   /** Liên kết gãy báo bởi 409 `TEMPLATE_MIGRATION_LINKS_BROKEN` lúc áp dụng (ngoài `migration.broken_links` BE tính trước). */
   brokenLinks: string[];
+  /** Phần tử không ghi được báo bởi 409 `TEMPLATE_MIGRATION_SPINE_REJECTED` lúc áp dụng (FLF-526). */
+  rejectedItems?: readonly RejectedItem[];
   onApply: () => void;
   /** Quay về bước Xem lại thay đổi (chỉ khi lần đổi mẫu chưa `ready`). */
   onBack?: () => void;
@@ -35,7 +39,7 @@ const LEGEND: OutlineStatus[] = ["receives", "needs_content", "dropped"];
  * tài liệu đúng như sẽ in; mục không in ra gom một nhóm thu gọn ở cuối (BE chèn chúng theo vị trí trong tài liệu cũ, để xen giữa thì cây mới
  * khó đọc), kèm nội dung sẽ bỏ. Kèm chi phí (chỉ khi có), cảnh báo đổi ngôn ngữ, liên kết gãy. Áp dụng là bước ghi vào bản nháp.
  */
-export default function SummaryStep({ migration, applying, busy, brokenLinks, onApply, onBack, onCancel }: SummaryStepProps) {
+export default function SummaryStep({ migration, applying, busy, brokenLinks, rejectedItems = [], onApply, onBack, onCancel }: SummaryStepProps) {
   const t = useTranslations("mode1.templateMigration.apply");
   const { credit_estimate: credit, language } = migration;
   const outline = migration.outline ?? [];
@@ -115,6 +119,7 @@ export default function SummaryStep({ migration, applying, busy, brokenLinks, on
       )}
       {migration.direction === "reverse" && discarded > 0 && <p className="text-caption text-on-surface-muted">{t("linksNote")}</p>}
       <BrokenLinksNotice links={links} />
+      <RejectedItemsNotice items={rejectedItems} />
 
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <CancelMigrationButton busy={busy} onConfirm={onCancel} />

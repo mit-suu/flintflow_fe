@@ -5166,6 +5166,10 @@
         "release_scope": "Release scope",
         "in": "In scope",
         "out": "Out of scope",
+        "relation_verbs": "Relationship verbs",
+        "states": "States",
+        "transitions": "Transitions",
+        "interactions": "Interactions",
         "flows_in": "Data in",
         "flows_out": "Data out"
       },
@@ -6180,7 +6184,10 @@
         "languageChangeNoTranslation": "The document language changes from {from} to {to}; content is not translated.",
         "linksNote": "Discarding edits may break links; the system checks before writing.",
         "linksBroken": "Cannot apply yet because links between sections would break:",
-        "linksBrokenHelp": "Choose Keep for the related sections (or Keep all) to apply."
+        "linksBrokenHelp": "Choose Keep for the related sections (or Keep all) to apply.",
+        "rejected": "These items could not be written into the document with the new template:",
+        "rejectedHelp": "Fix these items in the document, then apply again.",
+        "rejectedUnknown": "An item whose location could not be determined"
       },
       "page": {
         "back": "Back to document",

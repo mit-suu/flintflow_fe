@@ -44,6 +44,8 @@ export interface UseTemplateMigration {
   error: string | null;
   /** 409 `TEMPLATE_MIGRATION_LINKS_BROKEN`: liên kết sẽ gãy nếu áp dụng. */
   brokenLinks: string[];
+  /** Phần tử không ghi được khi áp dụng (409 `TEMPLATE_MIGRATION_SPINE_REJECTED`) — hiện theo tên ở bước Áp dụng (FLF-526). */
+  rejectedItems: RejectedItem[];
   /** 409 `TEMPLATE_MIGRATION_REVERT_BLOCKED`: đã có thay đổi ghi sau lần đổi mẫu — dùng đổi mẫu ngược. */
   revertBlocked: boolean;
   /** Có thay đổi dữ liệu giữa chừng (409 STALE): đã quay về bước quyết định. */
@@ -72,6 +74,30 @@ const endedOf = (list: MigrationSummary[]): MigrationSummary | null => list.find
 /** Lỗi cho biết trạng thái lần đổi mẫu đã khác lúc FE đọc — đọc lại thay vì để màn lệch. */
 const RELOAD_CODES: ReadonlySet<string> = new Set(["TEMPLATE_MIGRATION_CONFLICT", "TEMPLATE_MIGRATION_INVALID_STATE", "TEMPLATE_MIGRATION_OPEN", "TEMPLATE_MIGRATION_APPLYING"]);
 
+/** Phần tử Spine của một vi phạm khi áp dụng (BE `violations[].target`); BE cũ không có ⇒ `null`. */
+export interface RejectedItem {
+  group: string | null;
+  elementId: string | null;
+  elementName: string | null;
+  field: string | null;
+}
+
+const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
+
+/** Vi phạm ⇒ phần tử (gộp trùng theo nhóm + phần tử + field: 30 động từ quan hệ của một thực thể chỉ là một dòng / field). */
+export const rejectedItemsOf = (err: ApiClientError): RejectedItem[] => {
+  const raw = err.meta?.violations;
+  if (!Array.isArray(raw)) return [];
+  const seen = new Map<string, RejectedItem>();
+  for (const v of raw) {
+    const target = (v as { target?: Record<string, unknown> | null })?.target ?? null;
+    const item: RejectedItem = { group: str(target?.group), elementId: str(target?.element_id), elementName: str(target?.element_name), field: str(target?.field) };
+    const key = [item.group, item.elementId, item.field].join("|");
+    if (!seen.has(key)) seen.set(key, item);
+  }
+  return [...seen.values()];
+};
+
 const violationsOf = (err: ApiClientError): string[] => {
   const raw = err.meta?.violations;
   if (!Array.isArray(raw)) return [];
@@ -89,6 +115,7 @@ export function useTemplateMigration(projectId: string, { detail = false, enable
   const [busy, setBusy] = useState<MigrationAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [brokenLinks, setBrokenLinks] = useState<string[]>([]);
+  const [rejectedItems, setRejectedItems] = useState<RejectedItem[]>([]);
   const [revertBlocked, setRevertBlocked] = useState(false);
   const [stale, setStale] = useState(false);
   const fallback = useRef(fallbackError);
@@ -134,6 +161,7 @@ export function useTemplateMigration(projectId: string, { detail = false, enable
   const clearNotices = useCallback(() => {
     setError(null);
     setBrokenLinks([]);
+    setRejectedItems([]);
     setRevertBlocked(false);
     setStale(false);
   }, []);
@@ -155,6 +183,7 @@ export function useTemplateMigration(projectId: string, { detail = false, enable
         if (!alive.current) return null;
         if (err instanceof ApiClientError) {
           if (err.code === "TEMPLATE_MIGRATION_LINKS_BROKEN") setBrokenLinks(violationsOf(err));
+          if (err.code === "TEMPLATE_MIGRATION_SPINE_REJECTED") setRejectedItems(rejectedItemsOf(err));
           if (err.code === "TEMPLATE_MIGRATION_REVERT_BLOCKED") setRevertBlocked(true);
           // Dữ liệu đổi giữa chừng: BE đã đưa lần đổi mẫu về bước quyết định — đọc lại để màn hiện đúng trạng thái
           if (err.code === "TEMPLATE_MIGRATION_STALE") {
@@ -184,6 +213,7 @@ export function useTemplateMigration(projectId: string, { detail = false, enable
     busy,
     error,
     brokenLinks,
+    rejectedItems,
     revertBlocked,
     stale,
     reload,
