@@ -55,3 +55,21 @@ export interface TraceabilityResponse {
   edges: TraceabilityEdge[];
 }
 
+
+/** Một lần Lead xác nhận cờ nghi sai nghiệp vụ (`POST /projects/:id/flags/:flagId/acknowledge`). */
+export interface FlagAcknowledgement {
+  flag_id: string;
+  user_id: string;
+  note: string | null;
+  message: string;
+  at: string;
+}
+
+/** Một cờ trong `meta.flags[]` của 422 `SUSPECTED_FLAGS_UNACKNOWLEDGED`. */
+export interface SuspectedFlagMeta {
+  id: string;
+  lens: string | null;
+  section_id: string;
+  target_id: string | null;
+  message: string;
+}

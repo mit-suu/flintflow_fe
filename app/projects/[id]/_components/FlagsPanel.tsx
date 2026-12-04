@@ -11,7 +11,7 @@ import type { Flag } from "@/types/flags";
 import Icon from "@/components/ui/Icon";
 import { ShimmerText } from "@/components/ui/ai-activity";
 import { useMode1Labels } from "./mode1/i18n";
-import { WAIVE_REASON_MIN_LENGTH, flagGroupTitle, groupByAction, isRedrawable, isSectionLevelRule, issueCounts, readableMessage, type ActionGroup, type RedrawReport } from "./flag-rules";
+import { WAIVE_REASON_MIN_LENGTH, flagGroupTitle, groupByAction, isAiRedFlag, isBlockingFlag, isKeptAiRedFlag, isRedrawable, isSectionLevelRule, issueCounts, readableMessage, type ActionGroup, type RedrawReport } from "./flag-rules";
 import { userErrorMessage } from "@/lib/api/error-messages";
 import { hookErrorText } from "@/lib/hook-errors";
 
@@ -45,7 +45,11 @@ function WaiveModal({ flag, busy, error, onCancel, onSubmit }: WaiveModalProps) 
       >
         <h4 className="font-extrabold text-body text-on-surface">{keeping ? t("keepHeading") : t("waiveHeading")}</h4>
         <p className="text-body text-on-surface-variant leading-relaxed">{humanizeText(flag.message)}</p>
-        {keeping && <p className="text-caption text-error leading-relaxed">{t("keepStillBlocks")}</p>}
+        {keeping && (
+          <p className={`text-caption leading-relaxed ${isAiRedFlag(flag) ? "text-on-surface-muted" : "text-error"}`}>
+            {isAiRedFlag(flag) ? t("keepConflictNote") : t("keepStillBlocks")}
+          </p>
+        )}
         <label htmlFor="waive-reason" className="text-body font-semibold text-on-surface">
           {t("waiveReasonLabel", { min: WAIVE_REASON_MIN_LENGTH })}
         </label>
@@ -201,7 +205,7 @@ export default function FlagsPanel({
   const [showAll, setShowAll] = useState<Record<string, boolean>>({});
   // Mở sẵn tab có việc: chỉ sang "Nên xem" khi không còn gì phải xử lý mà vẫn có gợi ý
   const [tab, setTab] = useState<IssueTab>(() =>
-    !flags.some((f) => isOpen(f) && f.level === "red") && (outdatedCount > 0 || flags.some((f) => isOpen(f) && f.level === "yellow"))
+    !flags.some(isBlockingFlag) && (outdatedCount > 0 || flags.some((f) => isOpen(f) && (f.level === "yellow" || isKeptAiRedFlag(f))))
       ? "suggestions"
       : "blocking"
   );
@@ -213,8 +217,9 @@ export default function FlagsPanel({
    * vẫn giữ nguyên bối cảnh các vấn đề khác.
    */
   const openFlags = sortFlags(flags.filter(isOpen));
-  const redGroups = groupByAction(openFlags.filter((f) => f.level === "red"), acceptedSteps);
-  const yellowGroups = groupByAction(openFlags.filter((f) => f.level === "yellow"), acceptedSteps);
+  // Cờ đỏ do AI đã giữ nguyên kèm lý do hết chặn ⇒ đứng cùng nhóm "nên xem" (vẫn hiện lý do), không nằm ở tab chặn
+  const redGroups = groupByAction(openFlags.filter(isBlockingFlag), acceptedSteps);
+  const yellowGroups = groupByAction(openFlags.filter((f) => f.level === "yellow" || isKeptAiRedFlag(f)), acceptedSteps);
   // FLF-329: cờ đỏ không waive được nữa — tab này chỉ còn cờ vàng đã bỏ qua
   const waivedFlags = flags.filter((f) => f.waived_by_user && f.level === "yellow");
   const waivingFlag = waivingId ? flags.find((f) => f.id === waivingId) : undefined;
@@ -368,7 +373,7 @@ export default function FlagsPanel({
           setWaiveError(null);
           setWaivingId(flag.id);
         }}
-        title={flag.level === "red" ? t("keepTitle") : undefined}
+        title={flag.level === "red" ? (isAiRedFlag(flag) ? t("keepConflictTitle") : t("keepTitle")) : undefined}
         className={`${textButton} ${secondary} text-on-surface-muted underline decoration-dotted underline-offset-2 hover:text-on-surface`}
       >
         {flag.level === "red" ? (flag.kept_reason ? t("keptEdit") : t("keepBlocking")) : t("waive")}
@@ -443,6 +448,7 @@ export default function FlagsPanel({
         return (
           <li key={flag.id} onClick={open.onClick} className={`group/row py-2 flex items-center justify-between gap-2 ${open.className}`}>
             <div className="min-w-0 flex flex-col gap-0.5">
+              {isAiRedFlag(flag) && <span className="text-caption font-bold text-error">{t("conflictLabel")}</span>}
               <span className="text-body text-on-surface leading-relaxed">{message}</span>
               <span className="text-caption text-on-surface-muted flex flex-wrap items-center gap-x-2.5" onClick={(e) => e.stopPropagation()}>
                 {sectionLink(flag)}

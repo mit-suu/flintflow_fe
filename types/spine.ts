@@ -349,6 +349,10 @@ export interface Flag {
   kept_reason?: string | null;
   kept_by?: string | null;
   kept_at?: IsoDateTime | null;
+  /** Góc nhìn của cờ do AI review (`rule_id = "ai_review"`); cờ do Code không có. Chỉ dùng để phân loại, không hiện lên UI. */
+  lens?: string | null;
+  /** Câu trích đã kiểm của cờ AI nghi sai nghiệp vụ (cờ đỏ: hai phía). */
+  quotes?: string[] | null;
 }
 
 /** `sections[]` chỉ lưu `asset_version`; status là hàm tính ở BE (`srs-spine.md` §5). */

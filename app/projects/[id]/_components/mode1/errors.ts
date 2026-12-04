@@ -21,6 +21,7 @@ const FRIENDLY_CODES: readonly string[] = [
   "CORE_STEP_REQUIRED",
   "STEP_NOT_IN_PLAN",
   "BASELINE_BLOCKED",
+  "SUSPECTED_FLAGS_UNACKNOWLEDGED",
   "RATE_LIMIT_EXCEEDED",
   "AI_PROVIDER_ERROR",
   // Mode 1 v3 (bám BPMN — import xong mọi sửa qua CR)

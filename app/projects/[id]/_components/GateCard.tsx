@@ -45,6 +45,8 @@ interface GateCardProps {
   onConfirmAssumptions?: (ids: string[]) => Promise<unknown>;
   /** Cờ đỏ đang chặn ký baseline (422 BASELINE_BLOCKED khi Accept ở S-9.5). */
   blockingFlags?: BlockingFlag[];
+  /** Cờ nghi sai nghiệp vụ Lead chưa xác nhận (422 SUSPECTED_FLAGS_UNACKNOWLEDGED, `meta.flags[]`). */
+  suspectedFlags?: BlockingFlag[];
   /** Ký baseline ở S-9.5 chỉ Lead (UC-39); Analyst nộp cho Lead duyệt ở panel Kiểm tra (UC-38). BE chặn 403. */
   canSignOff?: boolean;
   onGoToStep?: (stepId: string) => void;
@@ -107,6 +109,7 @@ export default function GateCard({
   settledAssumptionIds,
   onConfirmAssumptions,
   blockingFlags,
+  suspectedFlags,
   canSignOff = true,
   onGoToStep,
   newFlags,
@@ -184,6 +187,7 @@ export default function GateCard({
 
       <GateFlags
         blockingFlags={blockingFlags}
+        suspectedFlags={suspectedFlags}
         onGoToStep={onGoToStep}
         newFlags={newFlags}
         onFixFlag={onFixFlag}

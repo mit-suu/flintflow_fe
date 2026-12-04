@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { listFlags } from "@/lib/api/flags";
+import { isBlockingFlag } from "../../_components/flag-rules";
 import { listVersions } from "@/lib/api/versions";
 import type { DocVersion } from "@/types/doc-version";
 import { useErrorText } from "../../_components/mode1/i18n";
@@ -38,7 +39,7 @@ export function useDocVersions(projectId: string, { redFlags = true, refreshToke
       Promise.all([
         listVersions(projectId).then((res) => setVersions(res.data ?? [])),
         redFlags
-          ? listFlags(projectId, { level: "red", open: true }).then((res) => setRedOpen((res.data ?? []).filter((f) => f.level === "red").length))
+          ? listFlags(projectId, { level: "red", open: true }).then((res) => setRedOpen((res.data ?? []).filter(isBlockingFlag).length))
           : Promise.resolve(),
       ])
         .then(() => setError(null))
