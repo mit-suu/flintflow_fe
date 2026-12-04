@@ -5,6 +5,8 @@ import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
 import BrokenLinksNotice from "./BrokenLinksNotice";
+import RejectedItemsNotice from "./RejectedItemsNotice";
+import type { RejectedItem } from "../../hooks/useTemplateMigration";
 import type { BrokenLink, Migration, OutlineEntry, OutlineStatus } from "@/types/template-migration";
 
 interface SummaryStepProps {
@@ -13,6 +15,8 @@ interface SummaryStepProps {
   busy: boolean;
   /** Liên kết gãy báo bởi 409 `TEMPLATE_MIGRATION_LINKS_BROKEN` lúc áp dụng (ngoài `migration.broken_links` BE tính trước). */
   brokenLinks: string[];
+  /** Phần tử không ghi được báo bởi 409 `TEMPLATE_MIGRATION_SPINE_REJECTED` lúc áp dụng (FLF-526). */
+  rejectedItems?: readonly RejectedItem[];
   onApply: () => void;
   /** Quay về bước Xem lại thay đổi (chỉ khi lần đổi mẫu chưa `ready`). */
   onBack?: () => void;
@@ -32,7 +36,7 @@ const LEGEND: OutlineStatus[] = ["receives", "needs_content", "dropped"];
  * Bước Áp dụng — dàn tiêu đề của tài liệu sau khi đổi (BE `outline`), theo thứ tự mẫu mới, chỉ tiêu đề; màu tự nói trạng thái, chỉ dòng
  * không in ra hiện nội dung sẽ bỏ. Kèm chi phí (chỉ khi có), cảnh báo đổi ngôn ngữ, liên kết gãy. Áp dụng là bước ghi vào bản nháp.
  */
-export default function SummaryStep({ migration, applying, busy, brokenLinks, onApply, onBack, onCancel }: SummaryStepProps) {
+export default function SummaryStep({ migration, applying, busy, brokenLinks, rejectedItems = [], onApply, onBack, onCancel }: SummaryStepProps) {
   const t = useTranslations("mode1.templateMigration.apply");
   const tRoot = useTranslations("mode1.templateMigration");
   const { credit_estimate: credit, language } = migration;
@@ -82,6 +86,7 @@ export default function SummaryStep({ migration, applying, busy, brokenLinks, on
       )}
       {migration.direction === "reverse" && discarded > 0 && <p className="text-caption text-on-surface-muted">{t("linksNote")}</p>}
       <BrokenLinksNotice links={links} />
+      <RejectedItemsNotice items={rejectedItems} />
 
       <div className="flex flex-wrap items-center gap-3">
         <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
