@@ -13,7 +13,7 @@ import {
   dropOf,
   fillsEditable,
   mergeRequests,
-  removeOf,
+  revertRequests,
   runRequests,
   splitNumber,
   tablePreview,
@@ -91,6 +91,12 @@ describe("review-model — thẻ trái", () => {
     const m = { ...base, groups: { ...base.groups, extra: [{ ...base.groups.extra[0], ai_choices: ["move_to:n3", "move_to:n2"], targets: [{ new_key: "n2", score: 0.7, why: ["title" as const] }], suggested: "keep_custom" }] } };
     expect(card(m, "o1").ai).toEqual({ choice: "move_to:n2", kind: "move", target: "n2" });
   });
+
+  it("mục trống (data_size 0) không có nút AI chuyển: không có chữ để chuyển", () => {
+    const base = placeableFixture();
+    const m = { ...base, groups: { ...base.groups, extra: [{ ...base.groups.extra[0], ai_choices: ["move_to:n2"], data_size: 0, suggested: "drop_from_print" }] } };
+    expect(card(m, "o1").ai).toBeNull();
+  });
 });
 
 describe("review-model — cột phải", () => {
@@ -144,10 +150,12 @@ describe("review-model — dropOf", () => {
     expect(dropOf(placement, card(placement, "o0"), "n3")).toEqual({ ok: true, request: { kind: "decision", decision: { id: "c:placement:o0", choice: "keep_pair" } } });
   });
 
-  it("nút × : giữ riêng nếu có; thẻ đã khớp ⇒ chỉ bỏ ghép", () => {
-    const m = migrationFixture();
-    expect(removeOf(card(m, "o1"))).toEqual({ kind: "decision", decision: { id: "e:o1", choice: "keep_custom" } });
-    expect(removeOf(card(m, "o0"))).toEqual({ kind: "unpair_then", oldKey: "o0", choice: null });
+  it("nút × / kéo về cột mục cũ: chỉ thẻ đã đổi chỗ (placement_changed) được trả về gợi ý ban đầu", () => {
+    const m = migrationFixture({ placement_changed: ["o1"] });
+    expect(revertRequests(m, [card(m, "o0"), card(m, "o1")])).toEqual([{ kind: "revert", oldKey: "o1" }]);
+    // BE cũ chưa trả placement_changed ⇒ không thẻ nào trả về được
+    const old = migrationFixture();
+    expect(revertRequests(old, buildCards(old))).toEqual([]);
   });
 });
 
@@ -162,8 +170,10 @@ describe("review-model — hàng loạt", () => {
       { kind: "pair", pair: { old_key: "o1", new_key: "n1" } },
       { kind: "unpair_then", oldKey: "o0", choice: "keep_custom" },
       { kind: "decision", decision: { id: "b", choice: "y" } },
+      { kind: "revert", oldKey: "o2" },
     ]);
     expect(merged).toEqual({
+      reverts: ["o2"],
       pairs: [
         { old_key: "o1", new_key: "n1" },
         { old_key: "o0", new_key: null },
@@ -181,14 +191,28 @@ describe("review-model — hàng loạt", () => {
     const afterUnpair = migrationFixture({ groups: emptyGroups({ extra: [{ id: "e:o0", old_key: "o0", heading_text: "Yêu cầu khác", section_id: "fixed:5.4", follower_keys: [], choices: ["keep_custom", "drop_from_print"], ai_choices: [], decision_required: true }] }) });
     const editPairs = vi.fn(async () => afterUnpair);
     const decide = vi.fn(async () => afterUnpair);
-    await runRequests([{ kind: "unpair_then", oldKey: "o0", choice: "keep_custom" }], { editPairs, decide }, m);
+    const revertPlacements = vi.fn(async () => m);
+    await runRequests([{ kind: "unpair_then", oldKey: "o0", choice: "keep_custom" }], { editPairs, decide, revertPlacements }, m);
+    expect(revertPlacements).not.toHaveBeenCalled();
     expect(editPairs).toHaveBeenCalledWith([{ old_key: "o0", new_key: null }]);
     expect(decide).toHaveBeenCalledWith({ decisions: [{ id: "e:o0", choice: "keep_custom" }] });
 
     const failing = vi.fn(async () => null);
     const decide2 = vi.fn();
-    expect(await runRequests([{ kind: "pair", pair: { old_key: "o1", new_key: "n1" } }, { kind: "decision", decision: { id: "a", choice: "b" } }], { editPairs: failing, decide: decide2 }, m)).toBeNull();
+    expect(await runRequests([{ kind: "pair", pair: { old_key: "o1", new_key: "n1" } }, { kind: "decision", decision: { id: "a", choice: "b" } }], { editPairs: failing, decide: decide2, revertPlacements }, m)).toBeNull();
     expect(decide2).not.toHaveBeenCalled();
+  });
+
+  it("runRequests: trả về gửi trước, lỗi ⇒ dừng không gửi ghép / quyết định", async () => {
+    const m = placeableFixture();
+    const calls: string[] = [];
+    const api = { editPairs: vi.fn(async () => (calls.push("pairs"), m)), decide: vi.fn(async () => (calls.push("decide"), m)), revertPlacements: vi.fn(async () => (calls.push("revert"), m)) };
+    await runRequests([{ kind: "pair", pair: { old_key: "o1", new_key: "n1" } }, { kind: "revert", oldKey: "o0" }, { kind: "revert", oldKey: "o2" }], api, m);
+    expect(calls).toEqual(["revert", "pairs"]);
+    expect(api.revertPlacements).toHaveBeenCalledWith(["o0", "o2"]);
+    const failing = { ...api, revertPlacements: vi.fn(async () => null), editPairs: vi.fn() };
+    expect(await runRequests([{ kind: "revert", oldKey: "o0" }, { kind: "pair", pair: { old_key: "o1", new_key: "n1" } }], failing, m)).toBeNull();
+    expect(failing.editPairs).not.toHaveBeenCalled();
   });
 });
 

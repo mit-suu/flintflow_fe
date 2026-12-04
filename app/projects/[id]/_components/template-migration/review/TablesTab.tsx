@@ -10,7 +10,7 @@ import TablePreview from "./TablePreview";
 const WAYS = ["map_by_header", "keep_old_table", "ai_resolve"] as const;
 
 /** Tab Bảng đổi cột: mỗi bảng một thẻ có nhóm nút cách xếp + xem trước đầu bảng; tích nhiều bảng rồi chọn cách xếp một lần. */
-export default function TablesTab({ rows, busy, run }: { rows: TableRow[]; busy: boolean; run: (requests: ReviewRequest[]) => Promise<void> }) {
+export default function TablesTab({ rows, busy, run }: { rows: TableRow[]; busy: boolean; run: (requests: ReviewRequest[]) => Promise<unknown> }) {
   const t = useTranslations("mode1.templateMigration.review.tables");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const picked = rows.filter((r) => selected.has(r.id));

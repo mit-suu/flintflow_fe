@@ -29,8 +29,7 @@ const EXTRA_RULES = [
   // FLF-278 trên FLF-335/336 — chế độ 3 (mẫu bắt buộc): mục FlintFlow mẫu không có / mục của mẫu còn trống
   "template_section_absent",
   "template_section_empty",
-  // FLF-395: sau khi đổi mẫu — mục của mẫu mới chưa viết (đỏ) / tham chiếu số mục theo đánh số cũ (vàng)
-  "template_section_migration_missing",
+  // FLF-395: sau khi đổi mẫu — tham chiếu số mục theo đánh số cũ (vàng); mục của mẫu mới chưa viết dùng chung template_section_empty
   "section_reference_after_migration",
   // Luật Code mới: tên trùng, từ mơ hồ, thiếu nguồn, thiếu loại nội dung chuẩn, thiếu mục của mẫu chuẩn
   "duplicate_name",

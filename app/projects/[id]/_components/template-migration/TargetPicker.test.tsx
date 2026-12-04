@@ -69,13 +69,16 @@ describe("TargetPicker", () => {
     expect(screen.queryByText("Tổ chức chưa có mẫu đã đăng.")).not.toBeInTheDocument();
   });
 
-  it("chọn file bằng nút có chữ theo ngôn ngữ giao diện, hiện tên file đã chọn", () => {
+  it("ô thả file như màn tạo dự án: chọn xong hiện tên file, bỏ file thì ô thả quay lại", () => {
     renderWithIntl(<TargetPicker orgId="o1" canPublish={false} busy={false} preselect={null} previous={null} onStart={vi.fn()} />);
     openFile();
-    expect(screen.getByText("Chưa chọn file")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Chọn file" })).toBeInTheDocument();
+    expect(screen.getByText("Kéo thả file vào đây hoặc bấm để chọn")).toBeInTheDocument();
+    expect(screen.getByText("Chỉ nhận file .docx")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("File mẫu (.docx)"), { target: { files: [new File(["x"], "mau.docx")] } });
     expect(screen.getByText("mau.docx")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ file mau.docx" }));
+    expect(screen.queryByText("mau.docx")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("File mẫu (.docx)")).toBeInTheDocument();
   });
 
   it("điền sẵn mẫu + bản từ thông báo và có lối quay về mẫu trước", async () => {

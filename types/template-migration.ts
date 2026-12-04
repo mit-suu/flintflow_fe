@@ -255,6 +255,8 @@ export interface Migration {
   decisions: MigrationDecision[];
   /** Dòng đoán chưa xác nhận (và mục của bản ghi cũ chưa có gợi ý) — rỗng mới `ready` được. */
   undecided: string[];
+  /** Mục cũ (old_key) người dùng đã đổi chỗ so với gợi ý ban đầu — chỉ các mục này có × / kéo về cột mục cũ được. BE cũ chưa có ⇒ thiếu. */
+  placement_changed?: string[];
   /** Dàn tiêu đề tài liệu sau khi đổi. Bản BE cũ chưa có ⇒ thiếu. */
   outline?: OutlineEntry[];
   language: { source: string; target: string; needs_translation: boolean; /** Chỉ đổi ngôn ngữ tài liệu (mode 2 / từ FPT): không dịch Spine, không credit. */ switches_document_language: boolean };

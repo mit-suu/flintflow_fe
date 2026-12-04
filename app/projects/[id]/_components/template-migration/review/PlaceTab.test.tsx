@@ -7,13 +7,19 @@ import ReviewShell from "./ReviewShell";
 
 const resolved = () => vi.fn<() => Promise<Migration | null>>().mockResolvedValue(null);
 const render = (m: Migration = migrationFixture()) => {
-  const h = { onDecide: resolved(), onEditPairs: resolved(), onContinue: vi.fn<() => void>() };
-  renderWithIntl(<ReviewShell migration={m} busy={false} onDecide={h.onDecide} onEditPairs={h.onEditPairs} onContinue={h.onContinue} onCancel={() => {}} />);
+  const h = { onDecide: resolved(), onEditPairs: resolved(), onRevertPlacements: resolved(), onContinue: vi.fn<() => void>() };
+  renderWithIntl(<ReviewShell migration={m} busy={false} onDecide={h.onDecide} onEditPairs={h.onEditPairs} onRevertPlacements={h.onRevertPlacements} onContinue={h.onContinue} onCancel={() => {}} />);
   return h;
 };
 const card = (title: string) => [...document.querySelectorAll<HTMLElement>("[data-card]")].find((el) => el.textContent?.includes(title))!;
-const dataTransfer = () => ({ setData: () => {}, setDragImage: () => {}, effectAllowed: "" });
-const nextFrame = () => act(() => new Promise<void>((r) => requestAnimationFrame(() => r())));
+/** Kéo bằng chuột (pointer event): bấm giữ, rê quá ngưỡng, nhả lên đích (jsdom không có elementFromPoint ⇒ trỏ thẳng tới đích). */
+const dragTo = async (from: HTMLElement, to: HTMLElement) => {
+  document.elementFromPoint = vi.fn(() => to);
+  fireEvent.pointerDown(from, { button: 0, pointerType: "mouse", clientX: 10, clientY: 300 });
+  fireEvent.pointerMove(window, { clientX: 60, clientY: 300 });
+  fireEvent.pointerUp(window, { clientX: 60, clientY: 300 });
+  await act(async () => {});
+};
 
 /** Hai mục thừa cùng đoán (vàng) để thử chọn nhiều. */
 const twoGuesses = (): Migration => {
@@ -54,13 +60,45 @@ describe("PlaceTab", () => {
 
   it("kéo thẻ thả vào Không in ra ⇒ PATCH drop_from_print", async () => {
     const h = render();
-    fireEvent.dragStart(card("Ghi chú triển khai"), { dataTransfer: dataTransfer() });
-    await nextFrame();
-    const bin = document.querySelector<HTMLElement>('[data-bin="drop_from_print"]')!;
-    fireEvent.dragOver(bin, { dataTransfer: dataTransfer() });
-    fireEvent.drop(bin, { dataTransfer: dataTransfer() });
-    await act(async () => {});
+    await dragTo(card("Ghi chú triển khai"), document.querySelector<HTMLElement>('[data-bin="drop_from_print"]')!);
     expect(h.onDecide).toHaveBeenCalledWith({ decisions: [{ id: "e:o1", choice: "drop_from_print" }] });
+  });
+
+  it("rê chưa quá ngưỡng rồi nhả ⇒ chỉ là bấm, không gửi gì", async () => {
+    const h = render();
+    document.elementFromPoint = vi.fn(() => document.querySelector<HTMLElement>('[data-bin="drop_from_print"]'));
+    fireEvent.pointerDown(card("Ghi chú triển khai"), { button: 0, pointerType: "mouse", clientX: 10, clientY: 300 });
+    fireEvent.pointerMove(window, { clientX: 12, clientY: 301 });
+    fireEvent.pointerUp(window, { clientX: 12, clientY: 301 });
+    await act(async () => {});
+    expect(h.onDecide).not.toHaveBeenCalled();
+  });
+
+  it("× chỉ có trên chip đã đổi chỗ; bấm × ⇒ trả về gợi ý ban đầu", async () => {
+    render();
+    expect(screen.queryByRole("button", { name: "Trả Ghi chú triển khai về chỗ gợi ý ban đầu" })).toBeNull();
+    document.body.innerHTML = "";
+    const h = render(migrationFixture({ undecided: ["e:o1"], placement_changed: ["o1"] }));
+    fireEvent.click(screen.getByRole("button", { name: "Trả Ghi chú triển khai về chỗ gợi ý ban đầu" }));
+    await act(async () => {});
+    expect(h.onRevertPlacements).toHaveBeenCalledWith(["o1"]);
+    expect(h.onDecide).not.toHaveBeenCalled();
+  });
+
+  it("kéo chip đã đổi chỗ về cột mục cũ ⇒ trả về; kéo thẻ từ chính cột mục cũ thả lại đó ⇒ không gì", async () => {
+    const h = render(migrationFixture({ undecided: ["e:o1"], placement_changed: ["o1"] }));
+    const source = document.querySelector<HTMLElement>('[data-drop="source"]')!;
+    await dragTo(card("Ghi chú triển khai"), source);
+    expect(h.onRevertPlacements).not.toHaveBeenCalled();
+    await dragTo(document.querySelector<HTMLElement>('[data-chip="o1"]')!, source);
+    expect(h.onRevertPlacements).toHaveBeenCalledWith(["o1"]);
+  });
+
+  it("chip chưa đổi chỗ kéo về cột mục cũ ⇒ không gì", async () => {
+    const h = render();
+    await dragTo(document.querySelector<HTMLElement>('[data-chip="o1"]')!, document.querySelector<HTMLElement>('[data-drop="source"]')!);
+    expect(h.onRevertPlacements).not.toHaveBeenCalled();
+    expect(h.onDecide).not.toHaveBeenCalled();
   });
 
   it("bàn phím: Enter trên thẻ mở Chuyển tới…, chọn mục ⇒ PATCH; Esc đóng", async () => {

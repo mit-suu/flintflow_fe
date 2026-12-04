@@ -2290,7 +2290,7 @@
       "mockupWaiting": "Waiting for {count} screens to finish drawing; the draft downloads automatically when done.",
       "mockupExportNow": "Export now",
       "mockupWait": "Wait until drawn, then export",
-      "migrationMissing": "{count, plural, one {# section of the new template is} other {# sections of the new template are}} still unwritten after the template change. The draft can still be downloaded, but a new version cannot be released yet."
+      "migrationMissing": "{count, plural, one {# template section has} other {# template sections have}} no content yet. The draft can still be downloaded, but a new version cannot be released yet."
     },
     "change": {
       "title": "Edit by command",
@@ -3188,7 +3188,6 @@
       "accepted_as_is": "Accepted as is",
       "template_section_absent": "The required template has no such section",
       "template_section_empty": "Template section has no content yet",
-      "template_section_migration_missing": "New template section has no content yet",
       "section_reference_after_migration": "References a section number from the old numbering"
     },
     "comments": {
@@ -5251,7 +5250,6 @@
         "import_needs_review": "Needs review",
         "template_section_absent": "The template has no such section",
         "template_section_empty": "Template section is empty",
-        "template_section_migration_missing": "New template section has no content yet",
         "section_reference_after_migration": "References a section number from the old numbering"
       },
       "violations": {
@@ -5560,7 +5558,7 @@
       "confirmRelease": "Confirm release",
       "conciseRecord": "Let AI shorten the change descriptions in the Record of Changes",
       "conciseRecordHint": "{credits, plural, =0 {No credit needed.} other {Costs about # credit.}} Off by default: descriptions are built from the changes themselves.",
-      "blockedMigrationMissing": "{count, plural, one {# section of the new template is} other {# sections of the new template are}} still unwritten after the template change. Write them (through a change request) before submitting or releasing.",
+      "blockedMigrationMissing": "{count, plural, one {# template section has} other {# template sections have}} no content yet. Write them before submitting or releasing.",
       "unsentPill": "{count, plural, one {# CR not sent to Lead} other {# CRs not sent to Lead}}",
       "previousRounds": "{count, plural, one {# earlier change request} other {# earlier change requests}}",
       "previousRoundReason": "“{reason}”"
@@ -5856,6 +5854,7 @@
       "refresh": "Reload",
       "untranslatedNote": "{count, plural, one {# passage} other {# passages}} could not be translated and keep the original text{sections, select, none {} other { in these sections: {sections}}}. Fix them through a change request.",
       "appliedNote": "The document now follows template {name} (version {version}).",
+      "appliedNoteStandard": "Moved the document to the {name} template.",
       "changeAgain": "Choose another template",
       "cancelMigration": "Cancel template change",
       "cancelConfirm": {
@@ -5909,8 +5908,8 @@
         "fileHelpLead": "A new .docx becomes this project's template. As Lead you can also publish it to the organization library.",
         "fileHelpAnalyst": "The .docx is used for this project only and is not added to the organization library.",
         "fileLabel": "Template file (.docx)",
-        "chooseFile": "Choose file",
-        "noFile": "No file chosen",
+        "fileDropHint": ".docx files only",
+        "removeFile": "Remove {name}",
         "publish": "Publish to the organization library",
         "nameLabel": "Template name in the library",
         "nameRequired": "Enter a template name to publish it to the library.",
@@ -5944,12 +5943,13 @@
         "distribute": "Split by requirement"
       },
       "missing": {
-        "aria": "Sections missing after the template change",
-        "title": "{count, plural, one {# section of the new template has} other {# sections of the new template have}} no content yet",
+        "aria": "Template sections without content",
+        "title": "{count, plural, one {# template section has} other {# template sections have}} no content yet",
         "blocksRelease": "Blocks release",
         "write": "Write",
         "prefillTitle": "Write content for {label}",
-        "prefillDescription": "{label} exists in the new template but not in the previous document. Write the content for it."
+        "prefillDescription": "Section {label} of the template has no content yet. Write the content for this section.",
+        "draft": "Ask AI to draft"
       },
       "revert": {
         "action": "Undo template change",
@@ -6030,8 +6030,8 @@
           "noteAi": "AI split",
           "noteSplit": "a part",
           "suggestedHere": "suggested",
-          "removeChip": "Remove {title}",
-          "removeTitle": "Remove from here",
+          "removeChip": "Return {title} to the original suggestion",
+          "removeTitle": "Return to the original suggestion",
           "chipTitle": "Section {title} of the current document. Drag elsewhere or press Enter to move it",
           "bins": {
             "keep_custom": {
@@ -6060,7 +6060,8 @@
             "title": "Move “{title}” to…",
             "search": "Find a section of the new template",
             "empty": "No valid place",
-            "label": "Places to move to"
+            "label": "Places to move to",
+            "revert": "Return to the original suggestion"
           }
         },
         "tables": {
@@ -6161,6 +6162,8 @@
         "partDistributed": "{heading} (part)",
         "fromSpine": "Printed from data",
         "droppedMore": "and {count} more",
+        "droppedGroup": "Not printed ({count, plural, one {# section} other {# sections}})",
+        "droppedGroupHint": "These sections have no place in the new template, so they are left out of the document. Their content stays in the project data.",
         "credit": "Cost",
         "creditTranslation": "Translation ({batches} batches)",
         "creditAi": "AI rearranging",
@@ -6178,6 +6181,11 @@
         "linksNote": "Discarding edits may break links; the system checks before writing.",
         "linksBroken": "Cannot apply yet because links between sections would break:",
         "linksBrokenHelp": "Choose Keep for the related sections (or Keep all) to apply."
+      },
+      "page": {
+        "back": "Back to document",
+        "title": "Change document template",
+        "loading": "Opening template change"
       }
     }
   }

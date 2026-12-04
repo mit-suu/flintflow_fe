@@ -4,23 +4,34 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import SearchInput from "@/components/ui/SearchInput";
 import type { Migration } from "@/types/template-migration";
-import { aiRequests, approveRequests, binItems, buildDoc, dropOf, fold, removeOf, templateStyleVars, type Bin, type ReviewRequest, type SourceCardModel } from "../review-model";
+import { aiRequests, approveRequests, binItems, buildDoc, changedKeys, dropOf, fold, revertRequests, templateStyleVars, type Bin, type ReviewRequest, type SourceCardModel } from "../review-model";
 import { HintBox, Switch, toggled } from "./controls";
 import JumpButtons from "./JumpButtons";
 import MoveToPicker, { type PickerOption } from "./MoveToPicker";
 import SourceCards from "./SourceCards";
-import { setGroupDragImage, type DropHandlers } from "./drop-zone";
+import { SOURCE_DROP, type DropHandlers } from "./drop-zone";
+import { beginPointerDrag } from "./pointer-drag";
 import TemplateDoc from "./TemplateDoc";
 
 interface PlaceTabProps {
   migration: Migration;
   cards: SourceCardModel[];
   busy: boolean;
-  run: (requests: ReviewRequest[]) => Promise<void>;
+  /** Gửi thao tác; trả lần đổi mẫu mới nhất (`null` = lỗi, hook đã báo). */
+  run: (requests: ReviewRequest[]) => Promise<Migration | null>;
   flashGuess: boolean;
 }
 
 const FLASH_MS = 2200;
+/** Thông báo "chưa trả về được chỗ cũ" hiện bao lâu. */
+/** Rê thẻ đang kéo lên nút nhảy bao lâu thì tự cuộn tới phần cuối. */
+const HOVER_JUMP_MS = 600;
+
+/** Thẻ đang kéo + kéo từ đâu: cột mục cũ (`card`) hay chip bên mẫu mới (`chip`, mới thả về cột mục cũ được). */
+interface Dragging {
+  group: SourceCardModel[];
+  from: "card" | "chip";
+}
 
 /** Tab Ghép mục: trái là thẻ mục cũ (kéo được, chọn hàng loạt), phải là mẫu mới trải ra như tài liệu theo style của file mẫu. */
 export default function PlaceTab({ migration, cards, busy, run, flashGuess }: PlaceTabProps) {
@@ -30,15 +41,18 @@ export default function PlaceTab({ migration, cards, busy, run, flashGuess }: Pl
   const [leftQ, setLeftQ] = useState("");
   const [rightQ, setRightQ] = useState("");
   const [spot, setSpot] = useState<Set<string> | null>(null);
-  const [dragging, setDragging] = useState<SourceCardModel[] | null>(null);
+  const [dragging, setDragging] = useState<Dragging | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [picker, setPicker] = useState<{ cards: SourceCardModel[]; anchor: HTMLElement } | null>(null);
   const [flash, setFlash] = useState<{ chip: string | null; node: string | null }>({ chip: null, node: null });
   const [tailSeen, setTailSeen] = useState(false);
   const tailRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const jumpTimer = useRef<{ bin: string; timer: ReturnType<typeof setTimeout> } | null>(null);
 
   const doc = useMemo(() => buildDoc(migration, cards), [migration, cards]);
+  const changed = changedKeys(migration);
   const bins = useMemo(() => ({ keep_custom: binItems(cards, "keep_custom"), drop_from_print: binItems(cards, "drop_from_print") }), [cards]);
   const nameOf = useMemo(() => new Map(doc.map((n) => [n.key, [n.number, n.title].filter(Boolean).join(" ")])), [doc]);
   const targetName = (key: string) => nameOf.get(key) ?? key;
@@ -56,7 +70,12 @@ export default function PlaceTab({ migration, cards, busy, run, flashGuess }: Pl
     io.observe(el);
     return () => io.disconnect();
   }, []);
-  useEffect(() => () => void (flashTimer.current && clearTimeout(flashTimer.current)), []);
+  useEffect(
+    () => () => {
+      for (const timer of [flashTimer.current, jumpTimer.current?.timer]) if (timer) clearTimeout(timer);
+    },
+    []
+  );
 
   const flashAt = (next: { chip: string | null; node: string | null }, el: Element | null) => {
     el?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -76,60 +95,99 @@ export default function PlaceTab({ migration, cards, busy, run, flashGuess }: Pl
     if (!list.length) return;
     if (clear) setSelected(new Set());
     setSpot(null);
-    await run(list);
+    const reverted = list.flatMap((r) => (r.kind === "revert" ? [r.oldKey] : []));
+    const latest = await run(list);
+    if (!reverted.length || !latest) return;
+    // Nháy chip ở chỗ nó vừa về (chỗ ban đầu đã có mục khác thì BE gộp nó vào đúng heading đó, vẫn là chỗ ban đầu)
+    requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-chip="${CSS.escape(reverted[0])}"]`);
+      if (el) flashAt({ chip: reverted[0], node: null }, el);
+    });
   };
   const groupOf = (card: SourceCardModel) => (picked.has(card.oldKey) && picked.size > 1 ? cards.filter((c) => picked.has(c.oldKey)) : [card]);
+  /** Thả lên cột mục cũ: chỉ thẻ kéo từ chip bên mẫu mới, và chỉ thẻ đã đổi chỗ (trả về gợi ý ban đầu). */
+  const canRevert = (d: Dragging | null) => !!d && d.from === "chip" && revertRequests(migration, d.group).length > 0;
   const place = (group: SourceCardModel[], target: string) => {
+    if (target === SOURCE_DROP) return void send(revertRequests(migration, group), group.length > 1);
     const requests = group.map((c) => dropOf(migration, c, target)).flatMap((r) => (r.ok ? [r.request] : []));
     void send(requests, group.length > 1);
   };
+  const okFor = (d: Dragging, target: string) => (target === SOURCE_DROP ? canRevert(d) : d.group.some((c) => dropOf(migration, c, target).ok));
 
-  const startDrag = (card: SourceCardModel, e: React.DragEvent) => {
-    const group = groupOf(card);
-    e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/plain", group.map((c) => c.oldKey).join(","));
-    if (group.length > 1) setGroupDragImage(e, t("dragCount", { count: group.length }));
-    // Đổi state sau khung hình đầu: render lại ngay trong dragstart làm trình duyệt huỷ thao tác kéo
-    requestAnimationFrame(() => setDragging(group));
+  const stopJump = () => {
+    if (jumpTimer.current) clearTimeout(jumpTimer.current.timer);
+    jumpTimer.current = null;
   };
   const endDrag = () => {
+    stopJump();
     setDragging(null);
     setOver(null);
   };
+  /** Bấm giữ rồi rê thẻ (cột trái) hoặc chip (mẫu mới): kéo cả nhóm đang chọn nếu thẻ nằm trong nhóm đó. */
+  const startDrag = (card: SourceCardModel, from: Dragging["from"], e: React.PointerEvent) => {
+    if (busy) return;
+    const d: Dragging = { group: groupOf(card), from };
+    beginPointerDrag(e, {
+      onStart: () => {
+        setDragging(d);
+        return d.group.length;
+      },
+      onOver: (target, el) => {
+        setOver(target && okFor(d, target) ? target : null);
+        // Rê lên nút nhảy một lúc ⇒ cuộn tới phần cuối (thả lên nút thì đặt luôn)
+        const bin = el?.dataset.jump ?? null;
+        if (jumpTimer.current?.bin === bin) return;
+        stopJump();
+        if (bin) jumpTimer.current = { bin, timer: setTimeout(() => jump(bin as Bin), HOVER_JUMP_MS) };
+      },
+      onDrop: (target) => {
+        endDrag();
+        if (target && okFor(d, target)) place(d.group, target);
+      },
+      onCancel: endDrag,
+      topInset: () => parseFloat(getComputedStyle(rootRef.current ?? document.body).getPropertyValue("--review-top")) || 0,
+    });
+  };
   const drop: DropHandlers = {
-    check: dragging ? (target) => {
-      const results = dragging.map((c) => dropOf(migration, c, target));
-      return results.find((r) => r.ok) ?? results[0];
-    } : null,
+    check:
+      dragging && dragging.group.length
+        ? (target) => {
+            const results = dragging.group.map((c) => dropOf(migration, c, target));
+            return results.find((r) => r.ok) ?? results[0];
+          }
+        : null,
     over,
-    suggested: new Set(dragging?.length === 1 ? (dragging[0].item?.targets ?? []).map((x) => x.new_key) : []),
-    onOver: setOver,
-    onDrop: (target) => {
-      const group = dragging ?? [];
-      endDrag();
-      place(group, target);
-    },
+    suggested: new Set(dragging?.group.length === 1 ? (dragging.group[0].item?.targets ?? []).map((x) => x.new_key) : []),
   };
   const chips = {
     busy,
     flashKey: flash.chip,
-    onChipDragStart: startDrag,
-    onDragEnd: endDrag,
-    onRemove: (card: SourceCardModel) => void send([removeOf(card)]),
+    changed,
+    onChipPointerDown: (card: SourceCardModel, e: React.PointerEvent) => startDrag(card, "chip", e),
+    onRemove: (card: SourceCardModel) => void send(revertRequests(migration, [card])),
     onOpenPicker: (card: SourceCardModel, anchor: HTMLElement) => setPicker({ cards: groupOf(card), anchor }),
   };
+
   const pickerOptions = (group: SourceCardModel[]): PickerOption[] => {
     const ok = (target: string) => group.some((c) => dropOf(migration, c, target).ok);
     const sug = new Set(group.length === 1 ? (group[0].item?.targets ?? []).map((x) => x.new_key) : []);
     return [
+      // Bàn phím ngang với kéo về cột mục cũ: chỉ thẻ đã đổi chỗ
+      ...(revertRequests(migration, group).length ? [{ target: SOURCE_DROP, label: t("picker.revert") }] : []),
       ...doc.filter((n) => !n.locked && ok(n.key)).map((n) => ({ target: n.key, label: targetName(n.key), suggested: sug.has(n.key) })),
       ...(["keep_custom", "drop_from_print"] as const).filter(ok).map((bin) => ({ target: bin, label: t(`bins.${bin}.title`) })),
     ];
   };
+  const dropBack = canRevert(dragging);
 
   return (
-    <div className="@container grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-      <section aria-label={t("sourceTitle")} className="relative flex min-h-[420px] flex-col lg:sticky lg:top-[var(--review-top,0px)] lg:h-[calc(100vh-32px-var(--review-top,0px)-48px)]">
+    <div ref={rootRef} className="@container grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <section
+        aria-label={t("sourceTitle")}
+        data-drop={SOURCE_DROP}
+        // Rê chip đã đổi chỗ vào cột này ⇒ nền nhạt báo "thả để trả về chỗ gợi ý ban đầu"
+        className={`relative flex min-h-[420px] flex-col rounded-card transition-colors lg:sticky lg:top-[var(--review-top,0px)] lg:h-[calc(100dvh-var(--review-top,0px)-24px)] ${dropBack && over === SOURCE_DROP ? "bg-primary-soft" : ""}`}
+      >
         <div className="flex flex-col gap-2 px-1 pt-3.5 pb-2">
           <h3 className="flex items-center gap-2 text-body font-bold text-on-surface">
             {t("sourceTitle")} <small className="text-caption font-normal text-on-surface-muted">{t("sourceCount", { count: cards.length, review })}</small>
@@ -144,7 +202,7 @@ export default function PlaceTab({ migration, cards, busy, run, flashGuess }: Pl
           cards={leftCards}
           selected={picked}
           spot={spot}
-          draggingKeys={new Set((dragging ?? []).map((c) => c.oldKey))}
+          draggingKeys={new Set((dragging?.group ?? []).map((c) => c.oldKey))}
           busy={busy}
           flashGuess={flashGuess}
           showOk={!onlyReview}
@@ -155,8 +213,7 @@ export default function PlaceTab({ migration, cards, busy, run, flashGuess }: Pl
           onApprove={(list) => void send(approveRequests(list), true)}
           onAi={(list) => void send(aiRequests(list), list.length > 1)}
           onLocate={locate}
-          onDragStart={startDrag}
-          onDragEnd={endDrag}
+          onPointerDown={(card, e) => startDrag(card, "card", e)}
           onOpenPicker={chips.onOpenPicker}
         />
       </section>

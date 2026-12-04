@@ -21,15 +21,15 @@ interface SourceCardsProps {
   onApprove: (cards: SourceCardModel[]) => void;
   onAi: (cards: SourceCardModel[]) => void;
   onLocate: (card: SourceCardModel) => void;
-  onDragStart: (card: SourceCardModel, e: React.DragEvent) => void;
-  onDragEnd: () => void;
+  /** Bấm giữ rồi rê thẻ: kéo (`beginPointerDrag`). */
+  onPointerDown: (card: SourceCardModel, e: React.PointerEvent) => void;
   onOpenPicker: (card: SourceCardModel, anchor: HTMLElement) => void;
 }
 
 const GROUPS: readonly CardStatus[] = ["guess", "none", "ok"];
 
 /** Cột trái: nhóm vàng và nhóm đỏ cạnh nhau, nhóm ổn trải ngang bên dưới; thanh chọn tối nổi ở đáy cột. */
-export default function SourceCards({ cards, selected, spot, draggingKeys, busy, flashGuess, showOk, targetName, onSelect, onClear, onSpot, onApprove, onAi, onLocate, onDragStart, onDragEnd, onOpenPicker }: SourceCardsProps) {
+export default function SourceCards({ cards, selected, spot, draggingKeys, busy, flashGuess, showOk, targetName, onSelect, onClear, onSpot, onApprove, onAi, onLocate, onPointerDown, onOpenPicker }: SourceCardsProps) {
   const t = useTranslations("mode1.templateMigration.review.place");
   const picked = cards.filter((c) => selected.has(c.oldKey));
   const approve = approvable(picked);
@@ -73,8 +73,7 @@ export default function SourceCards({ cards, selected, spot, draggingKeys, busy,
                   onToggle={(v) => onSelect([card.oldKey], v)}
                   onLocate={() => onLocate(card)}
                   onAi={() => onAi([card])}
-                  onDragStart={(e) => onDragStart(card, e)}
-                  onDragEnd={onDragEnd}
+                  onPointerDown={(e) => onPointerDown(card, e)}
                   onOpenPicker={(anchor) => onOpenPicker(card, anchor)}
                 />
               ))}

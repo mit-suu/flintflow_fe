@@ -91,7 +91,8 @@ const aiOf = (item: ExtraItem | ConflictItem, group: "extra" | "conflict", choic
   if (group === "conflict" && (item as ConflictItem).kind === "split_section") {
     return item.choices.includes("ai_resolve") && choice !== "ai_resolve" ? { choice: "ai_resolve", kind: "split", target: null } : null;
   }
-  if (!item.ai_choices.length) return null;
+  // Mục trống: không có chữ để AI chuyển (lần đổi mẫu mở từ trước khi BE bỏ lựa chọn AI cho mục trống)
+  if (!item.ai_choices.length || item.data_size === 0) return null;
   // Mục hợp nhất BE chấm cao nhất (là lựa chọn AI) đi trước; không có thì lựa chọn AI đầu tiên
   const hinted = (item.targets ?? []).map((t) => `move_to:${t.new_key}`).find((c) => item.ai_choices.includes(c));
   const pick = hinted ?? item.ai_choices[0];
@@ -174,7 +175,12 @@ export const binItems = (cards: readonly SourceCardModel[], bin: Bin): SourceCar
  * Một thao tác của người dùng. `unpair_then`: thẻ đã khớp chưa có lựa chọn này ⇒ bỏ ghép trước (BE biến nó thành dòng thừa), rồi gửi
  * quyết định trên dòng thừa BE trả về (`choice` = null: chỉ bỏ ghép, BE tự chọn chỗ mặc định).
  */
-export type ReviewRequest = { kind: "decision"; decision: MigrationDecision } | { kind: "pair"; pair: PairEdit } | { kind: "unpair_then"; oldKey: string; choice: string | null };
+export type ReviewRequest =
+  | { kind: "decision"; decision: MigrationDecision }
+  | { kind: "pair"; pair: PairEdit }
+  | { kind: "unpair_then"; oldKey: string; choice: string | null }
+  /** Trả mục cũ về chỗ hệ thống gợi ý ban đầu (× trên chip / kéo về cột mục cũ). */
+  | { kind: "revert"; oldKey: string };
 
 export type DropReason = "example" | "merged" | "taken" | "same" | "not_allowed";
 export type DropResult = { ok: true; request: ReviewRequest } | { ok: false; reason: DropReason };
@@ -216,11 +222,13 @@ export const dropOf = (m: Migration, card: SourceCardModel, target: string): Dro
   return { ok: true, request: { kind: "unpair_then", oldKey: card.oldKey, choice: `move_to:${target}` } };
 };
 
-/** Nút × trên chip: phần đó rời chỗ. Thẻ có lựa chọn "giữ riêng" ⇒ giữ riêng; thẻ đã khớp ⇒ bỏ ghép, BE tự đặt chỗ mặc định. */
-export const removeOf = (card: SourceCardModel): ReviewRequest | null => {
-  const bin = BINS.find((b) => card.item?.choices.includes(b));
-  if (bin && card.choice !== bin) return { kind: "decision", decision: { id: card.item!.id, choice: bin } };
-  return card.group === "extra" ? null : { kind: "unpair_then", oldKey: card.oldKey, choice: null };
+/** Mục cũ người dùng đã đổi chỗ so với gợi ý ban đầu (BE `placement_changed`): chỉ các mục này có × / kéo về cột mục cũ được. */
+export const changedKeys = (m: Migration): ReadonlySet<string> => new Set(m.placement_changed ?? []);
+
+/** × trên chip / thả về cột mục cũ: các thẻ đã đổi chỗ về lại gợi ý ban đầu; thẻ chưa đổi chỗ bỏ qua. */
+export const revertRequests = (m: Migration, cards: readonly SourceCardModel[]): ReviewRequest[] => {
+  const changed = changedKeys(m);
+  return cards.filter((c) => changed.has(c.oldKey)).map((c) => ({ kind: "revert", oldKey: c.oldKey }));
 };
 
 /** Thẻ "Duyệt" làm được: gợi ý chưa chắc có lựa chọn chọn sẵn. */
@@ -232,18 +240,21 @@ export const aiAble = (cards: readonly SourceCardModel[]): SourceCardModel[] => 
 export const aiRequests = (cards: readonly SourceCardModel[]): ReviewRequest[] => aiAble(cards).map((c) => ({ kind: "decision", decision: { id: c.item!.id, choice: c.ai!.choice } }));
 
 export interface MergedRequests {
+  /** Mục cũ trả về gợi ý ban đầu — gửi trước mọi thao tác khác. */
+  reverts: string[];
   pairs: PairEdit[];
   decisions: MigrationDecision[];
   /** Quyết định gửi sau khi bỏ ghép (dòng thừa mới của BE). */
   followUps: { oldKey: string; choice: string }[];
 }
 
-/** Gộp nhiều thao tác: mỗi loại một PATCH, `pairs` gửi trước `decisions`. */
+/** Gộp nhiều thao tác: mỗi loại một request, `reverts` ⇒ `pairs` ⇒ `decisions`. */
 export const mergeRequests = (requests: readonly ReviewRequest[]): MergedRequests => {
-  const out: MergedRequests = { pairs: [], decisions: [], followUps: [] };
+  const out: MergedRequests = { reverts: [], pairs: [], decisions: [], followUps: [] };
   for (const r of requests) {
     if (r.kind === "decision") out.decisions.push(r.decision);
     else if (r.kind === "pair") out.pairs.push(r.pair);
+    else if (r.kind === "revert") out.reverts.push(r.oldKey);
     else {
       out.pairs.push({ old_key: r.oldKey, new_key: null });
       if (r.choice) out.followUps.push({ oldKey: r.oldKey, choice: r.choice });
@@ -262,12 +273,17 @@ export const followUpDecisions = (m: Migration, followUps: MergedRequests["follo
 export interface ReviewApi {
   editPairs: (pairs: PairEdit[]) => Promise<Migration | null>;
   decide: (change: { decisions: MigrationDecision[] }) => Promise<Migration | null>;
+  revertPlacements: (oldKeys: string[]) => Promise<Migration | null>;
 }
 
-/** Gửi các thao tác đã gộp theo đúng thứ tự (pairs ⇒ decisions + phần gửi sau). Lỗi ở bước nào dừng ở đó (hook đã báo lỗi / 409). */
+/** Gửi các thao tác đã gộp theo đúng thứ tự (reverts ⇒ pairs ⇒ decisions + phần gửi sau). Lỗi ở bước nào dừng ở đó (hook đã báo lỗi / 409). */
 export const runRequests = async (requests: readonly ReviewRequest[], api: ReviewApi, current: Migration): Promise<Migration | null> => {
   const merged = mergeRequests(requests);
   let latest: Migration | null = current;
+  if (merged.reverts.length) {
+    latest = await api.revertPlacements(merged.reverts);
+    if (!latest) return null;
+  }
   if (merged.pairs.length) {
     latest = await api.editPairs(merged.pairs);
     if (!latest) return null;

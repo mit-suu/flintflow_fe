@@ -248,7 +248,7 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
   it("còn mục thiếu sau đổi mẫu ⇒ khoá gửi duyệt / phát hành thẳng và nêu lý do", async () => {
     serve(pkg());
     renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={() => {}} migrationMissing={2} />);
-    expect(await screen.findByText(/Còn 2 mục của mẫu mới chưa viết/)).toBeInTheDocument();
+    expect(await screen.findByText(/Còn 2 mục của mẫu chưa có nội dung/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Gửi Lead duyệt cả gói" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Phát hành thẳng (Lead)" })).toBeDisabled();
   });
@@ -257,7 +257,7 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
     serve(pkg({ status: "pending", submission: { status: "pending", submitted_by: "u1", submitted_at: "2026-10-26T03:00:00.000Z", spine_version: 7, decided_by: null, decided_at: null, reason: null, rejection_comment_ids: [] } }));
     renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={() => {}} migrationMissing={1} />);
     expect(await screen.findByRole("button", { name: "Duyệt cả gói & phát hành" })).toBeDisabled();
-    expect(screen.getByText(/Còn 1 mục của mẫu mới chưa viết/)).toBeInTheDocument();
+    expect(screen.getByText(/Còn 1 mục của mẫu chưa có nội dung/)).toBeInTheDocument();
   });
 
   it("FLF-480 (B13): còn lý do vòng Yêu cầu sửa trước ⇒ hiện danh sách thu gọn, không mất khi gửi lại", async () => {

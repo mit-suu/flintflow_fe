@@ -2290,7 +2290,7 @@
       "mockupWaiting": "Đang đợi vẽ xong {count} màn, xong sẽ tự tải bản nháp.",
       "mockupExportNow": "Xuất ngay",
       "mockupWait": "Đợi vẽ xong rồi xuất",
-      "migrationMissing": "Còn {count} mục của mẫu mới chưa viết sau khi đổi mẫu. Bản nháp vẫn tải được nhưng chưa phát hành bản mới được."
+      "migrationMissing": "Còn {count} mục của mẫu chưa có nội dung. Bản nháp vẫn tải được nhưng chưa phát hành bản mới được."
     },
     "change": {
       "title": "Sửa qua lệnh",
@@ -3188,7 +3188,6 @@
       "accepted_as_is": "Đã chấp nhận nguyên trạng",
       "template_section_absent": "Mẫu bắt buộc không có mục này",
       "template_section_empty": "Mục của mẫu chưa có nội dung",
-      "template_section_migration_missing": "Mẫu mới có mục này nhưng chưa có nội dung",
       "section_reference_after_migration": "Nhắc số mục theo đánh số cũ"
     },
     "comments": {
@@ -5251,7 +5250,6 @@
         "import_needs_review": "Cần xem",
         "template_section_absent": "Mẫu không có mục này",
         "template_section_empty": "Mục của mẫu còn trống",
-        "template_section_migration_missing": "Mẫu mới có mục này nhưng chưa có nội dung",
         "section_reference_after_migration": "Nhắc số mục theo đánh số cũ"
       },
       "violations": {
@@ -5560,7 +5558,7 @@
       "confirmRelease": "Xác nhận phát hành",
       "conciseRecord": "AI viết gọn mô tả các dòng thay đổi trong Lịch sử thay đổi",
       "conciseRecordHint": "{credits, plural, =0 {Không tốn credit.} other {Tốn khoảng # credit.}} Mặc định tắt: mô tả được dựng sẵn từ chính các thay đổi.",
-      "blockedMigrationMissing": "Còn {count} mục của mẫu mới chưa viết sau khi đổi mẫu. Viết xong (qua change request) mới gửi duyệt hoặc phát hành được.",
+      "blockedMigrationMissing": "Còn {count} mục của mẫu chưa có nội dung. Viết xong mới gửi duyệt hoặc phát hành được.",
       "unsentPill": "{count, plural, =1 {1 CR chưa gửi Lead} other {# CR chưa gửi Lead}}",
       "previousRounds": "{count, plural, =1 {1 lần yêu cầu sửa trước} other {# lần yêu cầu sửa trước}}",
       "previousRoundReason": "“{reason}”"
@@ -5856,6 +5854,7 @@
       "refresh": "Tải lại",
       "untranslatedNote": "{count} đoạn chưa dịch được, đang giữ chữ gốc{sections, select, none {} other { ở các mục: {sections}}}. Sửa qua yêu cầu thay đổi.",
       "appliedNote": "Đã chuyển tài liệu sang mẫu {name} (bản {version}).",
+      "appliedNoteStandard": "Đã chuyển tài liệu sang mẫu {name}.",
       "changeAgain": "Chọn mẫu khác",
       "cancelMigration": "Huỷ lần đổi mẫu",
       "cancelConfirm": {
@@ -5909,8 +5908,8 @@
         "fileHelpLead": "File .docx mới làm mẫu của dự án. Lead có thể đăng luôn lên thư viện của tổ chức.",
         "fileHelpAnalyst": "File .docx chỉ dùng cho dự án này, không đăng lên thư viện của tổ chức.",
         "fileLabel": "File mẫu (.docx)",
-        "chooseFile": "Chọn file",
-        "noFile": "Chưa chọn file",
+        "fileDropHint": "Chỉ nhận file .docx",
+        "removeFile": "Bỏ file {name}",
         "publish": "Đăng lên thư viện của tổ chức",
         "nameLabel": "Tên mẫu trong thư viện",
         "nameRequired": "Nhập tên mẫu để đăng lên thư viện.",
@@ -5944,12 +5943,13 @@
         "distribute": "Chia theo từng yêu cầu"
       },
       "missing": {
-        "aria": "Mục thiếu sau khi đổi mẫu",
-        "title": "{count} mục của mẫu mới chưa có nội dung",
+        "aria": "Mục của mẫu chưa có nội dung",
+        "title": "{count} mục của mẫu chưa có nội dung",
         "blocksRelease": "Chặn phát hành",
         "write": "Viết",
         "prefillTitle": "Viết nội dung cho mục {label}",
-        "prefillDescription": "Mục {label} có trong mẫu mới nhưng tài liệu cũ chưa có. Soạn nội dung cho mục này."
+        "prefillDescription": "Mục {label} của mẫu chưa có nội dung. Soạn nội dung cho mục này.",
+        "draft": "Nhờ AI soạn"
       },
       "revert": {
         "action": "Hoàn tác lần đổi mẫu",
@@ -6030,8 +6030,8 @@
           "noteAi": "AI chia",
           "noteSplit": "một phần",
           "suggestedHere": "gợi ý",
-          "removeChip": "Gỡ {title}",
-          "removeTitle": "Gỡ khỏi chỗ này",
+          "removeChip": "Trả {title} về chỗ gợi ý ban đầu",
+          "removeTitle": "Trả về chỗ gợi ý ban đầu",
           "chipTitle": "Mục {title} của tài liệu hiện tại. Kéo sang chỗ khác hoặc nhấn Enter để đổi",
           "bins": {
             "keep_custom": {
@@ -6060,7 +6060,8 @@
             "title": "Chuyển “{title}” tới…",
             "search": "Tìm mục của mẫu mới",
             "empty": "Không có mục hợp lệ",
-            "label": "Các chỗ có thể chuyển tới"
+            "label": "Các chỗ có thể chuyển tới",
+            "revert": "Trả về chỗ gợi ý ban đầu"
           }
         },
         "tables": {
@@ -6161,6 +6162,8 @@
         "partDistributed": "{heading} (một phần)",
         "fromSpine": "In từ dữ liệu",
         "droppedMore": "và {count} mục khác",
+        "droppedGroup": "Không in ra ({count} mục)",
+        "droppedGroupHint": "Các mục này không có chỗ trong mẫu mới nên không in vào tài liệu. Nội dung vẫn giữ trong dữ liệu dự án.",
         "credit": "Chi phí",
         "creditTranslation": "Dịch ({batches} lô)",
         "creditAi": "AI sắp xếp",
@@ -6178,6 +6181,11 @@
         "linksNote": "Bỏ sửa có thể làm gãy liên kết; hệ thống kiểm trước khi ghi.",
         "linksBroken": "Chưa áp dụng được vì liên kết giữa các mục sẽ bị gãy:",
         "linksBrokenHelp": "Chọn Giữ cho mục liên quan (hoặc Giữ hết) để áp dụng được."
+      },
+      "page": {
+        "back": "Quay lại tài liệu",
+        "title": "Đổi mẫu tài liệu",
+        "loading": "Đang mở màn đổi mẫu"
       }
     }
   }

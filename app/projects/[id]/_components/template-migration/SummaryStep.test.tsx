@@ -24,15 +24,21 @@ const outlined = () =>
   });
 
 describe("SummaryStep (Áp dụng)", () => {
-  it("dàn tiêu đề theo thứ tự, màu theo trạng thái; chỉ dòng không in ra hiện nội dung", () => {
+  it("cây chính chỉ là tài liệu sẽ in; mục không in ra gom một nhóm thu gọn ở cuối, mở ra thấy nội dung sẽ bỏ", () => {
     renderWithIntl(<SummaryStep migration={outlined()} applying={false} busy={false} brokenLinks={[]} onApply={() => {}} onCancel={() => {}} />);
-    const rows = screen.getAllByRole("listitem").filter((li) => li.hasAttribute("data-status"));
-    expect(rows.map((r) => r.getAttribute("data-status"))).toEqual(["kept", "dropped", "receives", "needs_content"]);
-    expect(rows[1].querySelector(".line-through")).not.toBeNull();
-    expect(rows[1]).toHaveTextContent("NFR-17: Trang chủ tải dưới 2 giây");
-    expect(rows[1]).toHaveTextContent("và 2 mục khác");
-    for (const i of [0, 2, 3]) expect(rows[i].querySelector("ul")).toBeNull();
-    expect(rows[2]).toHaveTextContent("Bảng");
+    const statuses = () => screen.getAllByRole("listitem").filter((li) => li.hasAttribute("data-status"));
+    expect(statuses().map((r) => r.getAttribute("data-status"))).toEqual(["kept", "receives", "needs_content"]);
+    for (const row of statuses()) expect(row.querySelector("ul")).toBeNull();
+    expect(statuses()[1]).toHaveTextContent("Bảng");
+    const toggle = screen.getByRole("button", { name: /Không in ra \(1 mục\)/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("4.2.3 Hiệu năng")).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    const rows = statuses();
+    expect(rows.map((r) => r.getAttribute("data-status"))).toEqual(["kept", "receives", "needs_content", "dropped"]);
+    expect(rows[3].querySelector(".line-through")).not.toBeNull();
+    expect(rows[3]).toHaveTextContent("NFR-17: Trang chủ tải dưới 2 giây");
+    expect(rows[3]).toHaveTextContent("và 2 mục khác");
     expect(screen.getByText("Không tốn credit")).toBeInTheDocument();
   });
 

@@ -26,7 +26,7 @@ interface ReviewPackagePanelProps {
   onChanged: () => void;
   /** Đổi giá trị ⇒ tải lại gói (vd CR vừa ghi bản nháp ở khung chat). */
   refreshToken?: number;
-  /** Số mục thiếu sau đổi mẫu còn cờ đỏ (cờ `template_section_migration_missing`) — chặn gửi duyệt / phát hành, nêu rõ lý do. */
+  /** Số mục thiếu sau đổi mẫu còn cờ đỏ (cờ `template_section_empty`, sau khi đã đổi mẫu) — chặn gửi duyệt / phát hành, nêu rõ lý do. */
   migrationMissing?: number;
   /** FLF-507: cờ đỏ đang mở (BE tính) — liệt kê trong thẻ "chưa gửi duyệt / phát hành được" kèm lối tạo CR từng cờ. */
   redFlags?: Flag[];

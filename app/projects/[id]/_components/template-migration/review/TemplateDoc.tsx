@@ -9,8 +9,9 @@ import { dropZone, type DropHandlers } from "./drop-zone";
 interface ChipHandlers {
   busy: boolean;
   flashKey: string | null;
-  onChipDragStart: (card: SourceCardModel, e: React.DragEvent) => void;
-  onDragEnd: () => void;
+  /** Mục cũ đã đổi chỗ so với gợi ý ban đầu: chip có × (trả về). */
+  changed: ReadonlySet<string>;
+  onChipPointerDown: (card: SourceCardModel, e: React.PointerEvent) => void;
   onRemove: (card: SourceCardModel) => void;
   onOpenPicker: (card: SourceCardModel, anchor: HTMLElement) => void;
 }
@@ -23,28 +24,28 @@ const LEVEL = {
 const SLOT_PAD = { 1: "pl-[calc(var(--tpl-h1-indent)+18px)]", 2: "pl-[calc(var(--tpl-h2-indent)+18px)]", 3: "pl-[calc(var(--tpl-h3-indent)+18px)]" } as const;
 const levelOf = (n: number): 1 | 2 | 3 => (n <= 1 ? 1 : n === 2 ? 2 : 3);
 
-/** Một phần đang nằm dưới heading: chip kéo được, Enter mở "Chuyển tới…", nút × gỡ về chỗ mặc định. */
-export function Chip({ item, removable, h }: { item: PlacedItem; removable: boolean; h: ChipHandlers }) {
+/** Một phần đang nằm dưới heading / ở phần cuối: chip kéo được, Enter mở "Chuyển tới…", nút × trả về chỗ gợi ý ban đầu. */
+export function Chip({ item, h }: { item: PlacedItem; h: ChipHandlers }) {
   const t = useTranslations("mode1.templateMigration.review.place");
   const { card, note } = item;
+  // Chỉ chip đã bị đổi chỗ mới có ×: chip đang ở đúng gợi ý ban đầu thì không có gì để trả về
+  const removable = h.changed.has(card.oldKey);
   const name = [card.number, card.title].filter(Boolean).join(" ");
   const tone = card.status === "guess" ? "bg-accent-gold-soft" : card.status === "none" ? "bg-error-container" : "hover:bg-surface-container-high";
   return (
     <div
       role="button"
       tabIndex={0}
-      draggable={!h.busy}
       data-chip={card.oldKey}
       title={t("chipTitle", { title: name })}
-      onDragStart={(e) => h.onChipDragStart(card, e)}
-      onDragEnd={h.onDragEnd}
+      onPointerDown={(e) => h.onChipPointerDown(card, e)}
       onKeyDown={(e) => {
         if (e.target === e.currentTarget && (e.key === "Enter" || e.key === "ContextMenu")) {
           e.preventDefault();
           h.onOpenPicker(card, e.currentTarget);
         }
       }}
-      className={`group/chip inline-flex max-w-full cursor-grab items-center gap-1.5 rounded-inner py-0.5 pr-0.5 pl-2 font-[family-name:var(--tpl-font)] text-[12pt] text-on-surface outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--color-primary)] ${tone} ${h.flashKey === card.oldKey ? "ff-flash bg-primary-fixed" : ""}`}
+      className={`group/chip inline-flex max-w-full cursor-grab select-none items-center gap-1.5 rounded-inner py-0.5 pr-0.5 pl-2 font-[family-name:var(--tpl-font)] text-[12pt] text-on-surface outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--color-primary)] ${tone} ${h.flashKey === card.oldKey ? "ff-flash bg-primary-fixed" : ""}`}
     >
       <Grip className="text-on-surface-muted opacity-35 group-hover/chip:opacity-100" />
       <span className="min-w-0 break-words">
@@ -56,6 +57,7 @@ export function Chip({ item, removable, h }: { item: PlacedItem; removable: bool
           type="button"
           disabled={h.busy}
           aria-label={t("removeChip", { title: card.title })}
+          data-drag-hide
           title={t("removeTitle")}
           onClick={(e) => {
             e.stopPropagation();
@@ -114,7 +116,7 @@ export default function TemplateDoc({ nodes, bins, query, matches, chips, drop, 
                 {showSlot && (
                   <div className={`flex flex-col items-start gap-1.5 ${SLOT_PAD[lv]}`}>
                     {n.items.map((item) => (
-                      <Chip key={`${item.card.oldKey}`} item={item} removable h={chips} />
+                      <Chip key={`${item.card.oldKey}`} item={item} h={chips} />
                     ))}
                     {n.items.length === 0 && (
                       <div className={`flex w-full items-center gap-2 rounded-control border-[1.5px] border-dashed px-3 py-2.5 font-sans text-body ${drop.check && zone?.state === "ok" ? "border-primary text-primary" : "border-surface-dim text-on-surface-muted"}`}>
@@ -152,7 +154,7 @@ export default function TemplateDoc({ nodes, bins, query, matches, chips, drop, 
               </h3>
               <div className="flex flex-col items-start gap-1.5">
                 {list.map((card) => (
-                  <Chip key={card.oldKey} item={{ card, note: null }} removable={false} h={chips} />
+                  <Chip key={card.oldKey} item={{ card, note: null }} h={chips} />
                 ))}
                 {list.length === 0 && <div className="w-full rounded-control border-[1.5px] border-dashed border-surface-dim px-3 py-2.5 text-body text-on-surface-muted">{t(`bins.${bin}.empty`)}</div>}
               </div>
