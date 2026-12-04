@@ -110,11 +110,14 @@ export const revertCr = (projectId: string, crId: string, body: RevertCrRequest)
  * #23a: ảnh của vị trí sơ đồ gốc — `after` = sơ đồ FlintFlow vẽ từ dữ liệu sau CR (phần `part`), `original` = ảnh gốc của file.
  * Cần token nên không dùng thẳng `<img src>`: trả object URL (người gọi tự `URL.revokeObjectURL`) + số phần của sơ đồ.
  */
+/** #23a: `at_proposal` / `current` = hình lúc AI soạn / hiện tại cho so sánh 3 cột khi hai người sửa cùng lúc (FLF-524). */
+export type DiagramImageVariant = "after" | "original" | "at_proposal" | "current";
+
 export const fetchCrDiagramImage = async (
   projectId: string,
   crId: string,
   locationId: string,
-  query: { kind: OriginalDiagramKind; owner?: string | null; part?: number; variant: "after" | "original"; slot?: string | null }
+  query: { kind: OriginalDiagramKind; owner?: string | null; part?: number; variant: DiagramImageVariant; slot?: string | null }
 ): Promise<{ url: string; parts: number }> => {
   const params = new URLSearchParams({ kind: query.kind, variant: query.variant, part: String(query.part ?? 0) });
   if (query.owner) params.set("owner", query.owner);

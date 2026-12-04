@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { fetchCrDiagramImage } from "@/lib/api/change-requests";
+import { fetchCrDiagramImage, type DiagramImageVariant } from "@/lib/api/change-requests";
 import type { CrLocation } from "@/types/change-request";
 import type { OriginalDiagramKind } from "@/types/spine";
 import type { CrChat } from "../../hooks/mode1/useCrChat";
@@ -10,19 +10,19 @@ import { diagramLocationTitle, replacedDiagrams, type ReplacedDiagram } from "./
 
 const btn = "px-3 py-1 rounded-control text-body font-bold disabled:opacity-50 cursor-pointer";
 
-type ImageState = { status: "loading" } | { status: "ready"; urls: string[] } | { status: "error" };
+export type ImageState = { status: "loading" } | { status: "ready"; urls: string[] } | { status: "error" };
 
 /**
  * Ảnh của một vị trí sơ đồ gốc (#23a): `original` = ảnh gốc của file, `after` = sơ đồ FlintFlow vẽ từ dữ liệu sau CR (use case
  * tách theo feature ⇒ nhiều phần, lấy đủ). Object URL được thu hồi khi đổi / gỡ.
  */
-function useDiagramImage(
+export function useDiagramImage(
   projectId: string,
   crId: string,
   locationId: string,
   kind: OriginalDiagramKind,
   owner: string | null,
-  variant: "after" | "original",
+  variant: DiagramImageVariant,
   version: string,
   slot: string | null,
   skip = false
@@ -55,7 +55,7 @@ function useDiagramImage(
   return state.key === key ? state.value : { status: "loading" };
 }
 
-function DiagramImage({ label, state, alt }: { label: string; state: ImageState; alt: string }) {
+export function DiagramImage({ label, state, alt }: { label: ReactNode; state: ImageState; alt: string }) {
   const t = useTranslations("mode1.originalDiagram.group");
   return (
     <figure className="flex flex-col gap-1 min-w-0">
