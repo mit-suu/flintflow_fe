@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import type { Flag } from "@/types/spine";
-import { migrationMissingLabel, openMigrationMissing } from "./missing-flags";
+import { openTemplateEmpty, templateEmptyLabel } from "./missing-flags";
 import MissingSectionsCard from "./MissingSectionsCard";
 import RevertMigrationButton from "./RevertMigrationButton";
 import type { TemplateChangeAvailability } from "./useTemplateChangeAvailability";
@@ -17,6 +17,8 @@ interface TemplateChangeEntryProps {
   sectionName: (sectionId: string) => string;
   /** Hoàn tác / khôi phục xong: tài liệu, cờ, project cần đọc lại. */
   onChanged?: () => void;
+  /** "Nhờ AI soạn" cho mục thiếu (điền sẵn lệnh vào chat); không có ⇒ nút mở form change request. */
+  onDraftSection?: (label: string) => void;
 }
 
 /**
@@ -24,14 +26,15 @@ interface TemplateChangeEntryProps {
  * khi có việc cần làm: lần đổi mẫu kẹt (Khôi phục), bản vừa áp dụng còn hoàn tác được, mục thiếu sau đổi mẫu, lỗi tải.
  * Viewer không thấy (BE chặn 403).
  */
-export default function TemplateChangeEntry({ projectId, availability, flags, sectionName, onChanged }: TemplateChangeEntryProps) {
+export default function TemplateChangeEntry({ projectId, availability, flags, sectionName, onChanged, onDraftSection }: TemplateChangeEntryProps) {
   const t = useTranslations("mode1.templateMigration.entry");
   const { allowed, migration: m } = availability;
   if (!allowed) return null;
 
   const failed = m.open?.state === "apply_failed";
   const canRevert = !!m.latestApplied && !m.open;
-  const missing = openMigrationMissing(flags);
+  // Mục của mẫu còn trống chỉ nêu ở thẻ đổi mẫu khi dự án đã từng áp dụng một lần đổi mẫu (mục trống lúc import nằm ở panel cờ)
+  const missing = m.latestApplied ? openTemplateEmpty(flags) : [];
   if (!failed && !canRevert && missing.length === 0 && !m.error) return null;
 
   const restore = async () => {
@@ -66,7 +69,8 @@ export default function TemplateChangeEntry({ projectId, availability, flags, se
       <MissingSectionsCard
         projectId={projectId}
         canWrite
-        items={missing.map((f) => ({ id: f.id, label: migrationMissingLabel(f) ?? sectionName(f.section_id), sectionId: f.section_id }))}
+        onDraft={onDraftSection}
+        items={missing.map((f) => ({ id: f.id, label: templateEmptyLabel(f) ?? sectionName(f.section_id), sectionId: f.section_id }))}
       />
     </section>
   );

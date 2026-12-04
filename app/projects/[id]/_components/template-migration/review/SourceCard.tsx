@@ -18,8 +18,7 @@ interface SourceCardProps {
   onToggle: (on: boolean) => void;
   onLocate: () => void;
   onAi: () => void;
-  onDragStart: (e: React.DragEvent) => void;
-  onDragEnd: () => void;
+  onPointerDown: (e: React.PointerEvent) => void;
   /** Enter / phím menu ⇒ mở "Chuyển tới…" neo vào thẻ. */
   onOpenPicker: (anchor: HTMLElement) => void;
 }
@@ -32,7 +31,7 @@ const BG: Record<SourceCardModel["status"], [string, string]> = {
 const WHERE: Record<SourceCardModel["status"], string> = { guess: "text-accent-gold-text", none: "text-on-surface-variant", ok: "text-primary-hover" };
 
 /** Thẻ một mục cũ: kéo được, bấm để xem chỗ bên mẫu mới, ô đầu thẻ là tay nắm / ô tích. Chiều cao không đổi khi tích. */
-export default function SourceCard({ card, picked, selecting, spot, dragging, busy, targetName, onToggle, onLocate, onAi, onDragStart, onDragEnd, onOpenPicker }: SourceCardProps) {
+export default function SourceCard({ card, picked, selecting, spot, dragging, busy, targetName, onToggle, onLocate, onAi, onPointerDown, onOpenPicker }: SourceCardProps) {
   const t = useTranslations("mode1.templateMigration.review.place");
   const name = [card.number, card.title].filter(Boolean).join(" ");
   const place = card.place;
@@ -47,13 +46,11 @@ export default function SourceCard({ card, picked, selecting, spot, dragging, bu
     <div
       role="button"
       tabIndex={0}
-      draggable={!busy}
       data-card={card.oldKey}
       aria-pressed={picked}
       title={t("cardTitle", { title: name })}
       onClick={onLocate}
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
+      onPointerDown={onPointerDown}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === "ContextMenu") {

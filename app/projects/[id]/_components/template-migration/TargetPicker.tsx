@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
+import { DropZone, FileChip } from "@/components/project/create-project-file-slots";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
 import SearchInput from "@/components/ui/SearchInput";
@@ -11,6 +12,16 @@ import { versionFacts } from "@/lib/org-template-version";
 import type { OrgTemplateSummary } from "@/types/org-library";
 import type { PreviousTemplate, StartMigrationInput, TemplateCurrent } from "@/types/template-migration";
 import type { MigrationTargetQuery } from "./href";
+
+/** Mỗi nguồn mẫu là một thẻ trắng nổi nhẹ trên nền trang (không viền). */
+const CARD = "rounded-card bg-surface-container-lowest p-5 shadow-[0_1px_2px_rgba(25,24,23,0.04),0_8px_24px_rgba(25,24,23,0.05)]";
+
+/** Ô icon đầu thẻ: nhận ra nguồn mẫu trong một cái liếc. */
+const SourceIcon = ({ name }: { name: "building" | "file-template" | "upload" }) => (
+  <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-control bg-primary-soft text-primary">
+    <Icon name={name} size={20} />
+  </span>
+);
 
 interface TargetPickerProps {
   /** Org của dự án (không phải org đang chọn ở thanh trên). `undefined` = chưa biết (dự án đang tải) ⇒ hiện đang tải, chưa gọi BE. */
@@ -54,7 +65,6 @@ interface Loaded {
  */
 export default function TargetPicker({ orgId, canPublish, busy, preselect, previous, previousStandard = false, current = null, onStart }: TargetPickerProps) {
   const t = useTranslations("mode1.templateMigration.picker");
-  const fileRef = useRef<HTMLInputElement>(null);
   const nameId = useId();
   const familyPickId = useId();
   const versionPickId = useId();
@@ -106,12 +116,14 @@ export default function TargetPicker({ orgId, canPublish, busy, preselect, previ
   const fileShown = fileOpen || (ready && usable.length === 0);
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <p className="text-body text-on-surface-variant leading-relaxed">{t("intro")}</p>
 
       {previousStandard && !previous && (
-        <div className="rounded-card bg-surface-container-low p-4 flex flex-wrap items-center gap-3">
-          <Icon name="history" size={18} className="shrink-0 text-on-surface-muted" />
+        <div className="rounded-card bg-primary-soft p-4 flex flex-wrap items-center gap-3">
+          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-container-lowest text-primary">
+            <Icon name="history" size={18} />
+          </span>
           <p className="flex-1 min-w-[200px] text-body text-on-surface leading-relaxed">{t("previousStandard")}</p>
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => onStart({ kind: "standard" })}>
             {t("usePrevious")}
@@ -120,8 +132,10 @@ export default function TargetPicker({ orgId, canPublish, busy, preselect, previ
       )}
 
       {previous && (
-        <div className="rounded-card bg-surface-container-low p-4 flex flex-wrap items-center gap-3">
-          <Icon name="history" size={18} className="shrink-0 text-on-surface-muted" />
+        <div className="rounded-card bg-primary-soft p-4 flex flex-wrap items-center gap-3">
+          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-container-lowest text-primary">
+            <Icon name="history" size={18} />
+          </span>
           <p className="flex-1 min-w-[200px] text-body text-on-surface leading-relaxed">
             {t(previous.visibility === "project" ? "previousPrivate" : "previousNamed", { name: previous.name, version: previous.version })}
           </p>
@@ -131,12 +145,15 @@ export default function TargetPicker({ orgId, canPublish, busy, preselect, previ
         </div>
       )}
 
-      <section className="flex flex-col gap-3" aria-label={t("orgTitle")}>
+      <section className={`${CARD} flex flex-col gap-4`} aria-label={t("orgTitle")}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h4 className="text-body font-extrabold text-on-surface">
-            {t("orgTitle")}
-            {ready && usable.length > 0 && <span className="ml-2 text-caption font-bold text-on-surface-muted tabular-nums">{usable.length}</span>}
-          </h4>
+          <div className="flex min-w-0 items-center gap-3">
+            <SourceIcon name="building" />
+            <h4 className="text-heading font-extrabold text-on-surface">
+              {t("orgTitle")}
+              {ready && usable.length > 0 && <span className="ml-2 rounded-full bg-surface-container-high px-2 py-0.5 text-caption font-bold text-on-surface-variant tabular-nums">{usable.length}</span>}
+            </h4>
+          </div>
           {ready && usable.length > 0 && (
             <SearchInput value={query} onChange={setQuery} label={t("searchLabel")} placeholder={t("searchPlaceholder")} className="w-full sm:w-[320px]" />
           )}
@@ -151,7 +168,10 @@ export default function TargetPicker({ orgId, canPublish, busy, preselect, previ
             ))}
           </ul>
         ) : usable.length === 0 ? (
-          <p className="rounded-card bg-surface-container-low px-4 py-5 text-body text-on-surface-muted">{loadFailed ? t("loadFailed") : t("orgEmpty")}</p>
+          <p className="flex items-center gap-2 rounded-control bg-surface-container-low px-3.5 py-3 text-body text-on-surface-variant">
+            <Icon name={loadFailed ? "warning" : "info"} size={16} className="shrink-0 text-on-surface-muted" />
+            {loadFailed ? t("loadFailed") : t("orgEmpty")}
+          </p>
         ) : visible.length === 0 ? (
           <p className="rounded-card bg-surface-container-low px-4 py-5 text-body text-on-surface-muted">{t("noMatch", { query: query.trim() })}</p>
         ) : (
@@ -238,10 +258,13 @@ export default function TargetPicker({ orgId, canPublish, busy, preselect, previ
       </section>
 
       {/* Mẫu chuẩn FlintFlow: luôn có, không cần thư viện của tổ chức */}
-      <section className="flex flex-wrap items-center gap-3 rounded-card bg-surface-container-low p-4" aria-label={t("standardTitle")}>
-        <div className="flex-1 min-w-[200px] flex flex-col gap-0.5">
-          <h4 className="text-body font-extrabold text-on-surface">{t("standardTitle")}</h4>
-          <p className="text-caption text-on-surface-muted leading-relaxed">{t("standardHelp")}</p>
+      <section className={`${CARD} flex flex-wrap items-center gap-x-4 gap-y-3`} aria-label={t("standardTitle")}>
+        <div className="flex flex-1 min-w-[240px] items-center gap-3">
+          <SourceIcon name="file-template" />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h4 className="text-heading font-extrabold text-on-surface">{t("standardTitle")}</h4>
+            <p className="text-body text-on-surface-variant leading-relaxed">{t("standardHelp")}</p>
+          </div>
         </div>
         <label htmlFor={standardLanguageId} className="flex items-center gap-2 text-caption font-bold text-on-surface-medium">
           {t("standardLanguage")}
@@ -250,7 +273,7 @@ export default function TargetPicker({ orgId, canPublish, busy, preselect, previ
             value={standardLanguage}
             disabled={busy}
             onChange={(e) => setStandardLanguage(e.target.value as "" | "vi" | "en")}
-            className="h-8 rounded-control bg-surface-container-lowest px-2 text-caption font-bold text-on-surface outline-none focus:ring-2 focus:ring-primary/30"
+            className="h-8 rounded-control bg-surface-container-low px-2 text-caption font-bold text-on-surface outline-none focus:ring-2 focus:ring-primary/30"
           >
             <option value="">{t("standardLanguageKeep")}</option>
             <option value="vi">{t("standardLanguageVi")}</option>
@@ -263,40 +286,41 @@ export default function TargetPicker({ orgId, canPublish, busy, preselect, previ
       </section>
 
       {/* Tải file là lối phụ: thu gọn để danh sách mẫu là thứ nhìn thấy trước */}
-      <section className="flex flex-col gap-3 rounded-card bg-surface-container-low p-4" aria-label={t("fileTitle")}>
-        <button
-          type="button"
-          onClick={() => setFileOpen((v) => !v)}
-          aria-expanded={fileShown}
-          className="self-start inline-flex items-center gap-2 text-body font-extrabold text-on-surface cursor-pointer"
-        >
-          <Icon name="upload" size={16} className="text-primary" />
-          {t("fileTitle")}
-          <Icon name="chevron-down" size={16} className={`text-on-surface-muted transition-transform ${fileShown ? "rotate-180" : ""}`} />
-        </button>
+      <section className={`${CARD} flex flex-col gap-4`} aria-label={t("fileTitle")}>
+        <div className="flex items-center gap-3">
+          <SourceIcon name="upload" />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <button
+              type="button"
+              onClick={() => setFileOpen((v) => !v)}
+              aria-expanded={fileShown}
+              className="self-start inline-flex items-center gap-1.5 text-heading font-extrabold text-on-surface cursor-pointer hover:text-primary transition-colors"
+            >
+              {t("fileTitle")}
+              <Icon name="chevron-down" size={16} className={`text-on-surface-muted transition-transform duration-200 ${fileShown ? "rotate-180" : ""}`} />
+            </button>
+            <p className="text-body text-on-surface-variant leading-relaxed">{canPublish ? t("fileHelpLead") : t("fileHelpAnalyst")}</p>
+          </div>
+        </div>
         {fileShown && (
           <>
-            <p className="text-caption text-on-surface-muted leading-relaxed">{canPublish ? t("fileHelpLead") : t("fileHelpAnalyst")}</p>
             {/* Xếp dọc theo thứ tự làm: chọn file → (Lead) đăng thư viện + tên → nút dùng file ở cuối, canh phải */}
-            <div className="flex flex-col gap-1.5">
-              <span className="text-caption font-bold text-on-surface-medium">{t("fileLabel")}</span>
-              <div className="flex items-center gap-3 rounded-control bg-surface-container-lowest px-3 py-2">
-                <input
-                  ref={fileRef}
-                  type="file"
+            {/* Cùng ô thả file với màn tạo dự án: nền tím nhạt, ô trắng kéo thả hoặc bấm chọn; có file thì thành dòng tên + cỡ + bỏ */}
+            <div className="flex flex-col rounded-card bg-primary-soft p-3">
+              {file ? (
+                <ul>
+                  <FileChip file={file} icon="file" disabled={busy} onRemove={() => setFile(null)} removeLabel={t("removeFile", { name: file.name })} />
+                </ul>
+              ) : (
+                <DropZone
+                  label={t("fileLabel")}
+                  hint={t("fileDropHint")}
                   accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  hidden
-                  aria-label={t("fileLabel")}
-                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  icon="upload"
+                  disabled={busy}
+                  onFiles={(files) => setFile(files[0] ?? null)}
                 />
-                <Icon name="file" size={16} className="shrink-0 text-on-surface-muted" />
-                <span className={`min-w-0 flex-1 truncate text-body ${file ? "text-on-surface" : "text-on-surface-muted"}`} title={file?.name}>
-                  {file ? file.name : t("noFile")}
-                </span>
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => fileRef.current?.click()}>
-                  {t("chooseFile")}
-                </Button>
-              </div>
+              )}
             </div>
             {canPublish && (
               <label className="inline-flex items-center gap-2 self-start text-body font-semibold text-on-surface-variant cursor-pointer">
@@ -315,7 +339,7 @@ export default function TargetPicker({ orgId, canPublish, busy, preselect, previ
                       value={familyId}
                       disabled={busy}
                       onChange={(e) => setFamilyId(e.target.value)}
-                      className="h-9 w-full rounded-control bg-surface-container-lowest px-2 text-body font-normal text-on-surface outline-none focus:ring-2 focus:ring-primary/30"
+                      className="h-9 w-full rounded-control bg-surface-container-low px-2 text-body font-normal text-on-surface outline-none focus:ring-2 focus:ring-primary/30"
                     >
                       <option value="">{t("familyNew")}</option>
                       {usable.map((tpl) => (
@@ -335,7 +359,7 @@ export default function TargetPicker({ orgId, canPublish, busy, preselect, previ
                       maxLength={120}
                       disabled={busy}
                       onChange={(e) => setName(e.target.value)}
-                      className="h-9 w-full rounded-control bg-surface-container-lowest px-3 text-body font-normal text-on-surface outline-none focus:ring-2 focus:ring-primary/30"
+                      className="h-9 w-full rounded-control bg-surface-container-low px-3 text-body font-normal text-on-surface outline-none focus:ring-2 focus:ring-primary/30"
                     />
                   </label>
                 )}

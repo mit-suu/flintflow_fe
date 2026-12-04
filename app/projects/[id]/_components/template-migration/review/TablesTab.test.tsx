@@ -49,7 +49,7 @@ describe("TablesTab", () => {
       undecided: [],
       groups: emptyGroups({ conflict: [table({}), table({ id: "c:table_columns:o1", old_key: "o1", new_key: "n1" })] }),
     });
-    renderWithIntl(<ReviewShell migration={m} busy={false} onDecide={onDecide} onEditPairs={vi.fn()} onContinue={() => {}} onCancel={() => {}} />);
+    renderWithIntl(<ReviewShell migration={m} busy={false} onDecide={onDecide} onEditPairs={vi.fn()} onRevertPlacements={vi.fn()} onContinue={() => {}} onCancel={() => {}} />);
     fireEvent.click(screen.getByRole("tab", { name: /Bảng đổi cột/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Chọn tất cả bảng" }));
     const bar = screen.getByRole("toolbar", { name: "2 bảng đã chọn" });

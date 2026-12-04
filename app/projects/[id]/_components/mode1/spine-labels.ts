@@ -84,7 +84,6 @@ export const RULE_KEYS = [
   "template_section_absent",
   "template_section_empty",
   // FLF-395: sau khi đổi mẫu
-  "template_section_migration_missing",
   "section_reference_after_migration",
   "duplicate_name",
   "vague_wording",

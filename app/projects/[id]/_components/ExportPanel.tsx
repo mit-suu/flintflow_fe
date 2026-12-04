@@ -18,7 +18,7 @@ import { isGoogleAuthEnabled } from "@/lib/google-auth";
 import GoogleDocsExportSection from "./GoogleDocsExportSection";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
-import { openMigrationMissing } from "./template-migration/missing-flags";
+import { openTemplateEmpty } from "./template-migration/missing-flags";
 
 interface ExportPanelProps {
   projectId: string;
@@ -184,7 +184,7 @@ export default function ExportPanel({
   const openRedFlags = flags?.filter((f) => f.level === "red" && !f.resolved_at).length;
   const redCount = openRedFlags ?? document?.flagsAppendix?.redOpen.length ?? 0;
   // Mục của mẫu mới chưa viết sau đổi mẫu: chặn phát hành bản mới, bản nháp vẫn tải được
-  const migrationMissing = flags ? openMigrationMissing(flags).length : 0;
+  const migrationMissing = flags ? openTemplateEmpty(flags).length : 0;
 
   const handleDownload = async () => {
     setDownloading(true);

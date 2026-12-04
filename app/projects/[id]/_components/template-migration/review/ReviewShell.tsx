@@ -18,6 +18,8 @@ export interface ReviewShellProps {
   busy: boolean;
   onDecide: (change: { decisions?: MigrationDecision[]; batch?: BatchAction }) => Promise<Migration | null>;
   onEditPairs: (edits: PairEdit[]) => Promise<Migration | null>;
+  /** Trả mục cũ về chỗ gợi ý ban đầu (× trên chip / kéo về cột mục cũ). */
+  onRevertPlacements: (oldKeys: string[]) => Promise<Migration | null>;
   /** Sửa cách điền của file mẫu tải lên (`PATCH …/mapping`); mẫu tổ chức chỉ xem. */
   onEditMapping?: (edits: MappingEdit[]) => Promise<Migration | null>;
   onContinue: () => void;
@@ -31,7 +33,7 @@ const FLASH_MS = 2200;
  * Bước "Xem lại thay đổi" toàn trang: header dính (tiêu đề, 3 bước, số gợi ý chưa duyệt, Huỷ, Tiếp tục) + 3 tab. Tiếp tục bị chặn khi BE
  * còn dòng đoán (`undecided`); bấm lúc đó thì về tab Ghép mục và nháy nhóm vàng.
  */
-export default function ReviewShell({ migration, busy, onDecide, onEditPairs, onEditMapping, onContinue, onCancel }: ReviewShellProps) {
+export default function ReviewShell({ migration, busy, onDecide, onEditPairs, onRevertPlacements, onEditMapping, onContinue, onCancel }: ReviewShellProps) {
   const t = useTranslations("mode1.templateMigration.review.shell");
   const tRoot = useTranslations("mode1.templateMigration");
   const tReview = useTranslations("mode1.templateMigration.review");
@@ -57,9 +59,7 @@ export default function ReviewShell({ migration, busy, onDecide, onEditPairs, on
   }, []);
   useEffect(() => () => void (flashTimer.current && clearTimeout(flashTimer.current)), []);
 
-  const run = async (requests: ReviewRequest[]) => {
-    await runRequests(requests, { editPairs: onEditPairs, decide: (change) => onDecide(change) }, migration);
-  };
+  const run = (requests: ReviewRequest[]) => runRequests(requests, { editPairs: onEditPairs, decide: (change) => onDecide(change), revertPlacements: onRevertPlacements }, migration);
   const continueClick = () => {
     if (!undecided) return onContinue();
     setTab("place");
@@ -71,7 +71,7 @@ export default function ReviewShell({ migration, busy, onDecide, onEditPairs, on
 
   return (
     <div className="flex flex-col gap-3" style={{ "--review-top": `${top}px` } as React.CSSProperties}>
-      <header ref={head} className="sticky top-0 z-20 -mx-6 flex flex-col gap-2.5 bg-surface px-6 pt-1 pb-2.5 sm:-mx-7 sm:px-7">
+      <header ref={head} className="sticky top-0 z-20 -mx-6 flex flex-col gap-2.5 bg-surface px-6 pt-3 pb-2.5 sm:-mx-7 sm:px-7">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <h3 className="text-title font-extrabold text-on-surface">{t("title", { name: migration.to.name })}</h3>
           <ol aria-label={tRoot("stepsLabel")} className="flex gap-2 text-caption text-on-surface-muted">

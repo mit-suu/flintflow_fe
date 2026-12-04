@@ -18,14 +18,16 @@ interface MissingSectionsCardProps {
   items: readonly MissingSectionItem[];
   /** Viewer không tạo được change request. */
   canWrite: boolean;
+  /** Có ⇒ nút "Nhờ AI soạn" điền sẵn lệnh vào chat (như cờ mục trống ở panel cờ); không có ⇒ "Viết" mở form change request. */
+  onDraft?: (label: string) => void;
   className?: string;
 }
 
 /**
- * Mục của mẫu mới mà tài liệu cũ chưa có (cờ đỏ chặn phát hành tới khi viết xong). Nút "Viết" mở form change request điền sẵn tên mục —
- * cùng đường soạn mục trống của gap report, không có ô sửa trực tiếp.
+ * Mục của mẫu còn trống (cờ đỏ `template_section_empty` chặn phát hành tới khi viết xong). "Nhờ AI soạn" điền sẵn lệnh vào chat khi nơi
+ * gọi có đường đó (dự án theo mẫu cố định), không thì "Viết" mở form change request điền sẵn tên mục — không có ô sửa trực tiếp.
  */
-export default function MissingSectionsCard({ projectId, items, canWrite, className }: MissingSectionsCardProps) {
+export default function MissingSectionsCard({ projectId, items, canWrite, onDraft, className }: MissingSectionsCardProps) {
   const t = useTranslations("mode1.templateMigration.missing");
   if (items.length === 0) return null;
   return (
@@ -41,7 +43,12 @@ export default function MissingSectionsCard({ projectId, items, canWrite, classN
               <span className="text-body font-semibold text-on-surface break-words">{item.label}</span>
               {item.guidance && <span className="text-caption text-on-surface-muted break-words">{item.guidance}</span>}
             </div>
-            {canWrite && (
+            {canWrite && onDraft && (
+              <button type="button" onClick={() => onDraft(item.label)} className="text-caption font-bold text-primary hover:underline shrink-0 cursor-pointer">
+                {t("draft")}
+              </button>
+            )}
+            {canWrite && !onDraft && (
               <Link
                 href={crPrefillHref(projectId, {
                   title: t("prefillTitle", { label: item.label }),

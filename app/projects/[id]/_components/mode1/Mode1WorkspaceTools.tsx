@@ -8,7 +8,7 @@ import Mode1FlagsPanel, { type FlagsFocus } from "./Mode1FlagsPanel";
 import ReviewPackagePanel from "./ReviewPackagePanel";
 import AutoPassedChip from "../AutoPassedChip";
 import TemplateChangeEntry from "../template-migration/TemplateChangeEntry";
-import { openMigrationMissing } from "../template-migration/missing-flags";
+import { openTemplateEmpty } from "../template-migration/missing-flags";
 import type { TemplateChangeAvailability } from "../template-migration/useTemplateChangeAvailability";
 import type { OrgRole } from "@/types/organization";
 
@@ -86,7 +86,7 @@ export default function Mode1WorkspaceTools({
         projectId={projectId}
         refreshToken={refreshToken}
         role={readOnly ? "viewer" : orgRole}
-        migrationMissing={openMigrationMissing(flags).length}
+        migrationMissing={openTemplateEmpty(flags).length}
         redFlags={flags.filter((f) => f.level === "red" && !f.resolved_at && !f.waived_by_user)}
         onChanged={onSpineChanged}
       />

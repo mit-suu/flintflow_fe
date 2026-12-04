@@ -112,10 +112,10 @@ import Mode1VersionsMenu from "./_components/mode1/Mode1VersionsMenu";
 import { packageStatusView } from "./_components/mode1/review-package-status";
 import { useReviewPackage } from "./hooks/mode1/useReviewPackage";
 import Mode1Popup from "./_components/mode1/Mode1Popup";
-import TemplateMigrationPopup from "./_components/template-migration/TemplateMigrationPopup";
 import TemplateUpdateBanner from "./_components/template-migration/TemplateUpdateBanner";
 import TemplateChangeEntry from "./_components/template-migration/TemplateChangeEntry";
 import { templateMigrationHref } from "./_components/template-migration/href";
+import { takeAppliedNotice } from "./_components/template-migration/applied-notice";
 import { useTemplateChangeAvailability } from "./_components/template-migration/useTemplateChangeAvailability";
 import { crListHref, gapReportHref, readChatCrDraft, reuploadHref, type ChatCrDraft } from "./_components/mode1/prefill";
 import { IMPORT_DONE_STATUSES } from "./_components/mode1/labels";
@@ -585,6 +585,13 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     const timer = setTimeout(() => setToast(null), TOAST_MS);
     return () => clearTimeout(timer);
   }, [toast]);
+  // Vừa áp dụng mẫu ở trang đổi mẫu ⇒ báo kết quả + mở panel Công cụ (mục thiếu cần viết, Hoàn tác lần đổi mẫu)
+  useEffect(() => {
+    const notice = takeAppliedNotice(projectId);
+    if (notice === null) return;
+    setToast(notice);
+    setRightPanel("tools");
+  }, [projectId]);
   /** Lớp 5: thu tiến trình thành một pill ở góc để đi làm việc khác trong lúc AI soạn. */
   const [background, setBackground] = useState(false);
 
@@ -3238,6 +3245,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
                     flags={flags}
                     sectionName={panelSectionName}
                     onChanged={handleTemplateChanged}
+                    onDraftSection={requiredTemplate ? (label) => startEditing(t("userText.draftSection", { label })) : undefined}
                   />
                 )}
                 {/* UC-85: Lead lưu cấu trúc dự án thành mẫu bất cứ lúc nào (sau baseline) */}
@@ -3520,22 +3528,6 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
             beforeBaseline
             onApplyViaChat={(instruction) => void sendEditInstruction(instruction)}
             onSaveAsReference={(file) => void saveReuploadAsReference(file)}
-          />
-        </Suspense>
-      )}
-      {/* Đổi mẫu: popup riêng (mode 2 đã có baseline cũng dùng, không mở gap report / CR) */}
-      {canChangeTemplate && (
-        <Suspense fallback={null}>
-          <TemplateMigrationPopup
-            projectId={projectId}
-            // Dự án chưa tải ⇒ `undefined` (bước chọn mẫu hiện đang tải): lấy tạm org đang mở sẽ hiện nhầm danh sách / "chưa có mẫu"
-            orgId={ws.project ? (ws.project.organizationId ?? getActiveOrgId()) : undefined}
-            orgRole={ws.orgRole}
-            flags={flags}
-            sectionName={panelSectionName}
-            readOnly={!canEdit}
-            onChanged={handleTemplateChanged}
-            current={ws.project?.template_current ?? null}
           />
         </Suspense>
       )}

@@ -13,13 +13,14 @@ import {
   patchMigrationDecisions,
   patchMigrationMapping,
   patchMigrationPairs,
+  revertMigrationPlacements,
   restoreTemplateMigration,
   revertTemplateMigration,
   startTemplateMigration,
 } from "@/lib/api/template-migration";
 import { isOpenMigration, type BatchAction, type MappingEdit, type Migration, type MigrationDecision, type MigrationSummary, type PairEdit, type StartMigrationInput } from "@/types/template-migration";
 
-export type MigrationAction = "start" | "pairs" | "confirm" | "decisions" | "ready" | "cancel" | "apply" | "revert" | "mapping" | "restore";
+export type MigrationAction = "start" | "pairs" | "placements" | "confirm" | "decisions" | "ready" | "cancel" | "apply" | "revert" | "mapping" | "restore";
 
 /** Điều kiện chặn bắt đầu đổi mẫu mà FE biết trước (BE vẫn kiểm lại và trả mã lỗi tương ứng). */
 export interface UseTemplateMigrationOptions {
@@ -50,6 +51,8 @@ export interface UseTemplateMigration {
   reload: () => Promise<void>;
   start: (input: StartMigrationInput) => Promise<Migration | null>;
   editPairs: (pairs: PairEdit[]) => Promise<Migration | null>;
+  /** Trả mục cũ về chỗ gợi ý ban đầu. */
+  revertPlacements: (oldKeys: string[]) => Promise<Migration | null>;
   editMapping: (edits: MappingEdit[]) => Promise<Migration | null>;
   restore: () => Promise<Migration | null>;
   confirmMapping: () => Promise<Migration | null>;
@@ -187,6 +190,7 @@ export function useTemplateMigration(projectId: string, { detail = false, enable
     clearNotices,
     start: (input) => run("start", () => startTemplateMigration(projectId, input)),
     editPairs: (pairs) => run("pairs", () => patchMigrationPairs(projectId, id, pairs)),
+    revertPlacements: (oldKeys) => run("placements", () => revertMigrationPlacements(projectId, id, oldKeys)),
     editMapping: (edits) => run("mapping", () => patchMigrationMapping(projectId, id, edits)),
     restore: () => run("restore", () => restoreTemplateMigration(projectId, id)),
     confirmMapping: () => run("confirm", () => confirmMigrationMapping(projectId, id)),
