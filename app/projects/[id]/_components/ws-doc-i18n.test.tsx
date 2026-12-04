@@ -115,6 +115,8 @@ describe.each<Locale>(["en"])("ws-doc i18n (%s)", (locale) => {
         onRedraw={vi.fn()}
         onAssumptionDecision={vi.fn()}
         baseline={{
+          projectId: "p1",
+          flags: [],
           role: "lead",
           submission: { status: "pending", submitted_at: "2026-10-08T03:00:00.000Z" } as never,
           blocking: 2,

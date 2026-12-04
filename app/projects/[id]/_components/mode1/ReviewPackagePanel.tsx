@@ -15,6 +15,7 @@ import type { Flag } from "@/types/spine";
 import type { OrgRole } from "@/types/organization";
 import { useMode1Labels } from "./i18n";
 import { crHref } from "./prefill";
+import { KeptConflictsBlock, SuspectedFlagsBlock, useLeadFlagReview } from "../LeadFlagReview";
 import { useFlagCrHref } from "./flag-cr-href";
 import DisclosureChevron, { SUMMARY_RESET_CLASS } from "@/components/ui/disclosure-chevron";
 
@@ -30,6 +31,8 @@ interface ReviewPackagePanelProps {
   migrationMissing?: number;
   /** FLF-507: cờ đỏ đang mở (BE tính) — liệt kê trong thẻ "chưa gửi duyệt / phát hành được" kèm lối tạo CR từng cờ. */
   redFlags?: Flag[];
+  /** FLF-528: mọi cờ của dự án - Lead thấy mâu thuẫn đã giữ nguyên và xác nhận từng cờ nghi sai nghiệp vụ trước khi duyệt / phát hành. */
+  allFlags?: Flag[];
 }
 
 /** Chip mã CR / loại thay đổi: không xuống dòng (trước đây "CR-001" gãy thành hai dòng ở panel hẹp). */
@@ -78,10 +81,11 @@ export const _clearReviewPackageCache = (): void => lastPackage.clear();
  * BA **gửi Lead duyệt cả gói** (cờ đỏ = 0) ⇒ bản nháp khoá; Lead **duyệt cả gói** (= phát hành số chính) hoặc **yêu cầu
  * sửa** kèm lý do ⇒ mở khoá. Lead tự làm thì phát hành thẳng từ đây. Không duyệt từng CR.
  */
-export default function ReviewPackagePanel({ projectId, role, onChanged, refreshToken = 0, migrationMissing = 0, redFlags = [] }: ReviewPackagePanelProps) {
+export default function ReviewPackagePanel({ projectId, role, onChanged, refreshToken = 0, migrationMissing = 0, redFlags = [], allFlags = [] }: ReviewPackagePanelProps) {
   const t = useTranslations("mode1.reviewPackage");
   const L = useMode1Labels();
   const flagCrHref = useFlagCrHref(projectId);
+  const review = useLeadFlagReview(projectId, allFlags, role === "lead");
   const [pkg, setPkg] = useState<ReviewPackage | null>(() => lastPackage.get(projectId) ?? null);
   const [loading, setLoading] = useState(() => !lastPackage.has(projectId));
   const [busy, setBusy] = useState<"submit" | "changes" | "release" | null>(null);
@@ -125,7 +129,7 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
       onChanged();
     } catch (err) {
       setError(L.errorText(err, t("actionFailed")));
-      if (err instanceof ApiClientError && err.code === "RELEASE_RED_FLAGS_OPEN") setBlockingFlags((err.meta?.flags as Flag[] | undefined) ?? []);
+      if (err instanceof ApiClientError && (err.code === "RELEASE_RED_FLAGS_OPEN" || err.code === "SUSPECTED_FLAGS_UNACKNOWLEDGED")) setBlockingFlags((err.meta?.flags as Flag[] | undefined) ?? []);
       if (err instanceof ApiClientError && (err.code === "SPINE_VERSION_CONFLICT" || err.code === "PACKAGE_ALREADY_SUBMITTED")) await reload();
     } finally {
       setBusy(null);
@@ -178,6 +182,9 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
           ? t("blockedRed", { count: pkg.red_open })
           : null;
   const migrationBlock = migrationMissing > 0 ? t("blockedMigrationMissing", { count: migrationMissing }) : null;
+  // FLF-528: Lead phải xác nhận từng cờ nghi sai nghiệp vụ trước khi duyệt / phát hành (BE cũng chặn bằng SUSPECTED_FLAGS_UNACKNOWLEDGED)
+  const ackBlock = isLead && review.pending > 0 ? t("blockedUnacknowledged", { count: review.pending }) : null;
+  const releaseBlock = ackBlock ?? migrationBlock;
   // Gói đang chờ duyệt không có `submitBlocked` nhưng vẫn không duyệt được khi còn mục thiếu
   const shownBlock = submitBlocked ?? (pending && isLead ? migrationBlock : null);
   // FLF-507: lý do chặn là thẻ đặt TRÊN nút (trước đây là một dòng chữ nhỏ dưới nút, dễ bỏ qua). Gói rỗng không phải lỗi ⇒ chỉ ghi chú.
@@ -270,6 +277,9 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
         )}
         </>
       ) : null}
+
+      {isLead && <KeptConflictsBlock state={review} renderMessage={L.humanizeText} />}
+      {isLead && <SuspectedFlagsBlock state={review} renderMessage={L.humanizeText} />}
 
       {error && (
         <div role="alert" className="text-body text-error bg-error-container rounded-control px-3 py-2">
@@ -400,8 +410,8 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
             <>
               <button
                 type="button"
-                disabled={busy !== null || migrationMissing > 0}
-                title={migrationBlock ?? undefined}
+                disabled={busy !== null || releaseBlock !== null}
+                title={releaseBlock ?? undefined}
                 onClick={() => setAsking("release")}
                 className={`${btn} bg-primary text-on-primary`}
               >
@@ -415,13 +425,13 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
           {isLead && !pending && (
             <button
               type="button"
-              disabled={busy !== null || submitBlocked !== null}
-              title={submitBlocked ?? undefined}
+              disabled={busy !== null || submitBlocked !== null || ackBlock !== null}
+              title={submitBlocked ?? ackBlock ?? undefined}
               onClick={() => setAsking("release")}
               className={`${btn} bg-primary-soft text-primary-hover`}
             >
               <span className="inline-flex items-center gap-1.5">
-                {submitBlocked !== null && <Lock aria-hidden size={14} />}
+                {(submitBlocked !== null || ackBlock !== null) && <Lock aria-hidden size={14} />}
                 {t("releaseDirect")}
               </span>
             </button>

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { workspaceStepLabel } from "./phase-labels";
 import BaselineApprovalPanel from "./BaselineApprovalPanel";
 import type { SrsComment } from "@/types/comment";
-import type { BaselineSubmission } from "@/types/spine";
+import type { BaselineSubmission, Flag } from "@/types/spine";
 import type { BlockingFlag } from "./gate-helpers";
 
 const comment = (id: string, status: SrsComment["status"] = "open"): SrsComment => ({
@@ -38,6 +38,8 @@ const submission = (over: Partial<BaselineSubmission> = {}): BaselineSubmission 
 });
 
 const props = {
+  projectId: "p1",
+  flags: [] as Flag[],
   submission: null as BaselineSubmission | null,
   blocking: 0,
   blockingFlags: [] as BlockingFlag[],

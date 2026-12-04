@@ -18,6 +18,7 @@ import { isGoogleAuthEnabled } from "@/lib/google-auth";
 import GoogleDocsExportSection from "./GoogleDocsExportSection";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
+import { isBlockingFlag } from "./flag-rules";
 import { openTemplateEmpty } from "./template-migration/missing-flags";
 
 interface ExportPanelProps {
@@ -181,7 +182,7 @@ export default function ExportPanel({
   // BUG-26: bản xuất báo "2 cờ đỏ" trong khi Verification panel đếm 10 — hai nguồn khác nhau. Ưu tiên
   // danh sách cờ đang mở mà panel đang dùng; chỉ rơi về phụ lục của bản đã ghép khi chưa có nó.
   // FLF-329: cờ đỏ đã waive (dữ liệu cũ) / giữ nguyên vẫn chặn ⇒ vẫn đếm
-  const openRedFlags = flags?.filter((f) => f.level === "red" && !f.resolved_at).length;
+  const openRedFlags = flags?.filter(isBlockingFlag).length;
   const redCount = openRedFlags ?? document?.flagsAppendix?.redOpen.length ?? 0;
   // Mục của mẫu mới chưa viết sau đổi mẫu: chặn phát hành bản mới, bản nháp vẫn tải được
   const migrationMissing = flags ? openTemplateEmpty(flags).length : 0;

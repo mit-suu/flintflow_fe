@@ -21,6 +21,7 @@ import type { Block, InlineRun, RenderedSection, SectionStatus, TableCell } from
 import type { Flag } from "@/types/flags";
 import type { DocumentLanguage } from "@/types/project";
 import type { RequirementSourceRef } from "@/types/sources";
+import { isBlockingFlag } from "./flag-rules";
 import SourceChip, { sectionEntityPath } from "./SourceChip";
 import { AiFollowBar } from "@/components/ui/ai-follow-bar";
 import { useAiFollow } from "@/lib/hooks/use-ai-follow";
@@ -1112,7 +1113,7 @@ function DocumentPaneView({
   const openFlags = flags.filter((f) => !f.resolved_at && (f.level === "red" || !f.waived_by_user)); // FLF-329: cờ đỏ giữ nguyên vẫn mở
   const issuesOf = (sectionId: string) => {
     const own = openFlags.filter((f) => f.section_id === sectionId);
-    return { count: own.length, blocking: own.some((f) => f.level === "red") };
+    return { count: own.length, blocking: own.some(isBlockingFlag) };
   };
   // Mẫu sau đổi mẫu có thể có nhiều heading cùng `section_id` (vd. ba mục giao diện cùng §4.1) ⇒ key thêm số thứ tự lần lặp
   const sectionKeys = sectionRenderKeys(document?.sections ?? []);
