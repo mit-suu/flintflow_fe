@@ -4027,6 +4027,7 @@
     "TEMPLATE_MIGRATION_REVERT_BLOCKED": "Đã có thay đổi ghi sau lần đổi mẫu nên không hoàn tác được. Dùng Đổi mẫu để quay về mẫu trước.",
     "TEMPLATE_MIGRATION_LINKS_BROKEN": "Không áp dụng được vì liên kết giữa các mục sẽ bị gãy.",
     "TEMPLATE_MIGRATION_SPINE_REJECTED": "Không áp dụng được vì nội dung sau khi đổi mẫu không hợp lệ.",
+    "TEMPLATE_MIGRATION_OPEN_CR": "Có change request đang mở chạm vào mục sắp bị bỏ hoặc chuyển. Hoàn tất hoặc huỷ change request đó rồi làm tiếp.",
     "TEMPLATE_MIGRATION_TARGET_UNAVAILABLE": "File của mẫu đích không còn trên kho lưu trữ. Chọn mẫu khác.",
     "TEMPLATE_MIGRATION_BUILD_FAILED": "Không dựng được file tài liệu theo mẫu mới. Thử mẫu hoặc file khác.",
     "TEMPLATE_MIGRATION_TRANSLATION_FAILED": "Dịch nội dung sang ngôn ngữ của mẫu mới không thành công. Chưa ghi gì, thử lại sau.",
@@ -5670,6 +5671,10 @@
         "apply": "Áp dụng"
       },
       "stale": "Dữ liệu tài liệu vừa thay đổi trong lúc chuẩn bị nên chưa áp dụng. Kiểm lại các lựa chọn ở bước này rồi tiếp tục.",
+      "openCr": "Chưa đổi mẫu được vì có change request đang mở chạm vào mục sắp bị bỏ hoặc chuyển:",
+      "openCrHelp": "Hoàn tất (gửi duyệt) hoặc huỷ các change request này rồi làm tiếp. Lựa chọn ở bước này vẫn giữ nguyên.",
+      "openCrSections": "Mục: {sections}",
+      "openCrMore": "và {count} change request khác",
       "applyingElsewhere": "Lần đổi mẫu này đang được áp dụng ở một phiên khác. Chờ xong rồi tải lại.",
       "refresh": "Tải lại",
       "untranslatedNote": "{count} đoạn chưa dịch được, đang giữ chữ gốc{sections, select, none {} other { ở các mục: {sections}}}. Sửa qua yêu cầu thay đổi.",
