@@ -2870,7 +2870,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
             <CrDocumentViewContext.Provider value={viewCrOnDocument}>
               <CrDocumentHoverContext.Provider value={setCrHoverLoc}>
               <CrDocumentFigureContext.Provider value={showCrFigure}>
-              <Mode1CrThread projectId={projectId} chat={crChat} me={ws.user?.name ?? ""} myUserId={ws.user?.id ?? null} canTopUp={ws.orgRole === "lead"} flags={flags} showGuide={(ws.activeSession?.messages.length ?? 0) === 0} />
+              <Mode1CrThread projectId={projectId} chat={crChat} me={ws.user?.name ?? ""} myUserId={ws.user?.id ?? null} canTopUp={ws.orgRole === "lead"} packagePending={reviewPackage?.status === "pending"} isLead={ws.orgRole === "lead"} flags={flags} showGuide={(ws.activeSession?.messages.length ?? 0) === 0} />
               </CrDocumentFigureContext.Provider>
             </CrDocumentHoverContext.Provider>
             </CrDocumentViewContext.Provider>

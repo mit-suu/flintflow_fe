@@ -165,7 +165,8 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
   }
 
   const isLead = role === "lead";
-  const canSubmit = (role === "lead" || role === "analyst") && pkg.status !== "pending";
+  // Chỉ Analyst gửi Lead duyệt; Lead tự duyệt, không qua bước gửi (BF C-7) ⇒ Lead chỉ có "Phát hành thẳng"
+  const canSubmit = role === "analyst" && pkg.status !== "pending";
   const systemChanges = pkg.system_changes ?? [];
   // FLF-466: thay đổi hệ thống (đổi mẫu, vẽ lại màn) cũng là nội dung của gói: gói chỉ có mục này vẫn gửi / phát hành được
   const count = pkg.change_requests.length + systemChanges.length;

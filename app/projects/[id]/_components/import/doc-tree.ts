@@ -1,4 +1,4 @@
-import { slotOverlaps } from "@/lib/constants/content-slots";
+import { isBlockedKind, partnersOf, slotOverlaps } from "@/lib/constants/content-slots";
 import { binOfSection, type SectionBinKey } from "@/lib/section-bins";
 import type { HeadingAlternative, HeadingMapEntry, MappingHeadingPatch, StructurePreview, TemplateProfile, TextSection } from "@/types/import";
 
@@ -43,6 +43,8 @@ export interface DocNode {
   present: boolean;
   excerpt?: string;
   alternatives: HeadingAlternative[];
+  /** Mục chuẩn mà tên tiêu đề khớp lúc đọc file (`template_section` bỏ tiền tố `part:`), để gợi ý nhóm khi kéo; không có ⇒ `null`. */
+  standard: string | null;
 }
 
 const UNMAPPED = "unmapped";
@@ -51,6 +53,24 @@ const isGroupId = (id: string) => id.startsWith("group:");
 const isRealKind = (id: string) => id !== UNMAPPED && !isGroupId(id);
 
 type PreviewSection = StructurePreview["sections"][number];
+
+const standardOf = (templateSection: string | null | undefined): string | null => {
+  const id = templateSection?.replace(/^part:/, "") ?? "";
+  return id && isRealKind(id) ? id : null;
+};
+
+/** Tiêu đề lặp: mang một loại mà tiêu đề khác đang giữ ⇒ bị giữ nguyên văn, không đếm vào nhóm. Trả tiêu đề đang giữ. */
+export const repeatOwner = (nodes: readonly DocNode[], n: DocNode): DocNode | null => {
+  if (n.group || n.added || n.state === "oos" || !isRealKind(n.mapped) || n.sectionId === n.mapped) return null;
+  return nodes.find((o) => o.key !== n.key && !o.added && o.sectionId === n.mapped) ?? null;
+};
+
+/** Nhóm nên thả tiêu đề vào: nhóm của mục chuẩn khớp tên và của các gợi ý (không tính "giữ nguyên văn"). */
+export const suggestedBins = (n: DocNode | undefined): SectionBinKey[] => {
+  if (!n) return [];
+  const ids = [n.standard, ...n.alternatives.map((a) => a.section_id)].filter((id): id is string => !!id && isRealKind(id));
+  return [...new Set(ids.map(binOfSection))].filter((b) => b !== "verbatim");
+};
 
 const stateOf = (section: PreviewSection | undefined, entry: HeadingMapEntry | undefined, own: boolean): DocRowState => {
   if (section?.status === "out_of_scope") return "oos";
@@ -101,6 +121,7 @@ export const buildDocTree = (profile: TemplateProfile | null, preview: Structure
       present: !group && section?.status === "present",
       ...(own && section?.excerpt ? { excerpt: section.excerpt } : {}),
       alternatives: entry?.alternatives ?? [],
+      standard: standardOf(entry?.template_section),
     };
   });
 
@@ -125,6 +146,7 @@ export const buildDocTree = (profile: TemplateProfile | null, preview: Structure
       group: false,
       present: false,
       alternatives: [],
+      standard: null,
     };
     if (s.after_block_id === null) {
       nodes.splice(0, 0, { ...node, level: nodes[0]?.level ?? 1 });
@@ -187,6 +209,10 @@ export interface ClusterMove {
   moved: DocNode[];
   /** Dòng ở lại: không có loại nào hợp trong nhóm. */
   stayed: DocNode[];
+  /** Dòng đã ở sẵn trong nhóm đích: không gửi gì (gửi lại dễ đổi loại, sinh tiêu đề lặp). */
+  already: DocNode[];
+  /** Dòng ở lại vì chỗ hợp đã có tiêu đề khác giữ ⇒ tiêu đề đó. */
+  blockedBy: Record<string, string>;
 }
 
 /**
@@ -197,6 +223,8 @@ export interface ClusterMove {
  * 3. dòng có gợi ý trong nhóm lấy gợi ý điểm cao nhất;
  * 4. dòng không có loại nào hợp thì ở lại (gán bừa làm sai gap report và credit);
  * 5. heading nhóm không gửi.
+ * Một loại chỉ thuộc một tiêu đề: tiêu đề thứ hai cùng loại thành tiêu đề lặp (giữ nguyên văn, ra khỏi nhóm), nên ở bước 2–3 không lấy loại
+ * tiêu đề khác đang giữ. Dòng đã ở sẵn nhóm đích (và không phải "đoán", không bị đổi loại tay) thì để nguyên, báo "đã ở trong nhóm".
  * Thả vào Ngoài phạm vi / Giữ nguyên không đọc thì áp cho mọi dòng.
  */
 export const clusterMovePatch = (
@@ -206,10 +234,25 @@ export const clusterMovePatch = (
   head?: { key: string; kind: string }
 ): ClusterMove => {
   const rows = nodes.filter((n) => keys.includes(n.key) && n.blockId && !n.group && !n.added);
+  /** Phần đã có chủ ⇒ tiêu đề đang giữ (để nói đúng lý do một dòng ở lại). */
+  const holder = new Map<string, string>();
+  const blockedBy: Record<string, string> = {};
   const patch: MappingHeadingPatch[] = [];
   const moved: DocNode[] = [];
   const stayed: DocNode[] = [];
+  const already: DocNode[] = [];
+  const isHead = (n: DocNode) => !!head && head.key === n.key && isRealKind(head.kind);
+  const stays = (n: DocNode) => typeof target === "object" && n.bin === target.bin && n.state !== "guess" && n.state !== "oos" && (!isHead(n) || head!.kind === n.mapped);
+  // Loại đang có chủ: tiêu đề giữ đúng loại của mình (`sectionId === mapped`) ngoài lô, và dòng đã ở sẵn trong nhóm
+  const taken = new Set(
+    nodes.filter((n) => n.blockId && isRealKind(n.mapped) && n.sectionId === n.mapped && (!keys.includes(n.key) || stays(n))).map((n) => n.mapped)
+  );
+  for (const n of nodes) if (n.blockId && taken.has(n.mapped) && n.sectionId === n.mapped && (!keys.includes(n.key) || stays(n))) holder.set(n.mapped, n.title || "");
   for (const n of rows) {
+    if (stays(n)) {
+      already.push(n);
+      continue;
+    }
     const blockId = n.blockId!;
     if (target === "oos") {
       patch.push({ block_id: blockId, scope: "out_of_scope" });
@@ -223,22 +266,31 @@ export const clusterMovePatch = (
       moved.push(n);
       continue;
     }
-    const inBin = (id: string) => target.kinds.includes(id);
-    const kind =
-      head && head.key === n.key && isRealKind(head.kind)
-        ? head.kind
-        : isRealKind(n.mapped) && inBin(n.mapped)
-          ? n.mapped
-          : [...n.alternatives].sort((a, b) => b.score - a.score).find((a) => inBin(a.section_id))?.section_id;
+    const kind = isHead(n) ? head!.kind : autoKindOf(n, target.kinds, taken);
     if (!kind) {
+      // Có chỗ hợp mà bị giữ ⇒ nói tên tiêu đề đang giữ; không có chỗ hợp nào ⇒ để trống (câu "không có phần hợp")
+      const by = fitKindsOf(n, target.kinds).map((c) => holder.get(c) ?? partnersOf(c).map((p) => holder.get(p)).find(Boolean)).find(Boolean);
+      if (by) blockedBy[n.key] = by;
       stayed.push(n);
       continue;
     }
+    taken.add(kind);
+    holder.set(kind, n.title || "");
     patch.push({ block_id: blockId, section_id: kind, ...scope });
     moved.push(n);
   }
-  return { patch, moved, stayed };
+  return { patch, moved, stayed, already, blockedBy };
 };
+
+/** Phần trong `kinds` hợp với dòng, theo thứ tự tin cậy: phần đang mang, gợi ý (điểm giảm dần), mục chuẩn khớp tên. */
+const fitKindsOf = (n: DocNode, kinds: readonly string[]): string[] =>
+  [...new Set([isRealKind(n.mapped) ? n.mapped : null, ...[...n.alternatives].sort((a, b) => b.score - a.score).map((a) => a.section_id), n.standard])].filter(
+    (id): id is string => !!id && kinds.includes(id)
+  );
+
+/** Phần FlintFlow tự chọn cho dòng trong một nhóm: phần hợp đầu tiên chưa bị giữ / không gây in hai lần; không có ⇒ null (không đoán bừa). */
+export const autoKindOf = (n: DocNode, kinds: readonly string[], taken: ReadonlySet<string>): string | null =>
+  fitKindsOf(n, kinds).find((id) => !isBlockedKind(taken, id)) ?? null;
 
 /** Lô Hoàn tác: trả loại cũ cho các dòng vừa đổi (không khôi phục được dấu "đoán"). */
 export const undoPatch = (moved: readonly DocNode[]): MappingHeadingPatch[] =>

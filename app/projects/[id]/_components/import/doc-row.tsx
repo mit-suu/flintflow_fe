@@ -25,6 +25,12 @@ export interface DocRowProps {
   dim?: boolean;
   /** Dòng đang nổi vì cả chương đang nổi (không tự nổi riêng). */
   inLiftedChapter?: boolean;
+  /** Dòng thuộc cụm (mục cấp dưới + mục con) đang được rê: cùng nổi để thấy kéo là kéo cả cụm. */
+  inLiftedGroup?: boolean;
+  /** Chương chứa dòng đã mang đúng nhãn soạn mới / chỉ giữ tiêu đề này ⇒ không lặp lại ở dòng. */
+  inheritDrop?: boolean;
+  /** Chỗ của dòng bên phải (nhóm · phần), hoặc "trùng với …" (`warn`). */
+  where?: { text: string; warn: boolean } | null;
   onToggle?: (on: boolean) => void;
   onMove?: (anchor: HTMLElement) => void;
   onDragStart?: (e: React.DragEvent<HTMLDivElement>) => void;
@@ -35,15 +41,18 @@ export interface DocRowProps {
 
 const DEPTH_PX = 28;
 
+/** Vệt sau tên: cùng bộ màu đoán / không rõ của màn đổi mẫu (`review-*`, bản đậm để thấy rõ); ô chú thích phía trên cây dùng đúng màu này. */
+export const MARK_TONE = { guess: "bg-review-guess-strong", none: "bg-review-none-strong" } as const;
+
 /**
  * Một dòng của cây "Your document": phẳng kiểu mục lục (số mục mờ + tên); màu chỉ là vệt sau tên (vàng = đoán, đỏ = không rõ). Rê vào
  * thì dòng nổi, hiện ô tích bên trái và tay nắm bên phải. Bấm = tích / bỏ tích; Space tích; Enter / phím menu mở Move to….
  */
-export default function DocRow({ node, depth, kids = 0, raw = false, hollow = false, picked = false, indeterminate = false, selecting = false, locked = false, dim = false, inLiftedChapter = false, onToggle, onMove, onDragStart, onDragEnd, onHover, rowRef }: DocRowProps) {
+export default function DocRow({ node, depth, kids = 0, raw = false, hollow = false, picked = false, indeterminate = false, selecting = false, locked = false, dim = false, inLiftedChapter = false, inLiftedGroup = false, inheritDrop = false, where = null, onToggle, onMove, onDragStart, onDragEnd, onHover, rowRef }: DocRowProps) {
   const t = useTranslations("workspace.import.tree");
   const chapter = depth === 0;
   const interactive = !raw && !locked && !node.added;
-  const mark = raw ? null : node.state === "guess" ? "bg-accent-gold-soft" : node.state === "none" ? "bg-error-container" : null;
+  const mark = raw ? null : node.state === "guess" ? MARK_TONE.guess : node.state === "none" ? MARK_TONE.none : null;
   const tip = node.added
     ? t("tip.added")
     : [
@@ -81,8 +90,8 @@ export default function DocRow({ node, depth, kids = 0, raw = false, hollow = fa
       onMouseLeave={() => onHover?.(false)}
       className={`group/row relative flex items-center gap-2.5 rounded-control py-[5px] pr-2.5 pl-3 transition-[opacity,background-color,box-shadow,transform] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
         interactive ? "cursor-grab active:cursor-grabbing" : "cursor-default"
-      } ${picked && !inLiftedChapter ? "bg-primary-soft" : ""} ${
-        interactive && !picked && !inLiftedChapter ? "hover:bg-surface-container-lowest hover:shadow-[0_2px_10px_rgba(25,24,23,0.10)] hover:-translate-y-px" : ""
+      } ${picked && !inLiftedChapter ? "bg-primary-soft" : inLiftedGroup ? "bg-surface-container" : ""} ${
+        interactive && !picked && !inLiftedChapter && !inLiftedGroup ? "hover:bg-surface-container-lowest hover:shadow-[0_2px_10px_rgba(25,24,23,0.10)] hover:-translate-y-px" : ""
       } ${dim ? "opacity-30" : "opacity-100"}`}
       style={{ marginLeft: depth * DEPTH_PX }}
     >
@@ -107,11 +116,18 @@ export default function DocRow({ node, depth, kids = 0, raw = false, hollow = fa
         </span>
         {!raw && node.empty && !node.added && <Tag>{t("tag.empty")}</Tag>}
         {!raw && node.state === "oos" && <Tag>{t("tag.oos")}</Tag>}
-        {!raw && node.dropped && <Tag tone="primary">{node.headingOnly ? t("tag.headingOnly") : t("tag.dropped")}</Tag>}
+        {/* Bớt nhãn lặp: mục trống thì "trống" đã đủ (không có gì để dùng lại); mục con cùng trạng thái với chương thì chương nói thay */}
+        {!raw && node.dropped && !node.empty && !inheritDrop && <Tag tone="primary">{node.headingOnly ? t("tag.headingOnly") : t("tag.dropped")}</Tag>}
         {!raw && node.overlap && <Tag tone="error">{t("tag.overlap")}</Tag>}
         {!raw && node.added && <Tag tone="primary">{t("tag.new")}</Tag>}
         {chapter && kids > 0 && <span className="shrink-0 text-caption font-medium text-on-surface-muted">{t("sections", { count: kids })}</span>}
-        <span className="ml-auto flex shrink-0 pl-3 text-on-surface-muted opacity-0 transition-opacity group-hover/row:opacity-100">{interactive && <Grip />}</span>
+        {/* Chỗ của dòng bên phải: chữ thường (không phải nhãn có nền) để không thêm rối; trùng thì màu lỗi */}
+        {where && (
+          <span title={where.text} className={`ml-auto min-w-0 truncate pl-3 text-caption ${where.warn ? "font-semibold text-error" : "text-on-surface-muted"}`}>
+            {where.text}
+          </span>
+        )}
+        <span className={`${where ? "" : "ml-auto"} flex shrink-0 pl-3 text-on-surface-muted opacity-0 transition-opacity group-hover/row:opacity-100`}>{interactive && <Grip />}</span>
       </span>
     </div>
   );

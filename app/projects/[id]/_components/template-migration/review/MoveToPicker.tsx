@@ -15,6 +15,8 @@ export interface PickerOption {
   group?: string;
   /** Loại con (thụt vào dưới loại cha). */
   sub?: boolean;
+  /** Dòng phụ dưới nhãn (vd "Gộp chung với …"). */
+  hint?: string;
 }
 
 interface MoveToPickerProps {
@@ -91,7 +93,10 @@ export default function MoveToPicker({ title, options, anchor, onPick, onClose, 
           <li key={`${o.group ?? ""}:${o.target}`}>
             {o.group && o.group !== shown[i - 1]?.group && <p className="px-2 pt-2 pb-0.5 text-[11px] font-extrabold tracking-wide text-on-surface-muted uppercase">{o.group}</p>}
             <button type="button" data-opt onClick={() => onPick(o.target)} className={`flex w-full cursor-pointer items-center gap-2 rounded-inner py-1.5 pr-2 text-left text-body hover:bg-primary-soft focus-visible:bg-primary-soft focus-visible:outline-none ${o.sub ? "pl-6 text-on-surface-variant" : "pl-2 text-on-surface"}`}>
-              <span className="min-w-0 flex-1 break-words">{o.label}</span>
+              <span className="min-w-0 flex-1 break-words">
+                {o.label}
+                {o.hint && <span className="block text-[11px] text-on-surface-muted">{o.hint}</span>}
+              </span>
               {o.suggested && <span className="text-[11px] font-bold text-primary">{t("suggested")}</span>}
             </button>
           </li>

@@ -59,16 +59,19 @@ describe("ReferenceDocumentsPanel (FLF-338 - tài liệu tham khảo ⇒ rút y�
     );
     renderWithIntl(<Harness onCrsCreated={vi.fn()} />);
     await screen.findByText("minutes.txt");
-    const select = screen.getByRole("combobox", { name: "Loại tài liệu minutes.txt" }) as HTMLSelectElement;
-    expect(select.value).toBe("reference");
-    fireEvent.change(select, { target: { value: "feedback" } });
-    await waitFor(() => expect(select.value).toBe("feedback"));
+    // Ô chọn là FilterSelect: mở nút combobox rồi chọn mục (mục chọn bằng mousedown)
+    const select = screen.getByRole("combobox", { name: "Loại tài liệu minutes.txt" });
+    expect(select).toHaveTextContent("Tài liệu tham khảo");
+    fireEvent.click(select);
+    fireEvent.mouseDown(screen.getByRole("option", { name: "Phản hồi (UAT, ticket, review)" }));
+    await waitFor(() => expect(select).toHaveTextContent("Phản hồi (UAT, ticket, review)"));
     expect(bodies).toEqual([{ kind: "feedback" }]);
 
     mockServer.use(http.patch(`${API_BASE_URL}/projects/:projectId/documents/:documentId/kind`, () => HttpResponse.json({ data: null, error: { code: "X", message: "x" } }, { status: 500 })));
-    fireEvent.change(select, { target: { value: "reference" } });
+    fireEvent.click(select);
+    fireEvent.mouseDown(screen.getByRole("option", { name: "Tài liệu tham khảo" }));
     expect(await screen.findByText("Chưa đổi được loại tài liệu - thử lại.")).toBeInTheDocument();
-    expect(select.value).toBe("feedback");
+    expect(select).toHaveTextContent("Phản hồi (UAT, ticket, review)");
   });
 
   it("FLF-449: tài liệu dài nhiều lô ⇒ thẻ credit báo số lượt và tổng credit theo ước tính của BE", async () => {

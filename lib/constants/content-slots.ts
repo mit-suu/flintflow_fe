@@ -46,3 +46,13 @@ export const slotOverlaps = (sectionIds: Iterable<string>): [string, string][] =
   const used = new Set(sectionIds);
   return CONTENT_SLOTS.flatMap((s) => (used.has(s.id) && !OWN_DATA_SLOTS.has(s.id) ? s.parents.filter((p) => used.has(p)).map((p): [string, string] => [p, s.id]) : []));
 };
+
+/** Mục in chung dữ liệu với `id` (slot ↔ mục cha), như BE `overlapsOf`; bỏ ô có dữ liệu riêng. */
+export const partnersOf = (id: string): string[] => {
+  const slot = CONTENT_SLOTS.find((s) => s.id === id);
+  if (slot) return OWN_DATA_SLOTS.has(slot.id) ? [] : [...slot.parents];
+  return CONTENT_SLOTS.filter((s) => !OWN_DATA_SLOTS.has(s.id) && s.parents.includes(id)).map((s) => s.id);
+};
+
+/** `id` không nhận thêm heading được: đã có heading giữ, hoặc mục cha / phần nhỏ của nó đã có (nhận nữa là in hai lần). */
+export const isBlockedKind = (taken: ReadonlySet<string>, id: string): boolean => taken.has(id) || partnersOf(id).some((p) => taken.has(p));

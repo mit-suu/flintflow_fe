@@ -57,6 +57,9 @@ const scriptStream = (events: DocsAgentEvent[]) =>
     for (const e of events) handlers.onEvent(e);
   });
 
+/** Nút ô chọn tài liệu (FilterSelect): tên truy cập là nhãn "Tài liệu:" / "Document:". */
+const docSelect = (name = "Tài liệu:") => screen.getByRole("combobox", { name });
+
 const typeAndSend = (text: string) => {
   fireEvent.change(screen.getByRole("textbox", { name: "Nhập yêu cầu…" }), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Gửi" }));
@@ -72,9 +75,12 @@ beforeEach(() => {
 describe("DocsAssistantPanel", () => {
   it("chọn sẵn tài liệu đã xuất gần nhất (bỏ trùng); gửi ⇒ chip tool, câu trả lời, thẻ đề xuất; tin sau gửi kèm lịch sử", async () => {
     renderWithIntl(<DocsAssistantPanel projectId="p1" onClose={vi.fn()} />);
-    const select = await screen.findByRole("combobox");
-    await waitFor(() => expect(select).toHaveValue("doc-1"));
+    const select = await screen.findByRole("combobox", { name: "Tài liệu:" });
+    await waitFor(() => expect(select).toHaveTextContent("SRS_v1.0"));
+    fireEvent.click(select);
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["SRS_v1.0", "SRS_draft"]);
+    fireEvent.click(select);
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
 
     scriptStream([
       { type: "tool-call", name: "get_outline", args: {} },
@@ -119,13 +125,15 @@ describe("DocsAssistantPanel", () => {
 
   it("đổi tài liệu ⇒ hội thoại mới", async () => {
     renderWithIntl(<DocsAssistantPanel projectId="p1" onClose={vi.fn()} />);
-    const select = await screen.findByRole("combobox");
-    await waitFor(() => expect(select).toHaveValue("doc-1"));
+    const select = await screen.findByRole("combobox", { name: "Tài liệu:" });
+    await waitFor(() => expect(select).toHaveTextContent("SRS_v1.0"));
     scriptStream([{ type: "finish", cost: 2, data: { reply: "Trả lời cho doc-1", document_title: "x", pending_actions: [] } }]);
     typeAndSend("Hỏi");
     await screen.findByText("Trả lời cho doc-1");
 
-    fireEvent.change(select, { target: { value: "doc-2" } });
+    fireEvent.click(select);
+    fireEvent.mouseDown(screen.getByRole("option", { name: "SRS_draft" }));
+    expect(select).toHaveTextContent("SRS_draft");
     expect(screen.queryByText("Trả lời cho doc-1")).not.toBeInTheDocument();
   });
 
@@ -134,7 +142,7 @@ describe("DocsAssistantPanel", () => {
     h.google.connectGoogle.mockResolvedValue(connected);
     scriptStream([{ type: "finish", cost: 2, data: { reply: "Đã đọc", document_title: "x", pending_actions: [] } }]);
     renderWithIntl(<DocsAssistantPanel projectId="p1" onClose={vi.fn()} />);
-    await waitFor(() => expect(screen.getByRole("combobox")).toHaveValue("doc-1"));
+    await waitFor(() => expect(docSelect()).toHaveTextContent("SRS_v1.0"));
 
     typeAndSend("Đọc mục 1");
     expect(h.login).toHaveBeenCalledTimes(1);
@@ -145,7 +153,7 @@ describe("DocsAssistantPanel", () => {
 
   it("lỗi giữa luồng ⇒ câu theo mã lỗi; lỗi trước luồng (cần nối lại) ⇒ câu theo mã", async () => {
     renderWithIntl(<DocsAssistantPanel projectId="p1" onClose={vi.fn()} />);
-    await waitFor(() => expect(screen.getByRole("combobox")).toHaveValue("doc-1"));
+    await waitFor(() => expect(docSelect()).toHaveTextContent("SRS_v1.0"));
 
     scriptStream([{ type: "error", error: "Không đủ credit.", code: "INSUFFICIENT_CREDIT" }]);
     typeAndSend("Hỏi 1");
@@ -164,7 +172,7 @@ describe("DocsAssistantPanel", () => {
     expect(await screen.findByText(/Chưa có Google Doc nào/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Chọn khác…" }));
-    await waitFor(() => expect(screen.getByRole("combobox")).toHaveValue("doc-9"));
+    await waitFor(() => expect(docSelect()).toHaveTextContent("SRS khác"));
     expect(h.pickGoogleFile).toHaveBeenCalledWith({ accessToken: "tok", locale: "vi", mimeTypes: ["application/vnd.google-apps.document"] });
   });
 
@@ -178,7 +186,7 @@ describe("DocsAssistantPanel", () => {
   it("bản tiếng Anh không còn chữ tiếng Việt", async () => {
     h.google.getGoogleDocLinks.mockResolvedValue([link("doc-1", "SRS")]);
     const { container } = renderWithIntl(<DocsAssistantPanel projectId="p1" onClose={vi.fn()} />, "en");
-    await waitFor(() => expect(screen.getByRole("combobox")).toHaveValue("doc-1"));
+    await waitFor(() => expect(docSelect("Document:")).toHaveTextContent("SRS"));
     expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
     expect(vietnameseLeftovers(container)).toEqual([]);
   });
