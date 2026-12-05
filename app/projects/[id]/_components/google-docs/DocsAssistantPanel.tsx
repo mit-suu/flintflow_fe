@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import FilterSelect from "@/components/ui/FilterSelect";
 import { ApiClientError } from "@/lib/api/client";
 import { userErrorMessage } from "@/lib/api/error-messages";
 import { getGoogleAccessToken, getGoogleDocLinks } from "@/lib/api/google";
@@ -83,22 +84,18 @@ export default function DocsAssistantPanel({ projectId, onClose }: DocsAssistant
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-[#ECEAE5] text-body">
-            <label htmlFor="docs-assistant-doc" className="text-[#4B4842]">
-              {t("document")}
-            </label>
-            <select
-              id="docs-assistant-doc"
+            <span className="text-[#4B4842]">{t("document")}</span>
+            <FilterSelect
+              label={t("document")}
+              labelMode="value"
+              fullWidth
+              align="start"
+              portal
+              className="min-w-0 flex-1"
               value={documentId ?? ""}
-              onChange={(e) => setDocumentId(e.target.value || null)}
-              className="min-w-0 flex-1 rounded-[8px] border border-[#E4E1DB] px-2 py-1"
-            >
-              {!documentId && <option value="">{t("noDocument")}</option>}
-              {options.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.title}
-                </option>
-              ))}
-            </select>
+              options={[...(!documentId ? [{ value: "", label: t("noDocument") }] : []), ...options.map((o) => ({ value: o.id, label: o.title }))]}
+              onChange={(v) => setDocumentId(v || null)}
+            />
             {documentId && (
               <a href={googleDocUrl(documentId)} target="_blank" rel="noopener noreferrer" className="font-bold text-[#191817] hover:underline">
                 {t("open")} ↗

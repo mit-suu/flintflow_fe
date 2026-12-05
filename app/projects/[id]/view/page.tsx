@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import LocaleSwitcher from "@/components/LocaleSwitcher";
 import BackLink from "@/components/ui/BackLink";
+import FilterSelect from "@/components/ui/FilterSelect";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
@@ -403,28 +404,24 @@ export default function ReadOnlyDocumentPage() {
           <div className="flex items-center gap-2 flex-wrap">
             <LocaleSwitcher className="shrink-0" />
             {version !== null && (
-              <label className="flex items-center gap-2 text-body text-on-surface-variant">
+              <span className="flex items-center gap-2 text-body text-on-surface-variant">
                 <span className="max-sm:sr-only">{t("version")}</span>
-                <span className="relative inline-flex">
-                  <select
-                    value={version}
-                    onChange={(e) => {
-                      setLoading(true);
-                      setTarget(null);
-                      setVersion(e.target.value);
-                    }}
-                    className="appearance-none h-10 sm:h-9 pl-3 pr-8 rounded-control bg-surface-container-high text-body font-semibold text-on-surface cursor-pointer hover:bg-surface-container-highest transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  >
-                    {role !== "viewer" && <option value="draft">{t("draft")}</option>}
-                    {baselines.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {t("baselineOption", { version: b.version })}
-                      </option>
-                    ))}
-                  </select>
-                  <Icon name="chevron-down" size={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant" />
-                </span>
-              </label>
+                <FilterSelect
+                  label={t("version")}
+                  labelMode="value"
+                  portal
+                  value={version}
+                  options={[
+                    ...(role !== "viewer" ? [{ value: "draft", label: t("draft") }] : []),
+                    ...baselines.map((b) => ({ value: b.id, label: t("baselineOption", { version: b.version }) })),
+                  ]}
+                  onChange={(v) => {
+                    setLoading(true);
+                    setTarget(null);
+                    setVersion(v);
+                  }}
+                />
+              </span>
             )}
             {baseline && (
               <>

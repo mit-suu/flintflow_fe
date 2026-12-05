@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
+import FilterSelect from "@/components/ui/FilterSelect";
 import type { Op } from "@/types/pipeline";
 import type { Addendum, Spine } from "@/types/spine";
 import { sectionLabel } from "./brief-labels";
@@ -89,24 +90,24 @@ export default function AddendumTriagePanel({ spine, onSubmitOps, busy = false }
         </div>
         <p className="text-body text-on-surface">{entry.content}</p>
 
-        <label className="flex items-center gap-1.5 pt-0.5">
+        <div className="flex items-center gap-1.5 pt-0.5">
           <span className="text-caption font-bold text-on-surface-variant shrink-0">{t("moveTo")}</span>
-          <select
-            value={entry.target_section}
+          <FilterSelect
+            label={t("moveTo")}
+            labelMode="value"
+            fullWidth
+            align="start"
+            portal
+            className="flex-1 min-w-0"
             disabled={busy || pending !== null}
-            onChange={(e) => void run(entry.id, [buildRetargetOp(entry.id, e.target.value)])}
-            className="flex-1 text-caption rounded-inner bg-surface-container-lowest px-1.5 py-1 cursor-pointer disabled:opacity-50"
-          >
-            {TARGET_OPTIONS.some((o) => o.id === entry.target_section) ? null : (
-              <option value={entry.target_section}>{tLabel("otherSection")}</option>
-            )}
-            {TARGET_OPTIONS.map((o) => (
-              <option key={o.id} value={o.id}>
-                {t("target", { number: o.number, label: sectionLabel(o.id, tLabel) ?? o.id })}
-              </option>
-            ))}
-          </select>
-        </label>
+            value={entry.target_section}
+            options={[
+              ...(TARGET_OPTIONS.some((o) => o.id === entry.target_section) ? [] : [{ value: entry.target_section, label: tLabel("otherSection") }]),
+              ...TARGET_OPTIONS.map((o) => ({ value: o.id, label: t("target", { number: o.number, label: sectionLabel(o.id, tLabel) ?? o.id }) })),
+            ]}
+            onChange={(v) => void run(entry.id, [buildRetargetOp(entry.id, v)])}
+          />
+        </div>
 
         {confirmDrop === entry.id ? (
           <div className="flex items-center gap-1.5">
