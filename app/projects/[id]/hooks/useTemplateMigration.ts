@@ -46,6 +46,8 @@ export interface UseTemplateMigration {
   brokenLinks: string[];
   /** Phần tử không ghi được khi áp dụng (409 `TEMPLATE_MIGRATION_SPINE_REJECTED`) — hiện theo tên ở bước Áp dụng (FLF-526). */
   rejectedItems: RejectedItem[];
+  /** CR đang mở chạm mục sắp xoá / chuyển (409 `TEMPLATE_MIGRATION_OPEN_CR`) — nêu CR + mục để BA hoàn tất / huỷ (FLF-527). */
+  openCrs: OpenCrConflict[];
   /** 409 `TEMPLATE_MIGRATION_REVERT_BLOCKED`: đã có thay đổi ghi sau lần đổi mẫu — dùng đổi mẫu ngược. */
   revertBlocked: boolean;
   /** Có thay đổi dữ liệu giữa chừng (409 STALE): đã quay về bước quyết định. */
@@ -98,6 +100,25 @@ export const rejectedItemsOf = (err: ApiClientError): RejectedItem[] => {
   return [...seen.values()];
 };
 
+/** CR đang mở chặn lần đổi mẫu (BE `meta.open_crs[]`); `sections` = heading mục bị chạm (gồm số mục), bỏ mục không có tên. */
+export interface OpenCrConflict {
+  crId: string;
+  title: string;
+  sections: string[];
+}
+
+export const openCrsOf = (err: ApiClientError): OpenCrConflict[] => {
+  const raw = err.meta?.open_crs;
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((c) => {
+    const cr = c as { cr_id?: unknown; title?: unknown; sections?: unknown };
+    const crId = str(cr.cr_id);
+    if (!crId) return [];
+    const sections = Array.isArray(cr.sections) ? cr.sections.map((x) => str((x as { heading?: unknown })?.heading)).filter((h): h is string => !!h) : [];
+    return [{ crId, title: str(cr.title) ?? "", sections }];
+  });
+};
+
 const violationsOf = (err: ApiClientError): string[] => {
   const raw = err.meta?.violations;
   if (!Array.isArray(raw)) return [];
@@ -116,6 +137,7 @@ export function useTemplateMigration(projectId: string, { detail = false, enable
   const [error, setError] = useState<string | null>(null);
   const [brokenLinks, setBrokenLinks] = useState<string[]>([]);
   const [rejectedItems, setRejectedItems] = useState<RejectedItem[]>([]);
+  const [openCrs, setOpenCrs] = useState<OpenCrConflict[]>([]);
   const [revertBlocked, setRevertBlocked] = useState(false);
   const [stale, setStale] = useState(false);
   const fallback = useRef(fallbackError);
@@ -162,6 +184,7 @@ export function useTemplateMigration(projectId: string, { detail = false, enable
     setError(null);
     setBrokenLinks([]);
     setRejectedItems([]);
+    setOpenCrs([]);
     setRevertBlocked(false);
     setStale(false);
   }, []);
@@ -185,6 +208,14 @@ export function useTemplateMigration(projectId: string, { detail = false, enable
           if (err.code === "TEMPLATE_MIGRATION_LINKS_BROKEN") setBrokenLinks(violationsOf(err));
           if (err.code === "TEMPLATE_MIGRATION_SPINE_REJECTED") setRejectedItems(rejectedItemsOf(err));
           if (err.code === "TEMPLATE_MIGRATION_REVERT_BLOCKED") setRevertBlocked(true);
+          // CR đang mở chặn: lần đổi mẫu giữ nguyên bước, khung riêng nêu CR + mục thay cho câu lỗi (FLF-527)
+          if (err.code === "TEMPLATE_MIGRATION_OPEN_CR") {
+            const crs = openCrsOf(err);
+            if (crs.length) {
+              setOpenCrs(crs);
+              return null;
+            }
+          }
           // Dữ liệu đổi giữa chừng: BE đã đưa lần đổi mẫu về bước quyết định — đọc lại để màn hiện đúng trạng thái
           if (err.code === "TEMPLATE_MIGRATION_STALE") {
             setStale(true);
@@ -214,6 +245,7 @@ export function useTemplateMigration(projectId: string, { detail = false, enable
     error,
     brokenLinks,
     rejectedItems,
+    openCrs,
     revertBlocked,
     stale,
     reload,

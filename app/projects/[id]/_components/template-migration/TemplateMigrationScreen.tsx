@@ -10,6 +10,7 @@ import { isOpenMigration } from "@/types/template-migration";
 import { useTemplateMigration } from "../../hooks/useTemplateMigration";
 import type { MigrationTargetQuery } from "./href";
 import ReviewShell from "./review/ReviewShell";
+import OpenCrNotice from "./OpenCrNotice";
 import SummaryStep from "./SummaryStep";
 import TargetPicker from "./TargetPicker";
 
@@ -120,6 +121,7 @@ export default function TemplateMigrationScreen({ projectId, orgId, orgRole, pre
           {m.error}
         </p>
       )}
+      <OpenCrNotice projectId={projectId} items={m.openCrs} />
 
       {step === "target" && (
         <TargetPicker
