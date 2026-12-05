@@ -1,8 +1,7 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api/client";
 import { renderWithIntl } from "@/test/intl";
-import type { Flag } from "@/types/spine";
 import type { Migration } from "@/types/template-migration";
 import { migrationFixture } from "./migration-fixture.test-helper";
 import TemplateMigrationScreen from "./TemplateMigrationScreen";
@@ -33,14 +32,16 @@ const open = (m: Migration) => {
   api.getTemplateMigration.mockResolvedValue(m);
 };
 
-const flags: Flag[] = [
-  { id: "F1", level: "red", rule_id: "template_section_migration_missing", section_id: "custom:new", message: "Mục thiếu", remediation_step: "", opened_at_version: 1, resolved_at: null, waived_by_user: false, waive_reason: null, waived_at_version: null },
-];
-
 beforeEach(() => vi.clearAllMocks());
 
+/** Thẻ mục cũ ở tab Ghép mục (kéo được, Enter mở "Chuyển tới…"). */
+const findCard = async (title: string) => {
+  await screen.findByRole("region", { name: "Tài liệu hiện tại" });
+  return [...document.querySelectorAll<HTMLElement>("[data-card]")].find((el) => el.textContent?.includes(title))!;
+};
+
 describe("TemplateMigrationScreen", () => {
-  it("xem lại thay đổi → áp dụng (chốt ready rồi áp dụng) → báo mục thiếu + hoàn tác", async () => {
+  it("xem lại thay đổi → áp dụng (chốt ready rồi áp dụng) → báo ra ngoài để về workspace", async () => {
     const decisions = migrationFixture();
     const decided = migrationFixture({ decisions: [{ id: "e:o1", choice: "keep_custom" }], undecided: [] });
     const ready = migrationFixture({ state: "ready", decisions: decided.decisions, undecided: [] });
@@ -50,62 +51,33 @@ describe("TemplateMigrationScreen", () => {
     api.markMigrationReady.mockResolvedValue(ready);
     api.applyTemplateMigration.mockResolvedValue(applied);
     const onChanged = vi.fn();
+    const onApplied = vi.fn();
 
-    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" flags={flags} sectionName={(id) => id} orgRole="lead" onChanged={onChanged} />);
-    fireEvent.change(await screen.findByLabelText(/Ghi chú triển khai/), { target: { value: "keep_custom" } });
+    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" orgRole="lead" onChanged={onChanged} onApplied={onApplied} />);
+    fireEvent.keyDown(await findCard("Ghi chú triển khai"), { key: "Enter" });
+    fireEvent.click(within(screen.getByRole("dialog", { name: /Chuyển “Ghi chú triển khai” tới/ })).getByRole("button", { name: "Mục giữ riêng" }));
     await waitFor(() => expect(api.patchMigrationDecisions).toHaveBeenCalledWith("p1", "m1", { decisions: [{ id: "e:o1", choice: "keep_custom" }] }));
     fireEvent.click(await screen.findByRole("button", { name: "Tiếp tục" }));
     fireEvent.click(await screen.findByRole("button", { name: "Áp dụng mẫu mới" }));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(api.markMigrationReady).toHaveBeenCalledWith("p1", "m1");
     expect(api.applyTemplateMigration).toHaveBeenCalledWith("p1", "m1");
-    expect(await screen.findByText(/Đã chuyển tài liệu sang mẫu Mẫu ngân hàng/)).toBeInTheDocument();
-    expect(screen.getByText("1 mục của mẫu mới chưa có nội dung")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Hoàn tác lần đổi mẫu" })).toBeInTheDocument();
+    await waitFor(() => expect(onApplied).toHaveBeenCalledWith(applied));
   });
 
-  it("sau khi áp dụng báo mục chưa dịch được; BE cũ không trả thì không hiện", async () => {
-    const applied = migrationFixture({ state: "applied", applied_at: "2026-11-11T02:00:00.000Z", undecided: [], translation_summary: { translated: 40, untranslated: 2, sections: [{ section_id: "s1", title: "Phạm vi" }] } });
-    open(applied);
-    const { unmount } = renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" flags={flags} sectionName={(id) => id} orgRole="lead" />);
-    expect(await screen.findByText(/2 đoạn chưa dịch được.*Phạm vi/)).toBeInTheDocument();
-    unmount();
+  it("lần trước đã áp dụng ⇒ vào thẳng bước chọn mẫu, không hiện kết quả cũ (mục thiếu + hoàn tác ở workspace)", async () => {
     open(migrationFixture({ state: "applied", applied_at: "2026-11-11T02:00:00.000Z", undecided: [] }));
-    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" flags={flags} sectionName={(id) => id} orgRole="lead" />);
-    expect(await screen.findByRole("button", { name: "Hoàn tác lần đổi mẫu" })).toBeInTheDocument();
-    expect(screen.queryByText(/chưa dịch được/)).not.toBeInTheDocument();
-  });
-
-  it("thẻ mục thiếu sau khi áp dụng hiện tên heading của mẫu mới, không phải mã mục thô", async () => {
-    const applied = migrationFixture({ state: "applied", applied_at: "2026-11-11T02:00:00.000Z", undecided: [] });
-    open(applied);
-    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" flags={flags} sectionName={(id) => id} orgRole="lead" />);
-    expect(await screen.findByText("Phạm vi")).toBeInTheDocument();
-    expect(screen.queryByText("custom:new")).not.toBeInTheDocument();
-    const href = screen.getByRole("link", { name: "Viết" }).getAttribute("href") ?? "";
-    expect(new URL(href, "http://localhost").searchParams.get("ref")).toBe("custom:new");
-  });
-
-  it("mục thiếu lấy từ cờ đỏ còn mở: đã viết xong (hết cờ) thì không hiện", async () => {
-    const applied = migrationFixture({ state: "applied", applied_at: "2026-11-11T02:00:00.000Z", undecided: [] });
-    open(applied);
-    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" flags={[]} sectionName={(id) => id} orgRole="lead" />);
-    expect(await screen.findByText(/Đã chuyển tài liệu sang mẫu/)).toBeInTheDocument();
-    expect(screen.queryByText(/chưa có nội dung/)).not.toBeInTheDocument();
-  });
-
-  it("có đích điền sẵn từ thông báo ⇒ vào bước chọn mẫu dù đã có lần áp dụng trước", async () => {
-    open(migrationFixture({ state: "applied", applied_at: "2026-11-11T02:00:00.000Z", undecided: [] }));
-    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" flags={[]} sectionName={(id) => id} orgRole="lead" preselect={{ templateId: "t1", version: 3 }} />);
+    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" orgRole="lead" preselect={{ templateId: "t1", version: 3 }} />);
     expect(await screen.findByLabelText("File mẫu (.docx)")).toBeInTheDocument();
     expect(screen.queryByText(/Đã chuyển tài liệu sang mẫu/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hoàn tác lần đổi mẫu" })).not.toBeInTheDocument();
   });
 
   it("409 INVALID_STATE (người khác đã đổi bước) ⇒ đọc lại lần đổi mẫu", async () => {
     const ready = migrationFixture({ state: "ready", undecided: [] });
     open(ready);
     api.applyTemplateMigration.mockRejectedValue(new ApiClientError(409, "TEMPLATE_MIGRATION_INVALID_STATE", "x"));
-    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" flags={[]} sectionName={(id) => id} orgRole="lead" />);
+    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" orgRole="lead" />);
     fireEvent.click(await screen.findByRole("button", { name: "Áp dụng mẫu mới" }));
     await waitFor(() => expect(api.listTemplateMigrations.mock.calls.length).toBeGreaterThan(1));
   });
@@ -118,7 +90,7 @@ describe("TemplateMigrationScreen", () => {
     api.getTemplateMigration.mockResolvedValueOnce(ready).mockResolvedValue(back);
     api.listTemplateMigrations.mockResolvedValueOnce([summaryOf(ready)]).mockResolvedValue([summaryOf(back)]);
 
-    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" flags={flags} sectionName={(id) => id} orgRole="analyst" />);
+    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" orgRole="analyst" />);
     fireEvent.click(await screen.findByRole("button", { name: "Áp dụng mẫu mới" }));
     expect(await screen.findByText(/Dữ liệu tài liệu vừa thay đổi/)).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Tiếp tục" })).toBeInTheDocument();
@@ -128,7 +100,7 @@ describe("TemplateMigrationScreen", () => {
     open(migrationFixture({ state: "ready", direction: "reverse", undecided: [] }));
     api.applyTemplateMigration.mockRejectedValue(new ApiClientError(409, "TEMPLATE_MIGRATION_LINKS_BROKEN", "broken", { violations: ["UC-03 trỏ tới mục đã bị bỏ"] }));
 
-    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" flags={flags} sectionName={(id) => id} orgRole="lead" />);
+    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" orgRole="lead" />);
     fireEvent.click(await screen.findByRole("button", { name: "Áp dụng mẫu mới" }));
     expect(await screen.findByText("UC-03 trỏ tới mục đã bị bỏ")).toBeInTheDocument();
   });
@@ -138,7 +110,7 @@ describe("TemplateMigrationScreen", () => {
     api.startTemplateMigration.mockResolvedValue(migrationFixture({ state: "mapping_review" }));
     const file = new File(["x"], "mau.docx");
 
-    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" flags={flags} sectionName={(id) => id} orgRole="analyst" />);
+    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" orgRole="analyst" />);
     fireEvent.change(await screen.findByLabelText("File mẫu (.docx)"), { target: { files: [file] } });
     fireEvent.click(screen.getByRole("button", { name: "Xem lại thay đổi" }));
     await waitFor(() => expect(api.startTemplateMigration).toHaveBeenCalledWith("p1", { kind: "file", file }));
@@ -150,19 +122,19 @@ describe("TemplateMigrationScreen", () => {
     const base = migrationFixture();
     const legacy = { ...base, groups: { ...base.groups, extra: base.groups.extra.map((e) => ({ ...e, choices: ["keep_custom", "drop_from_print", "delete", "move_to:n1"] })) } };
     open(legacy);
-    const { unmount } = renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" flags={flags} sectionName={(id) => id} orgRole="lead" />);
-    const select = await screen.findByLabelText(/Ghi chú triển khai/);
-    const values = Array.from((select as HTMLSelectElement).options).map((o) => o.value);
-    expect(values).toEqual(expect.arrayContaining(["keep_custom", "drop_from_print"]));
-    expect(values).not.toContain("delete");
+    const { unmount } = renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" orgRole="lead" />);
+    fireEvent.keyDown(await findCard("Ghi chú triển khai"), { key: "Enter" });
+    const picker = within(screen.getByRole("dialog", { name: /Chuyển “Ghi chú triển khai” tới/ }));
+    expect(picker.getByRole("button", { name: "Mục giữ riêng" })).toBeInTheDocument();
+    expect(picker.getByRole("button", { name: "Không in ra" })).toBeInTheDocument();
+    expect(picker.queryByRole("button", { name: /Xoá/ })).toBeNull();
     unmount();
 
     const applied = migrationFixture({ state: "applied", applied_at: "2026-11-11T02:00:00.000Z", previous_standard: true, to: { ...base.to, template_id: null, standard: true, name: "Mẫu chuẩn FlintFlow" } });
     api.listTemplateMigrations.mockResolvedValue([summaryOf(applied)]);
     api.getTemplateMigration.mockResolvedValue(applied);
     api.startTemplateMigration.mockResolvedValue(migrationFixture());
-    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" flags={[]} sectionName={(id) => id} orgRole="lead" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Chọn mẫu khác" }));
+    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" orgRole="lead" />);
     fireEvent.click(await screen.findByRole("button", { name: "Chọn lại mẫu trước" }));
     await waitFor(() => expect(api.startTemplateMigration).toHaveBeenCalledWith("p1", { kind: "standard" }));
   });
@@ -172,7 +144,7 @@ describe("TemplateMigrationScreen", () => {
     open(failed);
     api.restoreTemplateMigration.mockResolvedValue({ ...failed, state: "failed" });
     const onChanged = vi.fn();
-    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" flags={flags} sectionName={(id) => id} orgRole="lead" onChanged={onChanged} />);
+    renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" orgRole="lead" onChanged={onChanged} />);
     fireEvent.click(await screen.findByRole("button", { name: "Khôi phục" }));
     await waitFor(() => expect(api.restoreTemplateMigration).toHaveBeenCalledWith("p1", "m1"));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());

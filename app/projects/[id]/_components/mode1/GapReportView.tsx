@@ -23,12 +23,12 @@ interface GapReportViewProps {
 
 const Tile = ({ label, value, tone }: { label: string; value: number; tone: "red" | "yellow" | "neutral" }) => (
   <div
-    className={`rounded-[14px] border px-4 py-3 flex flex-col gap-0.5 ${
+    className={`rounded-card px-4 py-3 flex flex-col gap-0.5 ${
       tone === "red" && value > 0
-        ? "bg-[#FDEDED] border-[#F2CACA] text-[#B03030]"
+        ? "bg-error-container text-error"
         : tone === "yellow" && value > 0
-          ? "bg-[#FBF4E4] border-[#EFD9A6] text-[#8A6D1F]"
-          : "bg-white border-[#ECEAE5] text-[#4B4842]"
+          ? "bg-accent-gold-soft text-accent-gold-text"
+          : "bg-surface-container-low text-on-surface-medium"
     }`}
   >
     <span className="text-title font-extrabold leading-none">{value}</span>
@@ -42,11 +42,11 @@ function FlagRow({ flag }: { flag: Flag }) {
   return (
     <li className="flex items-start gap-2 text-body">
       <span
-        className={`mt-1 w-2 h-2 rounded-full shrink-0 ${flag.level === "red" ? "bg-[#B03030]" : "bg-[#E8A23D]"}`}
+        className={`mt-1 w-2 h-2 rounded-full shrink-0 ${flag.level === "red" ? "bg-error" : "bg-accent-gold"}`}
         aria-label={flag.level === "red" ? t("redFlag") : t("yellowFlag")}
       />
-      <span className="text-[#33312D]">{L.humanizeText(flag.message)}</span>
-      <span className="ml-auto text-caption text-[#A8A49C] shrink-0 text-right" title={flag.rule_id}>
+      <span className="text-on-surface-dark">{L.humanizeText(flag.message)}</span>
+      <span className="ml-auto text-caption text-on-surface-subtle shrink-0 text-right" title={flag.rule_id}>
         {L.ruleLabel(flag.rule_id)}
       </span>
     </li>
@@ -109,7 +109,7 @@ export default function GapReportView({ projectId, projectName, onChanged, readO
 
   if (!report) {
     return error ? (
-      <div role="alert" className="bg-[#FDEDED] border border-[#F2CACA] text-[#8A4141] rounded-[12px] px-4 py-3 text-body">
+      <div role="alert" className="bg-error-container text-on-error-container rounded-control px-4 py-3 text-body">
         {error}
       </div>
     ) : (
@@ -123,13 +123,13 @@ export default function GapReportView({ projectId, projectName, onChanged, readO
     <div className="flex flex-col gap-5 max-w-[920px] w-full mx-auto">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-title font-extrabold text-[#191817]">{t("title", { version: report.doc_version })}</h2>
-          <p className="text-body text-[#8A867E]">{t("generatedAt", { at: L.formatDateTime(report.generated_at) })}</p>
+          <h2 className="text-title font-extrabold text-on-surface">{t("title", { version: report.doc_version })}</h2>
+          <p className="text-body text-on-surface-muted">{t("generatedAt", { at: L.formatDateTime(report.generated_at) })}</p>
         </div>
       </div>
 
       {error && (
-        <div role="alert" className="bg-[#FDEDED] border border-[#F2CACA] text-[#8A4141] rounded-[12px] px-4 py-3 text-body">
+        <div role="alert" className="bg-error-container text-on-error-container rounded-control px-4 py-3 text-body">
           {error}
         </div>
       )}
@@ -140,23 +140,23 @@ export default function GapReportView({ projectId, projectName, onChanged, readO
         <Tile label={t("tileLowConfidence")} value={report.totals.low_confidence_fields} tone="yellow" />
       </div>
 
-      <div className="flex flex-wrap gap-3 bg-white border border-[#ECEAE5] rounded-[14px] p-4">
-        <div className="flex-1 min-w-[240px] text-body text-[#4B4842]">
-          <p className="font-bold text-[#191817]">{t("nextTitle")}</p>
+      <div className="flex flex-wrap gap-3 bg-surface-container-low rounded-card p-4">
+        <div className="flex-1 min-w-[240px] text-body text-on-surface-medium">
+          <p className="font-bold text-on-surface">{t("nextTitle")}</p>
           <p>{t("nextBody")}</p>
         </div>
         <button
           type="button"
           onClick={() => void download()}
           disabled={downloading}
-          className="px-4 py-2 rounded-[10px] border-[1.5px] border-[#E4E1DC] bg-white text-body font-bold text-[#191817] hover:bg-[#FAF9F7] disabled:opacity-50"
+          className="px-4 py-2 rounded-control bg-surface-container-low text-body font-bold text-on-surface hover:bg-surface-container-low disabled:opacity-50"
         >
           {downloading ? t("downloading") : t("download")}
         </button>
         {!readOnly && (
           <Link
             href={crPrefillHref(projectId, { ...prefill, source: "gap_report", ref: t("prefillRef", { version: report.doc_version }) })}
-            className="px-4 py-2 rounded-[10px] btn-gradient-primary text-white text-body font-bold"
+            className="px-4 py-2 rounded-control bg-primary text-on-primary hover:bg-primary-hover text-body font-bold"
           >
             {t("createCr")}
           </Link>
@@ -165,10 +165,10 @@ export default function GapReportView({ projectId, projectName, onChanged, readO
 
       {report.sections.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h3 className="font-extrabold text-[#191817] text-heading">{t("flagsBySection")}</h3>
+          <h3 className="font-extrabold text-on-surface text-heading">{t("flagsBySection")}</h3>
           {report.sections.map((s) => (
-            <article key={s.section_id} className="bg-white border border-[#ECEAE5] rounded-[14px] p-4 flex flex-col gap-2">
-              <h4 className="font-bold text-[#191817] text-body">{L.sectionTitle(s.section_id, s.title)}</h4>
+            <article key={s.section_id} className="bg-surface-container-low rounded-card p-4 flex flex-col gap-2">
+              <h4 className="font-bold text-on-surface text-body">{L.sectionTitle(s.section_id, s.title)}</h4>
               <ul className="flex flex-col gap-1.5">
                 {s.flags.map((f) => (
                   <FlagRow key={f.id} flag={f} />
@@ -180,14 +180,14 @@ export default function GapReportView({ projectId, projectName, onChanged, readO
       )}
 
       {report.unrendered_diagrams.length > 0 && (
-        <section className="bg-white border border-[#ECEAE5] rounded-[14px] p-4 flex flex-col gap-2">
-          <h3 className="font-extrabold text-[#191817] text-heading">{t("unrenderedTitle")}</h3>
-          <p className="text-body text-[#6B6760]">{t("unrenderedHint")}</p>
-          <ul className="list-disc pl-5 text-body text-[#33312D] flex flex-col gap-1">
+        <section className="bg-surface-container-low rounded-card p-4 flex flex-col gap-2">
+          <h3 className="font-extrabold text-on-surface text-heading">{t("unrenderedTitle")}</h3>
+          <p className="text-body text-on-surface-variant">{t("unrenderedHint")}</p>
+          <ul className="list-disc pl-5 text-body text-on-surface-dark flex flex-col gap-1">
             {report.unrendered_diagrams.map((d) => (
               <li key={`${d.kind}:${d.diagram_id}`}>
                 {L.humanizeText(d.title)}
-                <span className="text-[#6B6760]"> - {d.reason === "error" ? t("renderError") : t("notRendered")}</span>
+                <span className="text-on-surface-variant"> - {d.reason === "error" ? t("renderError") : t("notRendered")}</span>
               </li>
             ))}
           </ul>
@@ -195,9 +195,9 @@ export default function GapReportView({ projectId, projectName, onChanged, readO
       )}
 
       {report.low_confidence_fields.length > 0 && (
-        <section className="bg-white border border-[#ECEAE5] rounded-[14px] p-4 flex flex-col gap-2">
-          <h3 className="font-extrabold text-[#191817] text-heading">{t("lowConfidenceTitle")}</h3>
-          <ul className="text-body text-[#33312D] flex flex-col gap-1">
+        <section className="bg-surface-container-low rounded-card p-4 flex flex-col gap-2">
+          <h3 className="font-extrabold text-on-surface text-heading">{t("lowConfidenceTitle")}</h3>
+          <ul className="text-body text-on-surface-dark flex flex-col gap-1">
             {report.low_confidence_fields.map((f) => (
               <li key={`${f.section_id}|${f.path}`}>
                 <span title={f.path}>{L.pathLabel(f.path, f.entity_name)}</span> - {formatPercent(f.confidence)}

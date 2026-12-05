@@ -5,6 +5,7 @@ import { AnimatePresence, animate, motion, useReducedMotion } from "motion/react
 import { useTranslations } from "next-intl";
 import Icon from "@/components/ui/Icon";
 import type { FoundGroup, ImportSourceBlock } from "@/types/import";
+import SourceImage from "./import-source-image";
 
 /** Trạng thái hiển thị của một mục: AI đang đọc · đã xong · lỗi · chưa tới. */
 export type SectionView = "reading" | "done" | "failed" | "todo";
@@ -20,6 +21,10 @@ export interface PaneSection {
   foundSig: string;
   /** Chữ gốc của mục; `null` = chưa tải xong (hiện dòng giả như trước). */
   blocks: ImportSourceBlock[] | null;
+  /** Kết quả AI đọc từng ảnh của mục theo block (`extraction.sections[].images`). */
+  images: Readonly<Record<string, string>>;
+  /** Chữ ký của `images` (so sánh nhanh). */
+  imagesSig: string;
 }
 
 export const foundSignature = (found: readonly FoundGroup[]): string => found.map((g) => `${g.entity}:${g.count}:${g.names.join("\u0001")}`).join("\u0002");
@@ -75,15 +80,20 @@ function CountUp({ value }: { value: number }) {
 }
 
 /** `Đã tìm thấy: 8 actor · 23 use case · …` — cộng số lượng của mọi mục. Chừa sẵn một dòng để lúc có số đầu tiên không đẩy trang. */
-export function FoundTotals({ sections }: { sections: readonly { found: readonly FoundGroup[] }[] }) {
+/**
+ * Dòng "Đã tìm thấy" của cả file. `totals` (BE `extraction.found_total`) đã khử trùng lặp giữa các mục; thiếu (BE cũ) ⇒ cộng
+ * `found` của từng mục (phần tử nhắc ở nhiều mục bị đếm nhiều lần).
+ */
+export function FoundTotals({ sections, totals: fileTotals }: { sections: readonly { found: readonly FoundGroup[] }[]; totals?: readonly FoundGroup[] }) {
   const t = useTranslations("workspace.import.progress");
   const labels = useFoundLabels();
   const totals = useMemo(() => {
     const sum = new Map<string, number>();
-    for (const s of sections) for (const g of s.found) sum.set(g.entity, (sum.get(g.entity) ?? 0) + g.count);
+    if (fileTotals) for (const g of fileTotals) sum.set(g.entity, g.count);
+    else for (const s of sections) for (const g of s.found) sum.set(g.entity, (sum.get(g.entity) ?? 0) + g.count);
     const rank = (k: string) => (TOTALS_ORDER.includes(k) ? TOTALS_ORDER.indexOf(k) : TOTALS_ORDER.length);
     return [...sum.entries()].filter(([, n]) => n > 0).sort((a, b) => rank(a[0]) - rank(b[0]));
-  }, [sections]);
+  }, [sections, fileTotals]);
   return (
     <p className="min-h-5 flex flex-wrap items-baseline gap-x-1 text-body text-on-surface-variant">
       {totals.length > 0 && (
@@ -159,15 +169,10 @@ function TableBlock({ text }: { text: string }) {
   );
 }
 
-function BlockView({ block }: { block: ImportSourceBlock }) {
-  const t = useTranslations("workspace.import.progress");
+function BlockView({ block, readKind, sectionReading }: { block: ImportSourceBlock; readKind?: string; sectionReading: boolean }) {
   switch (block.kind) {
     case "image":
-      return (
-        <div aria-hidden className="h-10 w-28 rounded-inner bg-surface-container flex items-center justify-center text-caption text-on-surface-muted">
-          {t("figure")}
-        </div>
-      );
+      return <SourceImage part={block.image} readKind={readKind} sectionReading={sectionReading} />;
     case "table":
       return <TableBlock text={block.text} />;
     case "list_item":
@@ -188,7 +193,7 @@ function BlockView({ block }: { block: ImportSourceBlock }) {
 
 /** Ước chiều cao thân mục (px) từ số chữ — chỗ giữ trước khi thân được dựng, để thanh cuộn không giật khi nội dung hiện ra. */
 const estimateHeight = (blocks: readonly ImportSourceBlock[]): number =>
-  blocks.reduce((sum, b) => sum + (b.kind === "image" ? 48 : b.kind === "table" ? 24 * Math.min(b.text.split("\n").length, TABLE_PREVIEW_ROWS + 1) : Math.max(1, Math.ceil(b.text.length / CHARS_PER_LINE)) * LINE_HEIGHT_PX) + 8, 0);
+  blocks.reduce((sum, b) => sum + (b.kind === "image" ? 190 : b.kind === "table" ? 24 * Math.min(b.text.split("\n").length, TABLE_PREVIEW_ROWS + 1) : Math.max(1, Math.ceil(b.text.length / CHARS_PER_LINE)) * LINE_HEIGHT_PX) + 8, 0);
 
 /** Chỉ dựng thân mục khi nó tới gần khung nhìn (hoặc đang đọc); dựng rồi thì giữ. */
 function useNearViewport(root: HTMLElement | null, forced: boolean) {
@@ -209,25 +214,18 @@ function useNearViewport(root: HTMLElement | null, forced: boolean) {
   return { ref, ready: near || forced };
 }
 
-const STATE_PILL: Record<SectionView, string> = {
-  reading: "bg-primary-soft text-primary",
-  done: "bg-success-soft text-success",
-  failed: "bg-error-container text-on-error-container",
-  todo: "bg-surface-container text-on-surface-muted",
-};
-
 interface SectionCardProps extends PaneSection {
   scrollRoot: HTMLElement | null;
 }
 
 const sameCard = (a: SectionCardProps, b: SectionCardProps) =>
-  a.id === b.id && a.title === b.title && a.state === b.state && a.error === b.error && a.foundSig === b.foundSig && a.blocks === b.blocks && a.scrollRoot === b.scrollRoot;
+  a.id === b.id && a.title === b.title && a.state === b.state && a.error === b.error && a.foundSig === b.foundSig && a.imagesSig === b.imagesSig && a.blocks === b.blocks && a.scrollRoot === b.scrollRoot;
 
 /**
  * Một mục của tài liệu: tiêu đề + chữ gốc + thứ AI tìm thấy. Đang đọc ⇒ nền nhạt + dải quét; vừa xong ⇒ nháy một nhịp;
  * lỗi ⇒ nền báo lỗi. `content-visibility: auto` bỏ qua dựng hình phần ngoài khung nhìn.
  */
-const SectionCard = memo(function SectionCard({ id, title, state, error, found, blocks, scrollRoot }: SectionCardProps) {
+const SectionCard = memo(function SectionCard({ id, title, state, error, found, blocks, images, scrollRoot }: SectionCardProps) {
   const t = useTranslations("workspace.import.progress");
   const { ref, ready } = useNearViewport(scrollRoot, state === "reading");
   // Vừa chuyển sang xong trong lúc đang xem ⇒ nháy một nhịp rồi gỡ (không nháy cho mục đã xong từ trước)
@@ -260,7 +258,8 @@ const SectionCard = memo(function SectionCard({ id, title, state, error, found, 
           )}
         </span>
         <span className={`flex-1 min-w-0 text-body font-semibold break-words ${state === "todo" ? "text-on-surface-muted" : "text-on-surface"}`}>{title}</span>
-        <span className={`shrink-0 rounded-full px-2 py-0.5 text-caption font-medium ${STATE_PILL[state]}`}>{t(`row.${state === "reading" ? "active" : state}`)}</span>
+        {/* Trạng thái đã có icon bên trái; chữ chỉ cho trình đọc màn hình */}
+        <span className="sr-only">{t(`row.${state === "reading" ? "active" : state}`)}</span>
       </div>
       <div ref={ref} className="pl-7 flex flex-col gap-1.5" style={ready ? undefined : { minHeight: estimated }}>
         {blocks === null ? (
@@ -270,7 +269,7 @@ const SectionCard = memo(function SectionCard({ id, title, state, error, found, 
             <span className="h-1.5 w-3/5 rounded-full bg-on-surface/[0.06]" />
           </span>
         ) : (
-          ready && blocks.map((b) => <BlockView key={b.block_id} block={b} />)
+          ready && blocks.map((b) => <BlockView key={b.block_id} block={b} readKind={images[b.block_id]} sectionReading={reading} />)
         )}
       </div>
       {state === "failed" && error && <p className="pl-7 text-caption text-on-error-container break-words">{error}</p>}
@@ -296,55 +295,5 @@ export function ImportSourcePane({ sections, scrollRoot }: ImportSourcePaneProps
         <SectionCard key={s.id} {...s} scrollRoot={scrollRoot} />
       ))}
     </ol>
-  );
-}
-
-interface OutlineRowProps {
-  id: string;
-  title: string;
-  state: SectionView;
-  onJump: (id: string) => void;
-}
-
-const OutlineRow = memo(function OutlineRow({ id, title, state, onJump }: OutlineRowProps) {
-  const t = useTranslations("workspace.import.progress");
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={() => onJump(id)}
-        aria-label={t("outlineJump", { title })}
-        className={`w-full min-h-8 flex items-center gap-2 rounded-inner px-2 text-left text-body cursor-pointer transition-colors duration-150 hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${state === "reading" ? "bg-primary-soft text-on-surface" : state === "todo" ? "text-on-surface-muted" : "text-on-surface-variant"}`}
-      >
-        <span className="size-4 shrink-0 flex items-center justify-center">
-          {state === "done" ? (
-            <Icon name="check" size={13} className="text-success" />
-          ) : state === "failed" ? (
-            <Icon name="warning" size={13} className="text-on-error-container" />
-          ) : state === "reading" ? (
-            <Icon name="spinner" size={12} className="text-primary animate-spin motion-reduce:animate-none" />
-          ) : (
-            <span className="size-1.5 rounded-full bg-on-surface/20" />
-          )}
-        </span>
-        <span className="min-w-0 truncate" title={title}>
-          {title}
-        </span>
-      </button>
-    </li>
-  );
-});
-
-/** Danh sách mục gọn ở cột bên: bấm một dòng ⇒ khung tài liệu nhảy tới mục đó. */
-export function SectionOutline({ sections, onJump }: { sections: readonly PaneSection[]; onJump: (id: string) => void }) {
-  const t = useTranslations("workspace.import.progress");
-  return (
-    <nav aria-label={t("outlineLabel")} className="rounded-control bg-surface-container-lowest p-1.5">
-      <ul className="flex flex-col max-h-72 overflow-y-auto ff-scroll">
-        {sections.map((s) => (
-          <OutlineRow key={s.id} id={s.id} title={s.title} state={s.state} onJump={onJump} />
-        ))}
-      </ul>
-    </nav>
   );
 }

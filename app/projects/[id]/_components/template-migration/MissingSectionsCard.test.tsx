@@ -1,5 +1,5 @@
-import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test/intl";
 import MissingSectionsCard from "./MissingSectionsCard";
 
@@ -22,6 +22,14 @@ describe("MissingSectionsCard", () => {
     renderWithIntl(<MissingSectionsCard projectId="p1" items={[{ ...items[0], sectionId: "fixed:5.4" }]} canWrite />);
     const href = screen.getByRole("link", { name: "Viết" }).getAttribute("href") ?? "";
     expect(new URL(href, "http://localhost").searchParams.get("ref")).toBe("fixed:5.4");
+  });
+
+  it("có đường Nhờ AI soạn (mẫu cố định) ⇒ nút điền sẵn lệnh soạn mục, thay cho Viết", () => {
+    const onDraft = vi.fn();
+    renderWithIntl(<MissingSectionsCard projectId="p1" items={items} canWrite onDraft={onDraft} />);
+    expect(screen.queryByRole("link", { name: "Viết" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Nhờ AI soạn" }));
+    expect(onDraft).toHaveBeenCalledWith("Phạm vi");
   });
 
   it("Viewer không có nút viết; không có mục thiếu thì không hiện gì", () => {

@@ -8,19 +8,16 @@ import {
   answerClarifications,
   cancelCr,
   deleteCrMaterial,
-  closeCr,
-  decideGroup,
   draftInOwnerStep,
   getCr,
   patchLocation,
   runCrAction,
   type CrAction,
 } from "@/lib/api/change-requests";
-import { getSpine } from "@/lib/api/spine";
 import type { CrDetail, PatchLocationRequest } from "@/types/change-request";
 import { useErrorText } from "../../_components/mode1/i18n";
 
-export type CrBusy = CrAction | "answers" | "material" | "patch" | "owner_draft" | "decide" | "close" | "cancel";
+export type CrBusy = CrAction | "answers" | "material" | "patch" | "owner_draft" | "cancel";
 
 /**
  * Một change request (UC-48–UC-53, UC-81, UC-82). Mọi hành động trả `CrDetail` mới nhất từ BE — FE không tự
@@ -93,14 +90,6 @@ export function useChangeRequest(projectId: string, crId: string) {
     /** BPMN 3.9: sửa đề xuất trong step sở hữu (AI, tốn credit) — chỉ ghi đề xuất, kiểm lại bằng `verify`. */
     ownerDraft: (locationId: string, instruction: string) =>
       run("owner_draft", () => draftInOwnerStep(projectId, crId, locationId, { instruction })),
-    /** Quyết định group ghi Spine khi là group cuối ⇒ mang `base_version` đọc ngay trước khi gửi. */
-    /** BPMN 3.12 (mode 1 v3): lý do bắt buộc cả khi duyệt. */
-    decide: (groupId: string, decision: "approved" | "rejected", reason: string) =>
-      run("decide", async () => {
-        const spine = await getSpine(projectId);
-        return decideGroup(projectId, crId, groupId, { decision, reason, base_version: spine.data?.spine_version ?? 0 });
-      }),
-    close: (reason: string) => run("close", () => closeCr(projectId, crId, reason)),
     cancel: (reason: string) => run("cancel", () => cancelCr(projectId, crId, reason)),
   };
 }

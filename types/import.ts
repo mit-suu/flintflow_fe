@@ -165,6 +165,15 @@ export interface HeadingMapEntry {
   guidance_blocks?: string[];
   /** FLF-362: nhãn số Word tự đánh của heading ("2.1.", "II.") — không nằm trong `heading_text`; hiển thị = nhãn + tiêu đề. */
   number_label?: string;
+  /** Gợi ý mục thay thế của heading đang đoán (tối đa 3, điểm giảm dần) - "Suggestions" của Move to… ở màn đọc khung. */
+  alternatives?: HeadingAlternative[];
+}
+
+/** Một gợi ý mục thay thế cho heading (`matched_title` = tên chuẩn của mục khớp với chữ heading). */
+export interface HeadingAlternative {
+  section_id: string;
+  score: number;
+  matched_title: string;
 }
 
 /** Nhãn họ mẫu của tài liệu upload (FLF-363) — tính sau khi khớp, chỉ để báo cáo. */
@@ -264,6 +273,11 @@ export interface ExtractionSection {
   reading?: boolean;
   /** Thứ đã tìm thấy trong mục. Thiếu (BE cũ) ⇒ rỗng. */
   found?: FoundGroup[];
+  /**
+   * Ảnh AI đã đọc trong mục: `kind` = loại sơ đồ, `other` (không phải sơ đồ, bỏ qua) hoặc `unsupported` / `unavailable` / `failed`
+   * (không đọc được). Ảnh chưa tới lượt không có mặt. Thiếu (BE cũ) ⇒ rỗng.
+   */
+  images?: { block_id: string; kind: string }[];
 }
 
 /** `GET /projects/:id/import/source` — chữ gốc của file theo mục, đúng thứ tự trong file. Tải một lần, không poll. */
@@ -272,6 +286,8 @@ export interface ImportSourceBlock {
   kind: DocBlockKind;
   /** Bảng: các dòng `| a | b |` nối bằng xuống dòng; ảnh: rỗng. */
   text: string;
+  /** Ảnh: part ảnh trong file gốc, tải qua `fetchImportImage`. Thiếu ⇒ không có ảnh để hiện. */
+  image?: string;
 }
 export interface ImportSourceSection {
   section_id: string;
@@ -352,7 +368,8 @@ export interface GetImportResponse {
   import: ImportedDocument | null;
   profile: TemplateProfile | null;
   /** `needs_review_count`: số chỗ sẽ thành cờ "Cần xem" trong workspace (không còn bước xác nhận sau khi đọc file). */
-  extraction: { sections: ExtractionSection[]; needs_review_count: number };
+  /** `found_total`: tổng đã tìm thấy của cả file, mỗi phần tử một lần dù nhắc ở nhiều mục. Thiếu (BE cũ) ⇒ FE tự cộng từng mục. */
+  extraction: { sections: ExtractionSection[]; found_total?: FoundGroup[]; needs_review_count: number };
   blocks_count: number;
   credit_estimate?: CreditEstimate | null;
   /** FLF-336 I-5: có sau lần finalize đầu (kể cả khi dừng ở `incomplete`). */
@@ -423,7 +440,11 @@ export interface StructurePreview {
     uncertain?: boolean;
     matched_title?: string;
     scope_label?: "out_of_scope" | "in_scope";
+    /** Mục chuẩn file không có (không `block_id`): heading của file mà mục đứng ngay sau; `null` = đầu tài liệu; thiếu (bản cũ) = cuối. */
+    after_block_id?: string | null;
   }[];
+  /** Mọi heading của file theo thứ tự (cây "Your document"); bản sơ bộ cũ không có. */
+  headings?: { block_id: string; title: string; level: number; number_label?: string; section_id: string }[];
   resolved_mode: 1 | 3 | 4;
   intent: "fixed" | "free";
   computed_at: string;

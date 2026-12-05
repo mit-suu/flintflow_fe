@@ -123,7 +123,7 @@ describe("ProposalCard - đề xuất cho một phần tử Spine (C-4, UC-81, F
   it("kết luận chỉ comment ⇒ nội dung comment, không có thay đổi", () => {
     renderWithIntl(<ProposalCard location={location({ conclusion: "comment", proposal: proposal({ comment_text: "Cần xác nhận với PM" }) })} />);
     expect(within(card()).getByText("Chỉ comment")).toBeInTheDocument();
-    expect(within(card()).getByText("💬 Cần xác nhận với PM")).toBeInTheDocument();
+    expect(within(card()).getByText("Cần xác nhận với PM")).toBeInTheDocument();
     expect(within(card()).queryByLabelText("Thay đổi theo field")).not.toBeInTheDocument();
   });
 
@@ -154,7 +154,7 @@ describe("ProposalCard - đề xuất cho một phần tử Spine (C-4, UC-81, F
         })}
       />
     );
-    expect(card().className).toContain("border-error");
+    expect(card().className).toContain("bg-error-container");
     expect(within(card()).getByText("Kiểm tra tự động: chưa đạt")).toBeInTheDocument();
   });
 });

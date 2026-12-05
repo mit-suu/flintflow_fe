@@ -21,7 +21,6 @@ import { useImportSource } from "../../hooks/mode1/useImportSource";
 import { useMode1Project } from "../../hooks/mode1/useMode1Project";
 import ImportProgress from "./import-progress";
 import StructurePreview, { StructureReading } from "./structure-preview";
-import TextSections from "./text-sections";
 import SkeletonLanguage from "./skeleton-language";
 import StructureChangeNotice from "../mode1/structure-change-notice";
 import CreationProgress from "./creation-progress";
@@ -68,7 +67,8 @@ export default function ImportWorkspace({ projectId, onProjectChanged, pollMs }:
   const status = doc?.status ?? null;
   // Chữ gốc của file cho khung tài liệu ở màn đọc: tải một lần khi lượt đọc chạy / đang dừng, không theo poll
   // FLF-453: `reviewing` paused (hết credit / lỗi AI) có màn riêng (nút Tiếp tục rà soát / Dừng) — không rơi vào đây.
-  const showingProgress = !!doc && !!status && (RUN_STATUSES.includes(status) || (!!doc.paused && status !== "reviewing"));
+  // Vừa bấm Bắt đầu: hiện màn đọc file ngay, không đợi BE trả lời (BE còn ở trạng thái chờ bấm tới khi lệnh xong)
+  const showingProgress = !!doc && !!status && (imp.busy === "start" || RUN_STATUSES.includes(status) || (!!doc.paused && status !== "reviewing"));
   const source = useImportSource(projectId, doc?.id ?? null, showingProgress);
   // File từ hộp Tạo dự án đang tải nền ⇒ hiện các bước tích dần; SRS tải xong ⇒ đọc lại lần import để mở màn đọc khung
   const uploads = useProjectUploads(projectId);
@@ -227,14 +227,16 @@ export default function ImportWorkspace({ projectId, onProjectChanged, pollMs }:
           foreignProject={doc.foreign_project ?? null}
           playKey={doc.id}
           startBlocked={imp.busy === "drop" || imp.busy === "relabel" || imp.busy === "language"}
-          onRelabel={(patch) => void imp.relabel(patch)}
-          textSections={<TextSections sections={imp.data?.text_sections ?? []} busy={imp.busy === "drop" || imp.busy === "start"} onChange={(keys) => void imp.setDropText(keys)} />}
+          profile={imp.data?.profile ?? null}
+          textSections={imp.data?.text_sections ?? undefined}
+          onPatch={imp.relabelMany}
+          onDropText={imp.setDropText}
           skeletonLanguage={<SkeletonLanguage state={imp.data?.skeleton_language ?? null} busy={imp.busy === "drop" || imp.busy === "language" || imp.busy === "start"} onChange={(language) => void imp.setSkeletonLanguage(language)} />}
         />
       );
     }
-    if (doc && status && (RUN_STATUSES.includes(status) || (doc.paused && status !== "reviewing"))) {
-      return <ImportProgress doc={doc} sections={imp.data?.extraction.sections ?? []} headings={imp.data?.profile?.heading_map} resolvedMode={structure?.resolved_mode ?? preview?.resolved_mode ?? null} fileKind={preview ? (preview.summary.present === 0 ? "template" : "written") : null} previewSectionIds={preview?.sections.map((x) => x.section_id) ?? null} source={source.sections} creditEstimate={imp.data?.credit_estimate ?? null} needsReviewCount={imp.data?.extraction.needs_review_count ?? 0} busy={imp.busy === "resume"} onResume={() => void imp.resume()} onPause={() => void imp.pause()} pausing={imp.busy === "pause"} />;
+    if (showingProgress && doc) {
+      return <ImportProgress projectId={projectId} doc={doc} foundTotal={imp.data?.extraction.found_total} sections={imp.data?.extraction.sections ?? []} headings={imp.data?.profile?.heading_map} resolvedMode={structure?.resolved_mode ?? preview?.resolved_mode ?? null} fileKind={preview ? (preview.summary.present === 0 ? "template" : "written") : null} previewSectionIds={preview?.sections.map((x) => x.section_id) ?? null} source={source.sections} creditEstimate={imp.data?.credit_estimate ?? null} needsReviewCount={imp.data?.extraction.needs_review_count ?? 0} busy={imp.busy === "resume"} onResume={() => void imp.resume()} onPause={imp.busy === "start" ? undefined : () => void imp.pause()} pausing={imp.busy === "pause"} />;
     }
     if (status === "fields_review") {
       // Bản ghi cũ còn dừng ở bước xác nhận (đã bỏ): Tiếp tục ⇒ BE đi thẳng tới bản gốc, chỗ chưa chắc thành cờ Cần xem

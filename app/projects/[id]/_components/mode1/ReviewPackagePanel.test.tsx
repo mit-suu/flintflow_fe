@@ -6,12 +6,15 @@ import { API_BASE_URL } from "@/lib/api/client";
 import { mockServer } from "@/mocks/server";
 import type { ReviewPackage } from "@/types/doc-version";
 import type { Flag } from "@/types/spine";
-import ReviewPackagePanel from "./ReviewPackagePanel";
+import ReviewPackagePanel, { _clearReviewPackageCache } from "./ReviewPackagePanel";
 
 const P = "650000000000000000000002";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
-afterEach(() => mockServer.resetHandlers());
+afterEach(() => {
+  mockServer.resetHandlers();
+  _clearReviewPackageCache();
+});
 afterAll(() => mockServer.close());
 
 const pkg = (over: Partial<ReviewPackage> = {}): ReviewPackage => ({
@@ -111,7 +114,13 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
     expect(screen.queryByRole("button", { name: "Duyệt cả gói & phát hành" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Phát hành thẳng (Lead)" })).toBeNull();
 
+    // Gửi là khoá bản nháp ⇒ hỏi xác nhận trước, huỷ thì chưa gọi BE
     fireEvent.click(screen.getByRole("button", { name: "Gửi Lead duyệt cả gói" }));
+    expect(screen.getByText(/Gửi cả gói 2 thay đổi cho Lead duyệt[?] Bản nháp sẽ bị khoá/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Huỷ" }));
+    expect(calls).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Gửi Lead duyệt cả gói" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận gửi" }));
     expect(await screen.findByText("Chờ Lead duyệt")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(/bản nháp tạm khoá/);
     expect(calls).toEqual([{ path: "submit", body: { base_version: 7 } }]);
@@ -140,7 +149,8 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
     })) as unknown as Flag[];
     renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} redFlags={redFlags} />);
 
-    const card = await screen.findByRole("status");
+    // role="status" cũng là của khung tải (skeleton) ⇒ chờ thẻ lý do rồi lấy đúng thẻ
+    const card = (await screen.findByText("Chưa gửi duyệt / phát hành được")).closest<HTMLElement>("[role=status]")!;
     expect(card).toHaveTextContent("Chưa gửi duyệt / phát hành được");
     expect(card).toHaveTextContent(/Còn 7 cờ đỏ/);
     const list = within(card).getByRole("list", { name: "Cờ đỏ đang chặn" });
@@ -180,12 +190,13 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
 
     // gửi lại rồi Lead duyệt cả gói
     fireEvent.click(screen.getByRole("button", { name: "Gửi lại cho Lead" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận gửi" }));
     fireEvent.click(await screen.findByRole("button", { name: "Duyệt cả gói & phát hành" }));
     expect(screen.getByText(/Duyệt cả gói 2 thay đổi và phát hành bản 1.0/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận phát hành" }));
     await waitFor(() => expect(calls.map((c) => c.path)).toEqual(["request-changes", "submit", "release"]));
     expect(await screen.findByText("1.0")).toBeInTheDocument();
-    expect(screen.getByText(/Chưa có thay đổi nào ghi vào bản nháp/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Chưa có thay đổi nào ghi vào bản nháp/ })).toBeInTheDocument();
     expect(onChanged).toHaveBeenCalledTimes(3);
   });
 
@@ -223,6 +234,7 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
     const submit = await screen.findByRole("button", { name: "Gửi Lead duyệt cả gói" });
     expect(submit).toBeEnabled();
     fireEvent.click(submit);
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận gửi" }));
     await waitFor(() => expect(calls.map((c) => c.path)).toEqual(["submit"]));
   });
 
@@ -236,7 +248,7 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
   it("còn mục thiếu sau đổi mẫu ⇒ khoá gửi duyệt / phát hành thẳng và nêu lý do", async () => {
     serve(pkg());
     renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={() => {}} migrationMissing={2} />);
-    expect(await screen.findByText(/Còn 2 mục của mẫu mới chưa viết/)).toBeInTheDocument();
+    expect(await screen.findByText(/Còn 2 mục của mẫu chưa có nội dung/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Gửi Lead duyệt cả gói" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Phát hành thẳng (Lead)" })).toBeDisabled();
   });
@@ -245,7 +257,7 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
     serve(pkg({ status: "pending", submission: { status: "pending", submitted_by: "u1", submitted_at: "2026-10-26T03:00:00.000Z", spine_version: 7, decided_by: null, decided_at: null, reason: null, rejection_comment_ids: [] } }));
     renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={() => {}} migrationMissing={1} />);
     expect(await screen.findByRole("button", { name: "Duyệt cả gói & phát hành" })).toBeDisabled();
-    expect(screen.getByText(/Còn 1 mục của mẫu mới chưa viết/)).toBeInTheDocument();
+    expect(screen.getByText(/Còn 1 mục của mẫu chưa có nội dung/)).toBeInTheDocument();
   });
 
   it("FLF-480 (B13): còn lý do vòng Yêu cầu sửa trước ⇒ hiện danh sách thu gọn, không mất khi gửi lại", async () => {

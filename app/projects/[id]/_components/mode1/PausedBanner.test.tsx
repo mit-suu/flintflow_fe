@@ -35,6 +35,12 @@ describe("PausedBanner - bước AI tạm dừng (UC-61, UC-75)", () => {
     expect(onResume).toHaveBeenCalledTimes(1);
   });
 
+  it("hết credit nhưng không phải Lead ⇒ không có link nạp, có dòng nhờ Lead", () => {
+    renderWithIntl(<PausedBanner paused={{ reason: "credits", at: AT }} what="Kiểm tra" onResume={vi.fn()} canTopUp={false} />);
+    expect(screen.queryByRole("link", { name: "Nạp credit" })).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Nhờ Lead nạp thêm credit");
+  });
+
   it("đang chạy lại (busy) ⇒ nút đổi nhãn và bị khoá", () => {
     const onResume = vi.fn();
     renderWithIntl(<PausedBanner paused={{ reason: "credits", at: AT }} what="Kiểm tra" onResume={onResume} busy />);

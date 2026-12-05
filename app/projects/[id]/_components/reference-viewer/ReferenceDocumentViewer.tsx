@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import { getReferenceDocumentText } from "@/lib/api/documents";
 import type { ReferenceDocumentText } from "@/types/document";
@@ -35,8 +36,11 @@ type LoadState = { status: "loading" } | { status: "error" } | { status: "ready"
  */
 export default function ReferenceDocumentViewer({ projectId, target, onClose }: ReferenceDocumentViewerProps) {
   const t = useTranslations("workspace.referenceViewer");
+  const tCommon = useTranslations("app.common");
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const focusRef = useRef<HTMLLIElement | null>(null);
+  /** Bấm Thử lại ⇒ tăng số này để effect tải chạy lại */
+  const [reloadTick, setReloadTick] = useState(0);
   const documentId = target?.documentId ?? null;
 
   useEffect(() => {
@@ -50,7 +54,7 @@ export default function ReferenceDocumentViewer({ projectId, target, onClose }: 
     return () => {
       cancelled = true;
     };
-  }, [projectId, documentId]);
+  }, [projectId, documentId, reloadTick]);
 
   const focusParaId = target?.focusParaId ?? null;
   const ready = state.status === "ready" ? state.doc : null;
@@ -75,9 +79,12 @@ export default function ReferenceDocumentViewer({ projectId, target, onClose }: 
         </div>
         {state.status === "loading" && <p className="text-body text-on-surface-variant">{t("loading")}</p>}
         {state.status === "error" && (
-          <p role="alert" className="text-body text-error">
-            {t("loadFailed")}
-          </p>
+          <div role="alert" className="flex flex-wrap items-center gap-3 text-body text-error">
+            <p>{t("loadFailed")}</p>
+            <Button size="sm" variant="secondary" icon="refresh" onClick={() => setReloadTick((n) => n + 1)}>
+              {tCommon("retry")}
+            </Button>
+          </div>
         )}
         {ready && (
           <>
@@ -105,7 +112,7 @@ export default function ReferenceDocumentViewer({ projectId, target, onClose }: 
                       aria-current={focused ? "true" : undefined}
                       className={`rounded-inner px-3 py-2 flex flex-col gap-0.5 ${focused ? "bg-primary-soft" : ""}`}
                     >
-                      <span className="text-caption text-on-surface-muted">{n === null ? p.para_id : t("paragraph", { n })}</span>
+                      {n !== null && <span className="text-caption text-on-surface-muted">{t("paragraph", { n })}</span>}
                       <p className="text-body text-on-surface leading-relaxed whitespace-pre-line">{p.text}</p>
                     </li>
                   );

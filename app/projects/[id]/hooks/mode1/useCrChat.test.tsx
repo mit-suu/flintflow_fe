@@ -133,33 +133,42 @@ describe("useCrChat - trả lời làm rõ là lời rút lại (FLF-439)", () =
   });
 });
 
-describe("useCrChat - tạo CR từ nhóm cờ (FLF-445)", () => {
-  it("startFromFlags tạo thẳng CR mang flag_ids, nhận CR làm CR đang mở và chạy tiếp làm rõ; trả mã CR", async () => {
+describe("useCrChat - tạo CR từ cờ dạng chip (FLF-445, FLF-519)", () => {
+  it("startFromFlags chỉ đặt chip cờ (chưa tạo CR); ô gõ trống gửi được; tạo CR mang flag_ids, mô tả trống, tiêu đề từ chip", async () => {
     api.listCrs.mockResolvedValue({ data: [] });
     api.createCr.mockReset().mockResolvedValue({ data: { ...detail, change_request: { ...detail.change_request, cr_id: "CR-009", flag_ids: ["FY1"] } } });
     api.runCrAction.mockReset().mockResolvedValue({ data: null });
     const { result } = renderHookWithIntl(() => useCrChat("p1", true, undefined, "u1"));
     await waitFor(() => expect(result.current.loading).toBe(false));
-    let crId = "";
-    await act(async () => {
-      crId = await result.current.startFromFlags({ title: "Nhóm cờ", description: "- a", source: { kind: "gap_report", ref: null, note: "n" }, requester: " BA ", flag_ids: ["FY1"] });
-    });
-    expect(crId).toBe("CR-009");
-    expect(api.createCr).toHaveBeenCalledWith("p1", expect.objectContaining({ flag_ids: ["FY1"], requester: "BA", source: expect.objectContaining({ kind: "gap_report" }) }));
-    expect(result.current.detail?.change_request.cr_id).toBe("CR-009");
-    await waitFor(() => expect(api.runCrAction).toHaveBeenCalledWith("p1", "CR-009", "clarify"));
+    act(() => result.current.startFromFlags([{ id: "FY1", title: "NFR-01 · Thiếu tiêu chí đo" }], " BA "));
+    expect(api.createCr).not.toHaveBeenCalled();
+    expect(result.current.prefill).toMatchObject({ kind: "gap_report", requester: "BA", flags: [{ id: "FY1" }] });
+    expect(result.current.canSendEmpty).toBe(true);
+    await act(async () => result.current.send(""));
+    expect(result.current.pending).toBe("");
+    await act(async () => result.current.startCr({ kind: "gap_report", requester: "BA" }));
+    expect(api.createCr).toHaveBeenCalledWith(
+      "p1",
+      expect.objectContaining({ flag_ids: ["FY1"], description: "", title: "NFR-01 · Thiếu tiêu chí đo", source: expect.objectContaining({ kind: "gap_report" }) })
+    );
+    await waitFor(() => expect(result.current.detail?.change_request.cr_id).toBe("CR-009"));
   });
 
-  it("BE từ chối ⇒ ném lỗi cho thẻ, không nhận CR nào", async () => {
+  it("gỡ chip cờ cuối ⇒ không gửi rỗng được nữa, có cờ báo đã gỡ; chữ gõ vẫn gửi thành CR không có flag_ids", async () => {
     api.listCrs.mockResolvedValue({ data: [] });
-    api.createCr.mockReset().mockRejectedValue(new Error("Có cờ trong nhóm vừa được xử lý."));
+    api.createCr.mockReset().mockResolvedValue({ data: { ...detail, change_request: { ...detail.change_request, cr_id: "CR-010" } } });
+    api.runCrAction.mockReset().mockResolvedValue({ data: null });
     const { result } = renderHookWithIntl(() => useCrChat("p1", true, undefined, "u1"));
     await waitFor(() => expect(result.current.loading).toBe(false));
-    await act(async () => {
-      await expect(result.current.startFromFlags({ title: "t", description: "d", source: { kind: "gap_report", ref: null, note: "n" }, requester: "BA", flag_ids: ["FY1"] })).rejects.toThrow("vừa được xử lý");
-    });
-    expect(result.current.detail).toBeNull();
-    expect(result.current.busy).toBeNull();
+    act(() => result.current.startFromFlags([{ id: "FY1", title: "a" }]));
+    act(() => result.current.removePrefillFlag("FY1"));
+    expect(result.current.canSendEmpty).toBe(false);
+    expect(result.current.prefill?.flagsRemoved).toBe(true);
+    await act(async () => result.current.send(""));
+    expect(result.current.pending).toBeNull();
+    await act(async () => result.current.send("Thêm tiêu chí đo cho NFR-01"));
+    await act(async () => result.current.startCr({ kind: "gap_report", requester: "BA" }));
+    expect(api.createCr.mock.calls[0][1]).not.toHaveProperty("flag_ids");
   });
 });
 

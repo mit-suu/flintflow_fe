@@ -66,16 +66,24 @@ export const GUIDANCE_CHOICES_AFTER_BASELINE: ChoiceDef[] = [choice("removeGuida
 export const GUIDANCE_TARGET_PREFIX = "guidance:";
 
 /** Lựa chọn theo loại việc và chế độ dự án. */
+/**
+ * Cờ đỏ chế độ 1: không có "Giữ nguyên" - giữ nguyên thì cờ vẫn chặn gửi duyệt (BR-04) nên nút không giải quyết gì;
+ * chưa sửa lúc này thì "Để sau" (đóng thẻ).
+ */
+const MODE1_RED_CHOICES: ChoiceDef[] = MODE1_FLAG_CHOICES.filter((c) => c.id !== "keep");
+
 export const choicesFor = (kind: PendingKind, mode1: boolean): ChoiceDef[] =>
-  mode1 && (kind === "flag_red" || kind === "flag_yellow_group") ? MODE1_FLAG_CHOICES : CHOICES[kind];
+  mode1 && kind === "flag_red" ? MODE1_RED_CHOICES : mode1 && kind === "flag_yellow_group" ? MODE1_FLAG_CHOICES : CHOICES[kind];
 
 /** Thân CR tạo từ nhóm cờ: nguồn Gap report, người yêu cầu do thẻ điền sẵn. */
 export interface FlagGroupCrRequest {
   title: string;
-  description: string;
-  source: { kind: "gap_report"; ref: null; note: string };
   requester: string;
   flag_ids: string[];
+  /** Câu từng cờ - tên chip khi cờ không còn trong danh sách cờ của workspace. */
+  flag_messages?: Readonly<Record<string, string>>;
+  /** Chữ người dùng gõ trên thẻ ("Cách khác") - đặt sẵn vào ô chat; trống ⇒ ô gõ trống. */
+  text: string;
 }
 
 /** Handler có sẵn của trang - thẻ không tự gọi API ghi nào khác. */
@@ -96,8 +104,11 @@ export interface ResolveQueueHandlers {
   /** Một dòng gọn vào khung chat sau mỗi quyết định thành công. */
   postChatLine: (text: string) => void;
   showSection: (sectionId: string) => void;
-  /** Chế độ 1: tạo CR từ nhóm cờ và chạy tiếp ở khung chat; trả mã CR, lỗi BE thì ném. */
-  createCrFromFlags?: (req: FlagGroupCrRequest) => Promise<string>;
+  /**
+   * Chế độ 1 (FLF-519): nhóm cờ thành chip trong ô chat CR; người dùng gõ hướng sửa (hoặc để trống) rồi gửi. Trả `false`
+   * khi ô chat đang khoá.
+   */
+  createCrFromFlags?: (req: FlagGroupCrRequest) => boolean;
   /** AI vừa bắt đầu chạy giữa chuỗi ghi ⇒ dừng (ghi Spine lúc bước đang soạn làm bước 409). Hook gắn vào, trang không cần truyền. */
   isLocked?: () => boolean;
 }
@@ -115,12 +126,6 @@ export interface ChoiceTarget {
   flagMessages?: Readonly<Record<string, string>>;
   requester?: string;
 }
-
-/** Câu hỏi + cờ của nhóm thành mô tả CR: chữ người dùng gõ (nếu có) rồi danh sách cờ đang chọn. */
-export const crDescription = (target: Pick<ChoiceTarget, "flagIds" | "flagMessages">, text: string): string => {
-  const lines = target.flagIds.map((id) => `- ${target.flagMessages?.[id] ?? id}`).join("\n");
-  return text ? `${text}\n\n${lines}` : lines;
-};
 
 export type ChoiceOutcome =
   | { status: "done"; markSeen?: boolean; done?: number; total?: number; crId?: string }
@@ -174,14 +179,14 @@ export async function executeChoice(
     // Chế độ 1: một nhóm cờ (cờ đang chọn) thành một change request
     const isFlag = kind === "flag_red" || kind === "flag_yellow_group";
     if (isFlag && (choiceId === "cr" || (choiceId === "other" && text)) && handlers.createCrFromFlags && target.flagIds.length > 0) {
-      const crId = await handlers.createCrFromFlags({
+      const opened = handlers.createCrFromFlags({
         title: target.title || target.prefill,
-        description: crDescription(target, choiceId === "other" ? text : ""),
-        source: { kind: "gap_report", ref: null, note: "Tạo từ hàng việc chờ quyết" },
         requester: target.requester ?? "",
         flag_ids: target.flagIds,
+        flag_messages: target.flagMessages,
+        text: choiceId === "other" ? text : "",
       });
-      return { status: "done", crId, total: target.flagIds.length };
+      return opened ? { status: "handoff" } : { status: "failed" };
     }
     switch (kind) {
       case "assumption":

@@ -37,9 +37,9 @@ const summary = (over: Partial<MigrationSummary> = {}): MigrationSummary => ({
 const redMissing: Flag = {
   id: "F1",
   level: "red",
-  rule_id: "template_section_migration_missing",
+  rule_id: "template_section_empty",
   section_id: "custom:new",
-  message: "Mục Phạm vi có trong mẫu mới",
+  message: "Mục Phạm vi của mẫu chưa có nội dung",
   remediation_step: "",
   opened_at_version: 1,
   resolved_at: null,
@@ -109,14 +109,14 @@ describe("TemplateChangeEntry - thẻ trạng thái", () => {
     setup({ migrations: [summary()] });
     render([redMissing]);
     expect(await screen.findByRole("button", { name: "Hoàn tác lần đổi mẫu" })).toBeInTheDocument();
-    expect(screen.getByText("1 mục của mẫu mới chưa có nội dung")).toBeInTheDocument();
+    expect(screen.getByText("1 mục của mẫu chưa có nội dung")).toBeInTheDocument();
     expect(screen.getByText("Phạm vi")).toBeInTheDocument();
   });
 
   it("BE báo không hoàn tác được ⇒ lời giải thích thay cho nút", async () => {
     setup({ migrations: [summary({ revertable: false, revert_blocked_reason: "has_later_changes" })] });
     render();
-    expect(await screen.findByText(/Dùng Đổi mẫu để quay về mẫu trước/)).toBeInTheDocument();
+    expect(await screen.findByText(/Để quay về mẫu trước, hãy đổi sang mẫu đó/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Hoàn tác lần đổi mẫu" })).not.toBeInTheDocument();
   });
 
@@ -136,7 +136,7 @@ describe("TemplateChangeEntry - thẻ trạng thái", () => {
 
   it("tên mục thiếu lấy theo câu cờ (mẫu có nhiều heading cùng section_id)", async () => {
     setup({ migrations: [summary()] });
-    const flag: Flag = { ...redMissing, section_id: "fixed:5.4", message: 'Mục "User Documentation" có trong mẫu mới nhưng tài liệu cũ không có' };
+    const flag: Flag = { ...redMissing, section_id: "fixed:5.4", message: 'Mục "User Documentation" của mẫu chưa có nội dung' };
     renderWithIntl(<Harness flags={[flag]} role="lead" sectionName={() => "Other Requirements"} />);
     expect(await screen.findByText("User Documentation")).toBeInTheDocument();
     expect(screen.queryByText("Other Requirements")).not.toBeInTheDocument();

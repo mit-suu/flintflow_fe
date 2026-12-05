@@ -41,6 +41,12 @@ describe("readChatCrDraft", () => {
     expect(readChatCrDraft(paramsOf(href))).toEqual({ text: "Sửa theo gap report\n- Thiếu mục 5.3", source: "gap_report", ref: "Gap report bản 0.3" });
   });
 
+  it("FLF-519: có flag_ids ⇒ không đặt câu vào ô gõ, đọc lại đủ danh sách cờ", () => {
+    const href = crPrefillHref("p1", { title: "Sửa cờ", description: "Cờ A", source: "gap_report", flag_ids: ["F1", "F2"] });
+    expect(paramsOf(href).get("text")).toBeNull();
+    expect(readChatCrDraft(paramsOf(href))).toEqual({ text: "", source: "gap_report", flag_ids: ["F1", "F2"] });
+  });
+
   it("không phải link điền sẵn ⇒ null", () => {
     expect(readChatCrDraft(new URLSearchParams("panel=cr"))).toBeNull();
     expect(readChatCrDraft(new URLSearchParams(""))).toBeNull();

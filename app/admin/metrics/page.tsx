@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { FileCheck, FolderKanban, Sparkles, Users } from "lucide-react";
+import { Activity, FileCheck, FolderKanban, Users } from "lucide-react";
 import {
   fetchAdminMetrics,
   fetchAiCost,
@@ -90,7 +90,7 @@ export default function AdminMetricsPage() {
                 />
                 <StatCard
                   label={t("aiCallsToday")}
-                  icon={Sparkles}
+                  icon={Activity}
                   href="/admin/ai-cost"
                   value={num(metrics.aiCallsToday)}
                   hint={t("aiCallsHint", { rate: (metrics.aiFailRate7d * 100).toFixed(1), calls: num(metrics.aiCalls7d) })}

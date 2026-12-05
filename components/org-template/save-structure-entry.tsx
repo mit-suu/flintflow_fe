@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
+import InfoTip from "@/components/ui/info-tip";
 import { createTemplateProposal } from "@/lib/api/org-library";
 import { userErrorMessage } from "@/lib/api/error-messages";
 
@@ -30,12 +31,13 @@ export default function SaveStructureEntry({ projectId, onCreated }: { projectId
   };
 
   return (
-    <section aria-label={t("saveStructureTitle")} className="flex flex-col gap-2 rounded-card bg-surface-container-low p-3">
-      <p className="text-body font-bold text-on-surface">{t("saveStructureTitle")}</p>
-      <p className="text-body text-on-surface-muted leading-[1.6]">{t("saveStructureBody")}</p>
-      <Button size="sm" variant="secondary" className="self-start" loading={busy} onClick={() => void create()}>
-        {t("saveStructure")}
-      </Button>
+    <section aria-label={t("saveStructureTitle")} className="flex flex-col gap-2">
+      <div className="flex items-center gap-1">
+        <Button size="sm" variant="ghost" icon="layers" className="-ml-2" loading={busy} onClick={() => void create()}>
+          {t("saveStructure")}
+        </Button>
+        <InfoTip text={t("saveStructureBody")} />
+      </div>
       {message && (
         <p role="alert" className="text-body text-on-surface-muted">
           {message}

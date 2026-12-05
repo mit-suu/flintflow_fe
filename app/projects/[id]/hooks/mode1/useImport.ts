@@ -155,18 +155,42 @@ export function useImport(projectId: string, { pollMs = EXTRACT_POLL_MS }: { pol
         return importFromOrgTemplate(projectId, orgTemplateId);
       }),
     /** FLF-412: lưu lựa chọn Bỏ chữ (cả tập) ⇒ bản sơ bộ + credit mới. */
-    setDropText: (keys: string[]) => run("drop", () => setDropText(projectId, importId, keys)),
+    setDropText: async (keys: string[]) => (await run("drop", () => setDropText(projectId, importId, keys))) !== null,
     /** FLF-460: đổi nhãn mục ở màn đọc khung (không tốn credit) ⇒ bản sơ bộ + credit tính lại. */
     relabel: (heading: MappingHeadingPatch) => run("relabel", () => patchMapping(projectId, { import_id: importId, headings: [heading] })),
+    /**
+     * Màn đọc khung dạng cây: đổi nhãn cả lô heading trong một lệnh (kéo cả chương, Move to… nhiều mục, Duyệt). Lỗi chồng mục (một
+     * heading nhận cả mục, heading khác nhận một phần của nó) trả về `overlaps` để báo đúng mục bị in hai lần, không hiện lỗi chung.
+     */
+    relabelMany: async (headings: MappingHeadingPatch[]): Promise<{ ok: true } | { ok: false; overlaps?: { section_id: string; slot_id: string }[] }> => {
+      let overlaps: { section_id: string; slot_id: string }[] | undefined;
+      const res = await run("relabel", async () => {
+        try {
+          return await patchMapping(projectId, { import_id: importId, headings });
+        } catch (err) {
+          const found = err instanceof ApiClientError ? err.meta?.overlaps : undefined;
+          if (Array.isArray(found) && found.length) {
+            overlaps = found as { section_id: string; slot_id: string }[];
+            return null;
+          }
+          throw err;
+        }
+      });
+      return res ? { ok: true } : { ok: false, ...(overlaps ? { overlaps } : {}) };
+    },
     /** FLF-456: lưu ngôn ngữ tài liệu khi file chỉ còn khung ⇒ credit mới (có phần dịch nếu khác ngôn ngữ file). */
     setSkeletonLanguage: (language: "en" | "vi") => run("language", () => setSkeletonLanguage(projectId, importId, language)),
-    /** Nút Bắt đầu: một mạch I-4 ⇒ baseline 0.1 ⇒ kiểm tra. `confirmLatest` = câu trả lời "đây là bản mới nhất". */
-    start: (confirmLatest: boolean) =>
-      run("start", async () => {
-        const res = await startExtraction(projectId, importId, confirmLatest);
-        setStarted(true);
-        return res;
-      }),
+    /**
+     * Nút Bắt đầu: một mạch I-4 ⇒ baseline 0.1 ⇒ kiểm tra. `confirmLatest` = câu trả lời "đây là bản mới nhất". Chuyển sang màn đọc
+     * file ngay lúc bấm (BE có thể mất vài chục giây đọc tài liệu tham khảo / viết lại file trước khi trả lời); BE từ chối (thiếu
+     * credit, sai trạng thái) ⇒ quay lại màn đọc khung kèm lỗi.
+     */
+    start: async (confirmLatest: boolean) => {
+      setStarted(true);
+      const res = await run("start", () => startExtraction(projectId, importId, confirmLatest));
+      if (res === null && alive.current) setStarted(false);
+      return res;
+    },
     /** #10 chạy nền ở mọi bước đang dừng; chạy tiếp tới cùng đích (trang tạo CR). */
     resume: () =>
       run("resume", async () => {

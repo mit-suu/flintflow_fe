@@ -1,14 +1,8 @@
-/**
- * Màn đổi mẫu là popup trên workspace, mở bằng query `panel=template` (cùng khuôn với gap report / change request ở `Mode1Popup`).
- * `template_id` + `version` điền sẵn đích (nút "Cập nhật" của thông báo bản mới).
- */
+/** Trang đổi mẫu `/projects/:id/template`; `template_id` + `version` điền sẵn đích (nút "Cập nhật" của thông báo bản mới). */
 export const templateMigrationHref = (projectId: string, target?: { templateId: string; version: number }): string => {
-  const params = new URLSearchParams({ panel: "template" });
-  if (target) {
-    params.set("template_id", target.templateId);
-    params.set("version", String(target.version));
-  }
-  return `/projects/${projectId}?${params.toString()}`;
+  const path = `/projects/${projectId}/template`;
+  if (!target) return path;
+  return `${path}?${new URLSearchParams({ template_id: target.templateId, version: String(target.version) }).toString()}`;
 };
 
 export interface MigrationTargetQuery {

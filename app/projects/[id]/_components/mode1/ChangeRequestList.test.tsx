@@ -106,6 +106,23 @@ describe("ChangeRequestList", () => {
     renderWithIntl(<ChangeRequestList projectId={P} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Không tìm thấy dự án");
     expect(screen.getByRole("heading", { name: "Change request" })).toBeInTheDocument();
+    // Lỗi tải không để skeleton quay mãi: có lối thử lại, tải được thì ra danh sách
+    expect(screen.queryByRole("status", { name: "Đang tải change request" })).not.toBeInTheDocument();
+    serveList(LIST);
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("danh sách trống ⇒ chỉ sang khung chat để tạo CR; Viewer không có lối đó", async () => {
+    serveList([]);
+    const { unmount } = renderWithIntl(<ChangeRequestList projectId={P} />);
+    expect(await screen.findByRole("link", { name: "Về khung chat" })).toHaveAttribute("href", `/projects/${P}`);
+    unmount();
+    serveList([]);
+    renderWithIntl(<ChangeRequestList projectId={P} readOnly />);
+    await screen.findByText("Chưa có change request nào ở mục này.");
+    expect(screen.queryByRole("link", { name: "Về khung chat" })).not.toBeInTheDocument();
   });
 
   it("không có nút / form tạo CR - CR tạo qua chat (FLF-375)", async () => {
@@ -117,10 +134,10 @@ describe("ChangeRequestList", () => {
   });
 
   it("statusTone: bốn nhóm màu theo trạng thái, không trạng thái nào rơi ra ngoài", () => {
-    expect(statusTone("written")).toContain("1F7A45");
+    expect(statusTone("written")).toContain("text-success");
     expect(statusTone("rejected")).toBe(statusTone("cancelled"));
     expect(statusTone("manual_fix")).toBe(statusTone("in_review"));
-    expect(statusTone("draft")).toContain("554DB0");
+    expect(statusTone("draft")).toContain("text-primary-hover");
   });
 });
 

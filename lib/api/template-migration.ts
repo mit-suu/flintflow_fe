@@ -34,6 +34,9 @@ export const getTemplateMigration = async (projectId: string, migrationId: strin
   unwrap(await apiCall<Migration>(one(projectId, migrationId)));
 export const patchMigrationPairs = async (projectId: string, migrationId: string, pairs: PairEdit[]): Promise<Migration> =>
   unwrap(await apiCall<Migration>(`${one(projectId, migrationId)}/pairs`, json("PATCH", { pairs })));
+/** Trả các mục cũ về chỗ hệ thống gợi ý ban đầu (kéo thẻ về cột mục cũ / bấm × trên chip). */
+export const revertMigrationPlacements = async (projectId: string, migrationId: string, oldKeys: string[]): Promise<Migration> =>
+  unwrap(await apiCall<Migration>(`${one(projectId, migrationId)}/placements/revert`, json("POST", { old_keys: oldKeys })));
 export const confirmMigrationMapping = async (projectId: string, migrationId: string): Promise<Migration> =>
   unwrap(await apiCall<Migration>(`${one(projectId, migrationId)}/confirm-mapping`, json("POST")));
 export const patchMigrationDecisions = async (

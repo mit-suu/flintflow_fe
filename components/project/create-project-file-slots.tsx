@@ -42,7 +42,7 @@ interface DropZoneProps {
 }
 
 /** Vùng thả file phẳng (không viền): kéo thả hoặc bấm để chọn; bàn phím vào được qua nút ẩn trong nhãn. */
-function DropZone({ label, hint, accept, multiple = false, disabled = false, icon, onFiles, compact = false }: DropZoneProps) {
+export function DropZone({ label, hint, accept, multiple = false, disabled = false, icon, onFiles, compact = false }: DropZoneProps) {
   const t = useTranslations("app.createProject.slots");
   const inputRef = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -140,7 +140,7 @@ interface FileChipProps {
 }
 
 /** Một file đã chọn: tên + cỡ, nút bỏ; phần gợi ý (nếu có) nằm ngay dưới. */
-function FileChip({ file, icon, disabled, onRemove, removeLabel, extra, busyLabel, children }: FileChipProps) {
+export function FileChip({ file, icon, disabled, onRemove, removeLabel, extra, busyLabel, children }: FileChipProps) {
   return (
     // `relative`: giữ input "Đổi" (`sr-only`, absolute) trong dòng này, không để nó kéo dài trang
     <li className="relative flex flex-col gap-2 rounded-inner bg-surface-container-lowest px-3 py-2.5">

@@ -33,39 +33,32 @@ export default function RunPill({ state, onOpen, onCancel }: RunPillProps) {
       : phase
     : workspaceStepLabel(state.stepId, locale);
 
+  const tone = needsUser ? "bg-primary text-on-primary" : "bg-on-surface text-on-primary";
+
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-live="polite"
-      className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 px-3.5 py-2 rounded-full shadow-[0_10px_30px_rgba(0,0,0,0.25)] text-body font-semibold cursor-pointer ${
-        needsUser ? "bg-[#6A62C4] text-white" : "bg-[#191817] text-white"
-      }`}
-    >
-      <span aria-hidden className={needsUser ? "" : "ff-spinner w-3 h-3 rounded-full border-2 border-white/40 border-t-white"} />
-      <span>
-        {label} · {needsUser ? t("yourTurn") : state.detail ? runnerDetailText(state.detail, tDetail) : t("running")}
-      </span>
-      {state.startedAt && <ElapsedTimer since={state.startedAt} className="font-mono opacity-80" />}
+    <div className={`fixed bottom-5 right-5 z-50 flex items-center rounded-full shadow-lg text-body font-semibold ${tone}`}>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-live="polite"
+        className={`flex items-center gap-2 py-2 pl-3.5 rounded-full cursor-pointer ${!needsUser && onCancel ? "pr-2" : "pr-3.5"}`}
+      >
+        <span aria-hidden className={needsUser ? "" : "ff-spinner w-3 h-3 rounded-full border-2 border-white/40 border-t-white"} />
+        <span>
+          {label} · {needsUser ? t("yourTurn") : state.detail ? runnerDetailText(state.detail, tDetail) : t("running")}
+        </span>
+        {state.startedAt && <ElapsedTimer since={state.startedAt} className="font-mono opacity-80" />}
+      </button>
       {!needsUser && onCancel && (
-        <span
-          role="button"
-          tabIndex={0}
+        <button
+          type="button"
           aria-label={t("cancelAria")}
-          onClick={(e) => {
-            e.stopPropagation();
-            onCancel();
-          }}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter" && e.key !== " ") return;
-            e.stopPropagation();
-            onCancel();
-          }}
-          className="ml-1 text-caption underline opacity-80 hover:opacity-100"
+          onClick={onCancel}
+          className="py-2 pr-3.5 pl-1 rounded-full text-caption underline opacity-80 hover:opacity-100 cursor-pointer"
         >
           {t("cancel")}
-        </span>
+        </button>
       )}
-    </button>
+    </div>
   );
 }

@@ -202,6 +202,16 @@ describe("ImportWorkspace - upload SRS trong layout workspace", () => {
     expect(imp.current.runReview).toHaveBeenCalled();
   });
 
+  it("vừa bấm Bắt đầu (BE chưa trả lời, còn trạng thái chờ bấm) ⇒ chuyển ngay sang màn đọc file, không đứng ở màn đọc khung", () => {
+    const d = doc({ status: "awaiting_latest_confirm" });
+    setImport({ doc: d, data: data({ import: d }), busy: "start", awaitingStart: false });
+    renderWithIntl(<ImportWorkspace projectId="p1" onProjectChanged={() => {}} />);
+    expect(screen.getByRole("listitem", { current: "step" })).toHaveTextContent("Đọc nội dung");
+    expect(screen.queryByRole("button", { name: /^Bắt đầu/ })).not.toBeInTheDocument();
+    // Lượt đọc chưa thật sự chạy ⇒ chưa có gì để Dừng
+    expect(screen.queryByRole("button", { name: /Dừng đọc/ })).not.toBeInTheDocument();
+  });
+
   it("đang đọc ⇒ tiến trình 3 pha", () => {
     const d = doc({ status: "checking" });
     setImport({ doc: d, data: data({ import: d }) });

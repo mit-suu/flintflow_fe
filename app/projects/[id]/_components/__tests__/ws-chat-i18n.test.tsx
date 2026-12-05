@@ -41,7 +41,6 @@ const renderPane = (locale: Locale) =>
       onRequestRollback={noop}
       onGoToPipeline={noop}
       onEditInstruction={noop}
-      onToggleEditMode={noop}
       onToggleKnowledgeMode={noop}
       knowledgePending
       headerStart={

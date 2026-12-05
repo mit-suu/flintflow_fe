@@ -23,17 +23,17 @@ export default function CrPrefillCard({ projectId, prefill, onDismiss }: CrPrefi
   const kind = prefill.source?.kind;
   const source: SourceKind = kind && (NEW_CR_SOURCE_KINDS as readonly string[]).includes(kind) ? (kind as SourceKind) : "verbal";
   return (
-    <div role="status" className="bg-[#F2F1FB] border border-[#DCD8F0] rounded-[14px] p-3.5 flex flex-col gap-2 text-body text-[#554DB0]">
-      <p className="font-bold text-[#191817]">{t("title")}</p>
+    <div role="status" className="bg-primary-soft rounded-card p-3.5 flex flex-col gap-2 text-body text-primary-hover">
+      <p className="font-bold text-on-surface">{t("title")}</p>
       <p>{t("body")}</p>
-      <blockquote className="border-l-2 border-[#DCD8F0] pl-2 text-[#4B4842] italic">{prefill.description}</blockquote>
+      <blockquote className="border-l-2 border-outline-purple pl-2 text-on-surface-medium italic">{prefill.description}</blockquote>
       <div className="flex gap-2 justify-end">
-        <button type="button" onClick={onDismiss} className="px-3 py-1.5 rounded-[8px] border border-[#DCD8F0] bg-white font-semibold text-[#4B4842]">
+        <button type="button" onClick={onDismiss} className="px-3 py-1.5 rounded-control bg-primary-soft font-semibold text-on-surface-medium">
           {t("dismiss")}
         </button>
         <Link
           href={crPrefillHref(projectId, { title: prefill.title, description: prefill.description, source, ref: prefill.source?.ref ?? undefined })}
-          className="px-3 py-1.5 rounded-[8px] bg-[#6A62C4] text-white font-bold"
+          className="px-3 py-1.5 rounded-control bg-primary text-on-primary font-bold"
         >
           {t("create")}
         </Link>

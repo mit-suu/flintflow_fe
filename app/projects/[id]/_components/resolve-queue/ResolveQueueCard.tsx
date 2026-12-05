@@ -35,7 +35,8 @@ export default function ResolveQueueCard({ controller: c, onShowSection }: Resol
   const [requester, setRequester] = useState(c.requester);
   const [editingRequester, setEditingRequester] = useState(false);
 
-  const choices = view?.choices ?? [];
+  // Đang có CR mở / gói chờ duyệt: lựa chọn tạo CR không dùng được ⇒ ẩn hẳn, dòng lý do bên dưới nói vì sao
+  const choices = (view?.choices ?? []).filter((def) => !(def.createsCr && c.crLockReason !== null));
   const disabled = c.locked || c.busy;
   const groupCard = (view?.flagList.length ?? 0) > 0;
   const selected = (view?.flagIds ?? []).filter((id) => !unchecked.has(id));
@@ -106,7 +107,8 @@ export default function ResolveQueueCard({ controller: c, onShowSection }: Resol
         </button>
       </header>
 
-      {c.phase === "queue" && progressTotal > 0 && (
+      {/* Thanh tiến độ chỉ khi đã xong ít nhất một việc - thanh rỗng chỉ là một vạch xám vô nghĩa */}
+      {c.phase === "queue" && c.resolved > 0 && progressTotal > 0 && (
         <div
           role="progressbar"
           aria-valuemin={0}
@@ -118,14 +120,30 @@ export default function ResolveQueueCard({ controller: c, onShowSection }: Resol
         </div>
       )}
 
-      <p className="text-body font-bold text-on-surface leading-relaxed">{view.question}</p>
-      {groupCard && <p className="text-body text-on-surface">{view.subject}</p>}
+      {groupCard ? (
+        // Thẻ nhóm cờ: tiêu đề là tên nhóm (luật · mục), bấm để xem mục bên tài liệu; không hỏi "nên sửa thế nào?"
+        view.sectionId ? (
+          <button
+            type="button"
+            title={view.sectionName ? t("card.section", { name: view.sectionName }) : undefined}
+            onClick={() => onShowSection(view.sectionId as string)}
+            className="self-start text-left text-body font-bold text-on-surface leading-relaxed hover:text-primary cursor-pointer"
+          >
+            {view.subject}
+          </button>
+        ) : (
+          <p className="text-body font-bold text-on-surface leading-relaxed">{view.subject}</p>
+        )
+      ) : (
+        <p className="text-body font-bold text-on-surface leading-relaxed">{view.question}</p>
+      )}
 
       {groupCard && (
-        <ul aria-label={t("mode1.listAria")} className="bg-surface-container-lowest rounded-control px-3 py-2 flex flex-col gap-1.5 max-h-48 overflow-y-auto">
+        <ul aria-label={t("mode1.listAria")} className="flex flex-col gap-1.5 max-h-48 overflow-y-auto">
           {view.flagList.map((f) => (
             <li key={f.id}>
               <label className="flex items-start gap-2 text-body text-on-surface-variant cursor-pointer">
+                {view.flagList.length === 1 && <span aria-hidden className="mt-2.5 w-1 h-1 shrink-0 rounded-full bg-on-surface-muted" />}
                 {view.flagList.length > 1 && (
                   <input
                     type="checkbox"
@@ -153,7 +171,7 @@ export default function ResolveQueueCard({ controller: c, onShowSection }: Resol
       )}
       {view.detail && <p className="text-caption text-on-surface-variant italic">{t("card.why", { text: view.detail })}</p>}
 
-      {view.sectionId && view.sectionName && (
+      {!groupCard && view.sectionId && view.sectionName && (
         <button
           type="button"
           onClick={() => onShowSection(view.sectionId as string)}
@@ -179,7 +197,28 @@ export default function ResolveQueueCard({ controller: c, onShowSection }: Resol
         </div>
       )}
 
-      {form === null ? (
+      {form === null && groupCard ? (
+        // Thẻ nhóm cờ: một hàng nút (nút đầu là chính), giải thích ở tooltip; phím 1-n vẫn chọn theo thứ tự
+        <div className="flex flex-wrap items-center gap-2">
+          {choices.map((def, index) => {
+            const credit = creditHint(def);
+            return (
+              <Button
+                key={def.id}
+                type="button"
+                size="sm"
+                variant={index === 0 ? "primary" : "ghost"}
+                disabled={choiceDisabled(def)}
+                title={t(`mode1.choiceHint.${def.id}`)}
+                onClick={() => activate(def)}
+              >
+                {t(`mode1.choice.${def.id}`)}
+                {credit && <span className="font-normal opacity-80">{` · ${credit}`}</span>}
+              </Button>
+            );
+          })}
+        </div>
+      ) : form === null ? (
         <ol className="flex flex-col gap-1.5">
           {choices.map((def, index) => {
             const credit = creditHint(def);
@@ -246,7 +285,8 @@ export default function ResolveQueueCard({ controller: c, onShowSection }: Resol
         </form>
       )}
 
-      {groupCard && (
+      {/* "Thành 1 change request · người yêu cầu" chỉ khi còn lựa chọn tạo CR */}
+      {groupCard && choices.some((def) => def.createsCr) && (
         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-caption text-on-surface-variant">
           <span>{t("mode1.footer", { count: selected.length })}</span>
           <span aria-hidden>·</span>

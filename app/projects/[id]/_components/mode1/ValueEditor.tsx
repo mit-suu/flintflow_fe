@@ -35,7 +35,7 @@ const textToRows = (text: string) =>
     .filter((line) => line.trim())
     .map((line) => line.split("|").map((c) => c.trim()));
 
-const area = "w-full px-2.5 py-1.5 rounded-[8px] border border-outline-variant bg-white text-body";
+const area = "w-full px-2.5 py-1.5 rounded-control bg-surface-container-low text-body";
 const rowsFor = (text: string) => Math.min(8, Math.max(2, text.split("\n").length + Math.floor(text.length / 70)));
 
 /** Các đoạn / bảng của mục riêng — sửa chữ từng đoạn, thêm / xoá đoạn; ảnh giữ nguyên. */
@@ -57,7 +57,7 @@ function BlocksEditor({ blocks, onChange }: { blocks: Block[]; onChange: (next: 
                     : t("paragraphBlock", { n: i + 1 })}
             </span>
             {b.kind !== "image" && (
-              <button type="button" onClick={() => onChange(blocks.filter((_, j) => j !== i))} className="text-[#B03030]" aria-label={t("removeAria", { n: i + 1 })}>
+              <button type="button" onClick={() => onChange(blocks.filter((_, j) => j !== i))} className="text-error" aria-label={t("removeAria", { n: i + 1 })}>
                 {t("remove")}
               </button>
             )}
@@ -118,7 +118,7 @@ export default function ValueEditor({
       <div className="flex flex-col gap-1.5">
         <p className="text-body text-on-surface-muted">{t("listHint")}</p>
         <textarea aria-label={t("newContent")} value={whole} rows={8} spellCheck={false} onChange={(e) => setWhole(e.target.value)} className={`${area} font-mono text-body`} />
-        {parsed === null && <p className="text-body text-[#B03030]">{t("invalidFormat")}</p>}
+        {parsed === null && <p className="text-body text-error">{t("invalidFormat")}</p>}
         <Actions busy={busy} disabled={parsed === null || whole.trim() === oldText.trim()} onSave={() => onSave(parsed)} onCancel={onCancel} />
       </div>
     );
@@ -166,7 +166,7 @@ export default function ValueEditor({
             )}
           </div>
         ))}
-      {rawErrors.length > 0 && <p className="text-body text-[#B03030]">{t("advancedInvalid", { fields: rawErrors.map(([k]) => fieldLabel(k)).join(", ") })}</p>}
+      {rawErrors.length > 0 && <p className="text-body text-error">{t("advancedInvalid", { fields: rawErrors.map(([k]) => fieldLabel(k)).join(", ") })}</p>}
       {!unchanged && rawErrors.length === 0 && (
         <div className="flex flex-col gap-1">
           <span className="text-caption font-bold text-on-surface-muted">{t("preview")}</span>
@@ -183,11 +183,11 @@ function Actions({ busy, disabled, onSave, onCancel }: { busy: boolean; disabled
   return (
     <div className="flex gap-1.5 justify-end">
       {onCancel && (
-        <button type="button" onClick={onCancel} className="px-3 py-1 rounded-[8px] text-body font-bold text-on-surface-muted">
+        <button type="button" onClick={onCancel} className="px-3 py-1 rounded-control text-body font-bold text-on-surface-muted">
           {t("cancel")}
         </button>
       )}
-      <button type="button" disabled={busy || disabled} onClick={onSave} className="px-3 py-1 rounded-[8px] text-body font-bold bg-on-surface text-surface disabled:opacity-50">
+      <button type="button" disabled={busy || disabled} onClick={onSave} className="px-3 py-1 rounded-control text-body font-bold bg-on-surface text-surface disabled:opacity-50">
         {busy ? t("saving") : t("save")}
       </button>
     </div>

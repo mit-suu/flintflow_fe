@@ -100,10 +100,10 @@ export default function ScreenThemePicker({ value, onChange, hexDraft, onHexDraf
             {t("previewBrand")}
           </div>
           <div className="px-3 py-3 flex gap-2">
-            <span className="h-8 px-3 inline-flex items-center rounded-[4px] text-caption font-bold" style={{ backgroundColor: shown, color: textOn(shown) }}>
+            <span className="h-8 px-3 inline-flex items-center rounded-inner text-caption font-bold" style={{ backgroundColor: shown, color: textOn(shown) }}>
               {t("previewPrimary")}
             </span>
-            <span className="h-8 px-3 inline-flex items-center rounded-[4px] text-caption bg-white" style={{ boxShadow: `inset 0 0 0 1.5px ${shown}`, color: shown }}>
+            <span className="h-8 px-3 inline-flex items-center rounded-inner text-caption bg-surface-container-lowest" style={{ boxShadow: `inset 0 0 0 1.5px ${shown}`, color: shown }}>
               {t("previewSecondary")}
             </span>
           </div>

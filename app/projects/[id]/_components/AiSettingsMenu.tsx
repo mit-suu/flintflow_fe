@@ -63,7 +63,7 @@ export default function AiSettingsMenu({ reviewMode, onChangeReviewMode, disable
               open ? "bg-surface-container-high text-on-surface" : "text-on-surface-muted hover:bg-surface-container-high hover:text-on-surface"
             }`}
           >
-            <Icon name="sparkle" size={14} />
+            <Icon name="shield-check" size={14} />
             <span data-chip-label className={CHIP_LABEL_CLASS}>{reviewLabel}</span>
             <Icon name="chevron-down" size={12} />
           </button>
