@@ -23,7 +23,7 @@ describe("StructurePreview - FLF-458 báo file lấy từ dự án khác", () =>
     renderWithIntl(<StructurePreview {...baseProps} foreignProject={{ project_id: "p1", name: "Dự án gốc" }} />);
     expect(screen.getByRole("status", { name: "" })).toBeTruthy();
     expect(screen.getByText(/File này lấy từ dự án "Dự án gốc"/)).toBeInTheDocument();
-    expect(screen.getByText(/mặc định được đặt ở trạng thái Bỏ chữ/)).toBeInTheDocument();
+    expect(screen.getByText(/mặc định được đặt ở trạng thái Soạn mới/)).toBeInTheDocument();
   });
 
   it("foreignProject không có tên (khác tổ chức) ⇒ câu chung, không lộ id", () => {

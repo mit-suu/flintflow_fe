@@ -3520,8 +3520,8 @@
         "starting": "Starting…",
         "unsureKind": "FlintFlow is not sure this is an SRS document. You can still start - check the sections below carefully, or choose another file.",
         "foreignProject": {
-          "named": "This file comes from project \"{name}\" - FlintFlow treats it as a new file, so every section defaults to Drop text; pick the ones you want to keep content for.",
-          "unnamed": "This file comes from another FlintFlow project - FlintFlow treats it as a new file, so every section defaults to Drop text; pick the ones you want to keep content for."
+          "named": "This file comes from project \"{name}\" - FlintFlow treats it as a new file, so every section defaults to Write new; pick the ones whose content you want to reuse.",
+          "unnamed": "This file comes from another FlintFlow project - FlintFlow treats it as a new file, so every section defaults to Write new; pick the ones whose content you want to reuse."
         }
       },
       "progress": {
@@ -3719,43 +3719,46 @@
         "sections": "{count, plural, one {# section} other {# sections}}",
         "onlyNeedsLook": "Only needs a look",
         "search": "Find a section",
-        "textInFile": "Text in file",
-        "keepAll": "Keep all",
-        "dropAll": "Drop all",
-        "guesses": "{count, plural, one {# guess} other {# guesses}}",
-        "unsure": "{count} not sure",
+        "textInFile": "Existing content",
+        "keepAll": "Reuse all",
+        "dropAll": "Write all new",
+        "guesses": "{count, plural, one {# suggested section} other {# suggested sections}}",
+        "unsure": "{count, plural, one {# section to classify} other {# sections to classify}}",
         "approveAll": "Approve all",
-        "legendGuess": "Guess",
-        "legendNone": "Can't tell",
-        "legendText": "Drag them to the right group, or tick to approve or drop text.",
+        "legendGuess": "Suggested",
+        "legendNone": "To classify",
+        "legendText": "Drag sections to the right group, or tick to approve or write new.",
         "hide": "Hide",
         "selectAll": "Select all",
         "selectAllCount": "{count, plural, one {# section} other {# sections}}",
         "selectAllShown": "{count} shown",
         "select": "Select {title}",
-        "srGuess": "(guess)",
-        "srNone": "(not sure)",
+        "srGuess": "(suggested)",
+        "srNone": "(to classify)",
         "empty": "Nothing left to check.",
         "tip": {
-          "guess": "FlintFlow guessed this one. Drag it to a group to change it, or tick it and press Approve.",
-          "none": "FlintFlow can't tell what this section holds. Drag it to a group on the right.",
+          "guess": "FlintFlow suggested a group for this section. Drag it to another group to change it, or tick it and press Approve.",
+          "none": "FlintFlow couldn't tell what kind of content this section holds. Drag it to the right group, or choose \"Keep as in the file\".",
           "oos": "Out of scope, kept as is.",
           "ok": "Drag onto a group on the right to change it.",
           "chapter": "Dragging or ticking a chapter takes all {count} sections under it.",
-          "added": "Not in your file. Written by FlintFlow after Start."
+          "added": "Not in your file. Written by FlintFlow after Start.",
+          "overlap": "This section overlaps another one: its content would appear twice in the document. Change the kind of one of them."
         },
         "tag": {
           "empty": "empty",
           "oos": "out of scope",
-          "dropped": "text dropped",
-          "new": "new"
+          "dropped": "will be written new",
+          "new": "new",
+          "headingOnly": "heading only",
+          "overlap": "duplicate content"
         },
         "selected": "{count} selected",
         "action": {
           "approve": "Approve {count}",
           "move": "Move to…",
-          "drop": "Drop text",
-          "keep": "Keep text",
+          "drop": "Write new",
+          "keep": "Reuse",
           "oos": "Out of scope",
           "inScope": "Back in scope"
         },
@@ -3764,25 +3767,27 @@
           "titleMany": "Move {count} sections to…",
           "search": "Find a kind of content",
           "suggestions": "Suggestions",
-          "notRead": "Not read"
+          "notRead": "Keep as is"
         },
         "target": {
           "oos": "Out of scope",
           "oosHint": "not part of an SRS, kept as is",
-          "unmapped": "Kept as is, not read",
-          "unmappedHint": "heading stays, text not read"
+          "unmapped": "Keep as in the file",
+          "unmappedHint": "Keeps the section and its content as in your file. FlintFlow does not analyse or write it."
         },
         "kindsTitle": "Drop on the exact part",
         "toast": {
           "moved": "Moved {moved} of {total} to {bin}.",
           "stayed": "{count, plural, one {{names} stays: it does not belong here.} other {{names} stay: they do not belong here.}}",
           "undo": "Undo",
-          "overlap": "{a} and {b} would print the same content twice. Keep only one of them.",
+          "overlap": "“{a}” already covers {part}. If you also keep “{b}”, this content will appear twice in the document. Change the kind of one of the two sections.",
           "failed": "Couldn't save the change.",
           "retry": "Try again",
-          "close": "Close"
+          "close": "Close",
+          "overlapTitle": "Duplicate content",
+          "viewOverlap": "Show duplicates"
         },
-        "redraft": "{total, plural, one {# section} other {# sections}} will be drafted ({empty} empty, {dropped} text dropped, {added} added).",
+        "redraft": "{total, plural, one {# section} other {# sections}} will be drafted ({empty} empty, {dropped} written new, {added} added).",
         "startWith": "Start · {credits} credits",
         "untitled": "Untitled section"
       }

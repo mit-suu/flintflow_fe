@@ -79,8 +79,8 @@ describe("DocTreePanel - cây Tài liệu của bạn (business-flow §3.1.2)", 
 
   it("vệt đoán / chưa rõ có chữ cho trình đọc màn hình (không chỉ màu)", () => {
     const { row } = setup();
-    expect(row("r2")).toHaveTextContent("(đoán)");
-    expect(row("r1")).not.toHaveTextContent("(đoán)");
+    expect(row("r2")).toHaveTextContent("(được đề xuất)");
+    expect(row("r1")).not.toHaveTextContent("(được đề xuất)");
   });
 
   it("tích chương ⇒ tích cả cụm; bỏ một mục con ⇒ ô chương nửa chừng; thanh tối hiện Duyệt khi có mục đoán", () => {
@@ -101,7 +101,7 @@ describe("DocTreePanel - cây Tài liệu của bạn (business-flow §3.1.2)", 
 
   it("Duyệt hết ⇒ một lệnh cho mọi mục đoán (không dùng confirm_all)", async () => {
     const { onPatch } = setup();
-    fireEvent.click(screen.getByRole("button", { name: "Duyệt hết" }));
+    fireEvent.click(screen.getByRole("button", { name: /Duyệt tất cả/ }));
     await waitFor(() =>
       expect(onPatch).toHaveBeenCalledWith([
         { block_id: "r2", section_id: "slot:scope" },
@@ -120,9 +120,9 @@ describe("DocTreePanel - cây Tài liệu của bạn (business-flow §3.1.2)", 
   it("Bỏ chữ trên thanh tối gửi cả tập khoá (giữ mục đã bỏ trước đó); Giữ hết gửi tập rỗng", async () => {
     const { row, onDropText } = setup();
     fireEvent.click(row("r1"));
-    fireEvent.click(screen.getByRole("button", { name: "Bỏ chữ" }));
+    fireEvent.click(screen.getByRole("button", { name: "Soạn mới" }));
     await waitFor(() => expect(onDropText).toHaveBeenCalledWith(["r9", "r1"]));
-    fireEvent.click(screen.getByRole("button", { name: "Giữ hết" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dùng lại tất cả" }));
     await waitFor(() => expect(onDropText).toHaveBeenLastCalledWith([]));
   });
 
@@ -154,19 +154,45 @@ describe("DocTreePanel - cây Tài liệu của bạn (business-flow §3.1.2)", 
     expect(ghost.innerHTML).toContain("bg-accent-gold-soft");
   });
 
-  it("lỗi chồng mục ⇒ thông báo nêu tên hai mục, không lỗi chung", async () => {
-    const onPatch = vi.fn().mockResolvedValue({ ok: false, overlaps: [{ section_id: "fixed:1", slot_id: "slot:vision" }] });
+  it("lỗi chồng mục ⇒ báo trùng nêu đúng tiêu đề hai heading của file; Xem mục trùng chọn cả hai", async () => {
+    const onPatch = vi.fn().mockResolvedValue({ ok: false, overlaps: [{ section_id: "fixed:1", slot_id: "slot:goals" }] });
     const { row } = setup({ onPatch });
     fireEvent.click(row("c4"));
     fireEvent.click(screen.getByRole("button", { name: /Duyệt 1/ }));
-    expect(await screen.findByRole("status")).toHaveTextContent(/sẽ in cùng một nội dung hai lần/);
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent("Nội dung bị trùng lặp");
+    expect(status).toHaveTextContent(/“Product Overview” đã gồm nội dung .+ Nếu giữ cả “Goals”/);
+    expect(status).not.toHaveTextContent("Chưa lưu được");
+    fireEvent.click(screen.getByRole("button", { name: "Xem mục trùng" }));
+    // Chọn đúng hai heading (c1 là chương nên hiện chọn một phần)
+    expect(await screen.findByText("Đã chọn 2")).toBeInTheDocument();
+    expect(row("r1")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("cặp trùng có sẵn ⇒ nhãn trùng nội dung cố định ở cả hai heading", () => {
+    const { row } = setup();
+    expect(row("c1")).toHaveTextContent("trùng nội dung");
+    expect(row("r1")).toHaveTextContent("trùng nội dung");
+    expect(row("r8")).not.toHaveTextContent("trùng nội dung");
+  });
+
+  it("mục cần phân loại ⇒ chip đỏ riêng, tách khỏi chip mục được đề xuất; mục đã tự chọn giữ nguyên thì không tính", () => {
+    const withUnsure = { ...profile, heading_map: profile.heading_map.map((e) => (e.block_id === "r8" ? { ...e, section_id: "unmapped", confirmed: false } : e)) } as TemplateProfile;
+    const nodes = buildDocTree(withUnsure, preview, text);
+    const view = renderWithIntl(<DocTreePanel nodes={nodes} playKey="t1" onPatch={vi.fn()} onDropText={vi.fn()} />, "vi");
+    expect(screen.getByRole("button", { name: "1 mục cần phân loại" })).toBeInTheDocument();
+    expect(screen.getByText(/2 mục được đề xuất/)).toBeInTheDocument();
+    view.unmount();
+    const kept = { ...withUnsure, heading_map: withUnsure.heading_map.map((e) => (e.block_id === "r8" ? { ...e, confirmed: true } : e)) } as TemplateProfile;
+    renderWithIntl(<DocTreePanel nodes={buildDocTree(kept, preview, text)} playKey="t1" onPatch={vi.fn()} onDropText={vi.fn()} />, "vi");
+    expect(screen.queryByRole("button", { name: /cần phân loại/ })).not.toBeInTheDocument();
   });
 
   it("chỉ xem ⇒ không ô tích, không tay nắm, không Giữ / Bỏ chữ", () => {
     const { row } = setup({ readOnly: true });
     expect(row("r1")).not.toHaveAttribute("draggable", "true");
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Giữ hết" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Dùng lại tất cả" })).not.toBeInTheDocument();
   });
 
   it("bản tiếng Anh không sót tiếng Việt", () => {
@@ -181,9 +207,9 @@ describe("DocTreePanel - hiệu ứng cắt / bay", () => {
   it("lần đầu mở ⇒ trang thô + nút Bỏ qua; Bỏ qua ⇒ trạng thái đã lắng, nhớ đã xem", async () => {
     const { row } = setup();
     expect(await screen.findByRole("button", { name: "Bỏ qua hiệu ứng" })).toBeInTheDocument();
-    expect(row("r2")).not.toHaveTextContent("(đoán)");
+    expect(row("r2")).not.toHaveTextContent("(được đề xuất)");
     fireEvent.click(screen.getByRole("button", { name: "Bỏ qua hiệu ứng" }));
-    expect(row("r2")).toHaveTextContent("(đoán)");
+    expect(row("r2")).toHaveTextContent("(được đề xuất)");
     expect(localStorage.getItem("ff:absorb-seen:t1")).toBe("1");
   });
 

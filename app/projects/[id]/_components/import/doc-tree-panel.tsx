@@ -48,7 +48,11 @@ interface DragState {
   kinds: boolean;
 }
 interface Toast {
+  /** Dòng đậm phía trên (báo trùng). */
+  title?: string;
   text: React.ReactNode;
+  /** Báo trùng: heading của hai bên ⇒ nút "Xem mục trùng"; toast không tự tắt. */
+  reveal?: string[];
   undo?: MappingHeadingPatch[];
   /** Lưu lỗi ⇒ nút Thử lại gửi lại đúng lệnh đó. */
   retry?: { patch: MappingHeadingPatch[]; after?: AfterMove } | { keys: string[] };
@@ -162,10 +166,30 @@ export default function DocTreePanel({ nodes, playKey, readOnly = false, busy = 
 
   // ─── Thông báo nhanh ───────────────────────────────────────────
   useEffect(() => {
-    if (!toast) return;
+    // Báo trùng không tự tắt: người dùng cần đọc rồi tự sửa
+    if (!toast || toast.reveal) return;
     const timer = setTimeout(() => setToast(null), TOAST_MS);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  /** Bỏ lọc / tìm / ghim nhóm để các dòng `keys` hiện ra, rồi cuộn tới dòng đầu (sau khi cây vẽ lại). */
+  const reveal = useCallback(
+    (keys: string[], pick = false) => {
+      if (!keys.length) return;
+      setQuery("");
+      setOnly(false);
+      setPinnedBin(null);
+      if (pick) setPicked(new Set(keys));
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const el = rowRefs.current.get(keys[0]);
+          el?.scrollIntoView?.({ block: "center", behavior: scan.reduceMotion ? "auto" : "smooth" });
+          el?.focus({ preventScroll: true });
+        })
+      );
+    },
+    [scan.reduceMotion]
+  );
 
   // Rê / focus / ghim nhóm ⇒ trang cuộn tới dòng đầu của nhóm nếu đang khuất
   useEffect(() => {
@@ -192,13 +216,21 @@ export default function DocTreePanel({ nodes, playKey, readOnly = false, busy = 
         return;
       }
       const pair = res.overlaps?.[0];
-      setToast(
-        pair
-          ? { text: t("toast.overlap", { a: labelOf(pair.section_id), b: labelOf(pair.slot_id) }) }
-          : { text: t("toast.failed"), retry: { patch, after } }
-      );
+      if (!pair) {
+        setToast({ text: t("toast.failed"), retry: { patch, after } });
+        return;
+      }
+      // Heading của file đang (hoặc vừa định) nhận mỗi bên của cặp trùng - nói bằng tiêu đề người dùng thấy, không bằng tên mục mẫu
+      const headingOf = (sectionId: string) => patch.find((p) => p.section_id === sectionId)?.block_id ?? nodes.find((n) => !n.added && n.mapped === sectionId)?.key;
+      const keys = [headingOf(pair.section_id), headingOf(pair.slot_id)].filter((k): k is string => !!k);
+      const titleOf = (key: string | undefined) => (key && byKey.get(key)?.title) || t("untitled");
+      setToast({
+        title: t("toast.overlapTitle"),
+        text: t("toast.overlap", { a: titleOf(headingOf(pair.section_id)), part: labelOf(pair.slot_id), b: titleOf(headingOf(pair.slot_id)) }),
+        reveal: keys,
+      });
     },
-    [onPatch, labelOf, t]
+    [onPatch, labelOf, t, nodes, byKey]
   );
   const dropText = useCallback(
     async (keys: string[]) => {
@@ -318,7 +350,7 @@ export default function DocTreePanel({ nodes, playKey, readOnly = false, busy = 
   };
 
   const guesses = nodes.filter((n) => n.state === "guess");
-  const unsure = nodes.filter((n) => n.state === "none").length;
+  const unsure = nodes.filter((n) => n.state === "none");
   const selecting = picked.size > 0;
 
   return (
@@ -369,18 +401,33 @@ export default function DocTreePanel({ nodes, playKey, readOnly = false, busy = 
                 </>
               )}
               {skeletonLanguage}
-              {(guesses.length > 0 || unsure > 0) && (
-                <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-accent-gold-soft px-2.5 py-[3px] text-caption font-bold whitespace-nowrap text-accent-gold-text">
-                  {[guesses.length ? t("guesses", { count: guesses.length }) : null, unsure ? t("unsure", { count: unsure }) : null].filter(Boolean).join(" · ")}
-                  {!readOnly && guesses.length > 0 && (
-                    <button type="button" disabled={busy} onClick={() => approve(guesses)} className="cursor-pointer font-bold text-primary hover:underline disabled:opacity-50">
-                      {t("approveAll")}
+              {(guesses.length > 0 || unsure.length > 0) && (
+                <span className="ml-auto flex flex-wrap items-center gap-2">
+                  {/* Cần phân loại (đỏ, như vệt dòng): bấm để tới mục đầu tiên */}
+                  {unsure.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => reveal(unsure.map((n) => n.key))}
+                      className="inline-flex cursor-pointer items-center rounded-full bg-error-container px-2.5 py-[3px] text-caption font-bold whitespace-nowrap text-on-error-container hover:underline"
+                    >
+                      {t("unsure", { count: unsure.length })}
                     </button>
+                  )}
+                  {/* Được đề xuất (vàng): duyệt cả lô */}
+                  {guesses.length > 0 && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-gold-soft px-2.5 py-[3px] text-caption font-bold whitespace-nowrap text-accent-gold-text">
+                      {t("guesses", { count: guesses.length })}
+                      {!readOnly && (
+                        <button type="button" disabled={busy} onClick={() => approve(guesses)} className="cursor-pointer font-bold text-primary hover:underline disabled:opacity-50">
+                          · {t("approveAll")}
+                        </button>
+                      )}
+                    </span>
                   )}
                 </span>
               )}
             </div>
-            {legend && (guesses.length > 0 || unsure > 0) && (
+            {legend && (guesses.length > 0 || unsure.length > 0) && (
               <div className="flex items-center gap-2 rounded-control bg-primary-soft py-2 pr-2 pl-2.5 text-caption text-on-surface-variant">
                 <Icon name="info" size={16} className="shrink-0 text-primary" />
                 <span className="min-w-0 flex-1 truncate">
@@ -593,7 +640,11 @@ export default function DocTreePanel({ nodes, playKey, readOnly = false, busy = 
 
       {toast && (
         <div role="status" aria-live="polite" className="fixed bottom-6 left-1/2 z-[70] flex max-w-[620px] -translate-x-1/2 items-center gap-3.5 rounded-control bg-inverse-surface py-2.5 pr-3 pl-4 text-[13px] leading-normal text-inverse-on-surface shadow-[0_8px_24px_rgba(0,0,0,0.25)]">
-          <span>{toast.text}</span>
+          <span className="flex min-w-0 flex-col gap-0.5">
+            {toast.title && <span className="font-bold">{toast.title}</span>}
+            <span>{toast.text}</span>
+          </span>
+          {toast.reveal && toast.reveal.length > 0 && <ToastButton onClick={() => reveal(toast.reveal!, true)}>{t("toast.viewOverlap")}</ToastButton>}
           {toast.undo && toast.undo.length > 0 && (
             <ToastButton
               onClick={() => {

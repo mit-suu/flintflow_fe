@@ -48,6 +48,7 @@ export default function DocRow({ node, depth, kids = 0, raw = false, hollow = fa
     ? t("tip.added")
     : [
         node.state === "guess" ? t("tip.guess") : node.state === "none" ? t("tip.none") : node.state === "oos" ? t("tip.oos") : t("tip.ok"),
+        node.overlap ? t("tip.overlap") : null,
         chapter && kids > 0 ? t("tip.chapter", { count: kids }) : null,
         node.excerpt ? `"${node.excerpt}"` : null,
       ]
@@ -106,7 +107,8 @@ export default function DocRow({ node, depth, kids = 0, raw = false, hollow = fa
         </span>
         {!raw && node.empty && !node.added && <Tag>{t("tag.empty")}</Tag>}
         {!raw && node.state === "oos" && <Tag>{t("tag.oos")}</Tag>}
-        {!raw && node.dropped && <Tag tone="primary">{t("tag.dropped")}</Tag>}
+        {!raw && node.dropped && <Tag tone="primary">{node.headingOnly ? t("tag.headingOnly") : t("tag.dropped")}</Tag>}
+        {!raw && node.overlap && <Tag tone="error">{t("tag.overlap")}</Tag>}
         {!raw && node.added && <Tag tone="primary">{t("tag.new")}</Tag>}
         {chapter && kids > 0 && <span className="shrink-0 text-caption font-medium text-on-surface-muted">{t("sections", { count: kids })}</span>}
         <span className="ml-auto flex shrink-0 pl-3 text-on-surface-muted opacity-0 transition-opacity group-hover/row:opacity-100">{interactive && <Grip />}</span>
@@ -115,6 +117,12 @@ export default function DocRow({ node, depth, kids = 0, raw = false, hollow = fa
   );
 }
 
-function Tag({ tone = "muted", children }: { tone?: "muted" | "primary"; children: React.ReactNode }) {
-  return <span className={`shrink-0 rounded-full px-[7px] text-[11px] font-bold ${tone === "primary" ? "bg-primary-soft text-primary" : "bg-surface-container-high text-on-surface-muted"}`}>{children}</span>;
+const TAG_TONE = {
+  muted: "bg-surface-container-high text-on-surface-muted",
+  primary: "bg-primary-soft text-primary",
+  error: "bg-error-container text-on-error-container",
+} as const;
+
+function Tag({ tone = "muted", children }: { tone?: keyof typeof TAG_TONE; children: React.ReactNode }) {
+  return <span className={`shrink-0 rounded-full px-[7px] text-[11px] font-bold ${TAG_TONE[tone]}`}>{children}</span>;
 }

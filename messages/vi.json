@@ -3520,8 +3520,8 @@
         "starting": "Đang bắt đầu…",
         "unsureKind": "FlintFlow chưa chắc đây là tài liệu SRS. Bạn vẫn bắt đầu được - hãy xem kỹ các mục bên dưới, hoặc chọn file khác.",
         "foreignProject": {
-          "named": "File này lấy từ dự án \"{name}\" - FlintFlow coi đây là file mới, mọi mục mặc định được đặt ở trạng thái Bỏ chữ, bạn chọn lại mục nào muốn giữ nội dung.",
-          "unnamed": "File này lấy từ một dự án FlintFlow khác - FlintFlow coi đây là file mới, mọi mục mặc định được đặt ở trạng thái Bỏ chữ, bạn chọn lại mục nào muốn giữ nội dung."
+          "named": "File này lấy từ dự án \"{name}\" - FlintFlow coi đây là file mới, mọi mục mặc định được đặt ở trạng thái Soạn mới, bạn chọn lại mục nào muốn dùng lại nội dung.",
+          "unnamed": "File này lấy từ một dự án FlintFlow khác - FlintFlow coi đây là file mới, mọi mục mặc định được đặt ở trạng thái Soạn mới, bạn chọn lại mục nào muốn dùng lại nội dung."
         }
       },
       "progress": {
@@ -3719,43 +3719,46 @@
         "sections": "{count} mục",
         "onlyNeedsLook": "Chỉ mục cần xem",
         "search": "Tìm mục",
-        "textInFile": "Chữ trong file",
-        "keepAll": "Giữ hết",
-        "dropAll": "Bỏ hết",
-        "guesses": "{count} mục đoán",
-        "unsure": "{count} chưa rõ",
-        "approveAll": "Duyệt hết",
-        "legendGuess": "Đoán",
-        "legendNone": "Chưa rõ",
-        "legendText": "Kéo vào đúng nhóm bên phải, hoặc tích để duyệt hay bỏ chữ.",
+        "textInFile": "Nội dung có sẵn",
+        "keepAll": "Dùng lại tất cả",
+        "dropAll": "Soạn mới tất cả",
+        "guesses": "{count} mục được đề xuất",
+        "unsure": "{count} mục cần phân loại",
+        "approveAll": "Duyệt tất cả",
+        "legendGuess": "Được đề xuất",
+        "legendNone": "Cần phân loại",
+        "legendText": "Kéo mục vào đúng nhóm bên phải, hoặc tích để duyệt hay chọn soạn mới.",
         "hide": "Ẩn",
         "selectAll": "Chọn tất cả",
         "selectAllCount": "{count} mục",
         "selectAllShown": "{count} mục đang hiện",
         "select": "Chọn {title}",
-        "srGuess": "(đoán)",
-        "srNone": "(chưa rõ)",
+        "srGuess": "(được đề xuất)",
+        "srNone": "(cần phân loại)",
         "empty": "Không còn mục nào cần xem.",
         "tip": {
-          "guess": "FlintFlow đoán mục này. Kéo vào nhóm khác để đổi, hoặc tích rồi bấm Duyệt.",
-          "none": "FlintFlow chưa rõ mục này chứa gì. Kéo vào một nhóm bên phải.",
+          "guess": "FlintFlow đề xuất nhóm cho mục này. Kéo vào nhóm khác để đổi, hoặc tích rồi bấm Duyệt.",
+          "none": "FlintFlow chưa xác định được loại nội dung của mục này. Kéo mục vào nhóm phù hợp bên phải hoặc chọn \"Giữ nguyên như trong file\".",
           "oos": "Ngoài phạm vi, giữ nguyên.",
           "ok": "Kéo vào một nhóm bên phải để đổi.",
           "chapter": "Kéo hoặc tích chương là áp cho cả {count} mục bên dưới.",
-          "added": "File không có mục này. FlintFlow soạn sau khi bấm Bắt đầu."
+          "added": "File không có mục này. FlintFlow soạn sau khi bấm Bắt đầu.",
+          "overlap": "Mục này trùng nội dung với một mục khác: nội dung sẽ xuất hiện hai lần trong tài liệu. Hãy đổi loại của một trong hai mục."
         },
         "tag": {
           "empty": "trống",
           "oos": "ngoài phạm vi",
-          "dropped": "đã bỏ chữ",
-          "new": "mới"
+          "dropped": "sẽ soạn mới",
+          "new": "mới",
+          "headingOnly": "chỉ giữ tiêu đề",
+          "overlap": "trùng nội dung"
         },
         "selected": "Đã chọn {count}",
         "action": {
           "approve": "Duyệt {count}",
           "move": "Chuyển tới…",
-          "drop": "Bỏ chữ",
-          "keep": "Giữ chữ",
+          "drop": "Soạn mới",
+          "keep": "Dùng lại",
           "oos": "Ngoài phạm vi",
           "inScope": "Đưa vào phạm vi"
         },
@@ -3764,25 +3767,27 @@
           "titleMany": "Chuyển {count} mục tới…",
           "search": "Tìm loại nội dung",
           "suggestions": "Gợi ý",
-          "notRead": "Không đọc"
+          "notRead": "Giữ nguyên"
         },
         "target": {
           "oos": "Ngoài phạm vi",
           "oosHint": "không thuộc SRS, giữ nguyên",
-          "unmapped": "Giữ nguyên, không đọc",
-          "unmappedHint": "giữ heading, không đọc chữ"
+          "unmapped": "Giữ nguyên như trong file",
+          "unmappedHint": "Giữ nguyên mục và nội dung như file gốc. FlintFlow không phân tích hay soạn mục này."
         },
         "kindsTitle": "Thả vào đúng phần",
         "toast": {
           "moved": "Đã chuyển {moved}/{total} mục vào {bin}.",
           "stayed": "{count, plural, other {{names} ở lại vì không thuộc nhóm này.}}",
           "undo": "Hoàn tác",
-          "overlap": "{a} và {b} sẽ in cùng một nội dung hai lần. Chỉ giữ một bên.",
+          "overlap": "“{a}” đã gồm nội dung {part}. Nếu giữ cả “{b}”, nội dung này sẽ xuất hiện hai lần trong tài liệu. Hãy đổi loại của một trong hai mục.",
           "failed": "Chưa lưu được thay đổi.",
           "retry": "Thử lại",
-          "close": "Đóng"
+          "close": "Đóng",
+          "overlapTitle": "Nội dung bị trùng lặp",
+          "viewOverlap": "Xem mục trùng"
         },
-        "redraft": "{total} mục sẽ được soạn ({empty} trống, {dropped} đã bỏ chữ, {added} thêm mới).",
+        "redraft": "{total} mục sẽ được soạn ({empty} trống, {dropped} soạn mới, {added} thêm mới).",
         "startWith": "Bắt đầu · {credits} credit",
         "untitled": "Mục riêng"
       }
