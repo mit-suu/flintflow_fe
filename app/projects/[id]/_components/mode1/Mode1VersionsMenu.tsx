@@ -59,6 +59,7 @@ export default function Mode1VersionsMenu({ projectId, projectName, projectCode,
           readOnly
           documentLanguage={documentLanguage}
           onTranslate={onTranslate}
+          onDownloadStarted={onClose}
           onReleased={() => void docs.reload()}
         />
       )}

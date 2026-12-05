@@ -810,3 +810,22 @@ body {
     animation: none;
   }
 }
+
+/* ── Thanh chạy không phần trăm (components/layout/BackgroundDownloads.tsx) ──
+   BE không báo tiến độ dựng file ⇒ một vệt chạy qua lại. Giảm chuyển động ⇒ vệt đứng yên giữa thanh. */
+@keyframes ff-indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+.ff-indeterminate {
+  transform: translateX(75%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ff-indeterminate {
+    animation: ff-indeterminate 1.4s ease-in-out infinite;
+  }
+}

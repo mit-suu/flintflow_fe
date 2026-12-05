@@ -2242,12 +2242,10 @@
       "redCount": "Red flags to be printed in the Record of Changes",
       "redOpenCount": "Open red flags",
       "downloadFailed": "Download failed",
-      "downloading": "Downloading…",
       "downloadDraft": "Download draft ({extension})",
       "downloadBaseline": "Download baseline ({extension})",
       "downloadBaselineVersion": "Download baseline {version} ({extension})",
       "format": "Format",
-      "creatingPdf": "Creating PDF…",
       "untitled": "Project",
       "noWorkingDraft": "The project has no content to export to a document yet.",
       "emptySource": "The project has no content to export from this source yet.",
@@ -4470,6 +4468,7 @@
           "remove": "Remove",
           "comment": "Notes"
         },
+        "viewAllOnDocument": "View on document",
         "clickHint": "Click a part's name to see it in the document."
       },
       "requester": {
@@ -4540,13 +4539,14 @@
       },
       "dropped": {
         "recheckDiagram": "Re-check - replace with the redrawn diagram if the figure is out of date",
+        "recheck": "Re-check",
+        "unchangedSummary": "{count, plural, one {# place} other {# places}} kept as is",
+        "userDroppedSummary": "{count, plural, one {# proposal} other {# proposals}} you dropped",
         "bringBack": "Bring back",
         "noReason": "no reason given",
         "intro": "I also looked at these parts but left them as they are:",
         "aria": "Unchanged parts",
         "askChange": "Change it anyway",
-        "unchangedTitle": "Kept as is",
-        "userDroppedTitle": "You dropped",
         "keptNote": "The document stays as is here."
       },
       "errorClose": "Dismiss error",
@@ -4678,6 +4678,7 @@
     },
     "crDocView": {
       "title": "{crId} · {sections, plural, one {# section} other {# sections}} · {count, plural, =0 {no changes} one {# change} other {# changes}}",
+      "chatOnly": "{count, plural, one {# more decision} other {# more decisions}} in the chat",
       "titleProposals": "{crId} · {count, plural, =0 {no proposals} one {# proposal} other {# proposals}}",
       "loading": "Building the changes...",
       "prev": "Previous",
@@ -5722,7 +5723,6 @@
         "build_failed": "The Track Changes copy could not be built for this version."
       },
       "downloadPdf": "Download PDF",
-      "creatingPdf": "Creating PDF…",
       "downloadPdfTitle": "This Word file converted to PDF",
       "downloadInLanguage": "Download in {language}",
       "downloadInLanguageTitle": "Rebuild this version in {language} (Word)",
@@ -6210,5 +6210,15 @@
         "loading": "Opening template change"
       }
     }
+  },
+  "downloads": {
+    "aria": "File downloads",
+    "preparing": "Preparing file…",
+    "done": "Done",
+    "notStarted": "Download didn't start?",
+    "clickHere": "Click here",
+    "failed": "Couldn't download the file. Try again later.",
+    "retry": "Try again",
+    "close": "Close"
   }
 }

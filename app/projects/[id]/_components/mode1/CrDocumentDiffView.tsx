@@ -137,6 +137,8 @@ interface CrDocumentDiffViewProps {
   onExit: () => void;
   /** Có ⇒ tiêu đề đếm theo số đề xuất (cùng đơn vị với khung chat) thay vì số mục / chỗ đổi nhỏ. */
   proposalCount?: number;
+  /** Số phần còn phải quyết ở thẻ riêng trong khung chat (hình gốc, trượt kiểm, cảnh báo…) - đi hết Trước / Sau chưa phải là xong. */
+  chatOnlyCount?: number;
   /** Có ⇒ hiện Đồng ý / Bỏ từng đề xuất ngay trên tài liệu. */
   decide?: CrDocDecide;
   /** Phần giữ viền tím: đang rê chuột trên đề xuất trong khung chat, không thì phần đang chọn. */
@@ -361,7 +363,7 @@ const reveal = (el: HTMLElement): void => {
   }, FLASH_MS);
 };
 
-export default function CrDocumentDiffView({ projectId, crId, refreshKey = "", focus, onExit, decide, proposalCount, highlightId = null }: CrDocumentDiffViewProps) {
+export default function CrDocumentDiffView({ projectId, crId, refreshKey = "", focus, onExit, decide, proposalCount, chatOnlyCount = 0, highlightId = null }: CrDocumentDiffViewProps) {
   const t = useTranslations("mode1.crDocView");
   const { diff, loading, error } = useCrDocumentDiff(projectId, crId, true, refreshKey);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -424,6 +426,7 @@ export default function CrDocumentDiffView({ projectId, crId, refreshKey = "", f
         <span className="text-body font-bold" aria-live="polite">
           {loading && !diff ? t("loading") : proposalCount !== undefined ? t("titleProposals", { crId, count: proposalCount }) : t("title", { crId, sections: changedSections, count })}
         </span>
+        {chatOnlyCount > 0 && <span className="text-body text-accent-gold-text">{t("chatOnly", { count: chatOnlyCount })}</span>}
         <span className="flex-1" />
         <button
           type="button"
