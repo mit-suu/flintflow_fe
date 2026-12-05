@@ -763,7 +763,7 @@ function ProposalBatch({ projectId, locations, dropped, chat }: { projectId: str
  * BF §3.2: đề xuất chưa xác nhận **treo ở người yêu cầu** — người khác mở CR này chỉ thấy "đang treo ở X", không có nút
  * xác nhận (họ không có bối cảnh, người xác nhận đứng tên thay đổi).
  */
-function ReadyToSubmit({ c, locations, chat, myUserId }: { c: CrDetail["change_request"]; locations: CrLocation[]; chat: CrChat; myUserId: string | null }) {
+function ReadyToSubmit({ c, locations, chat, myUserId, packagePending, isLead }: { c: CrDetail["change_request"]; locations: CrLocation[]; chat: CrChat; myUserId: string | null; packagePending: boolean; isLead: boolean }) {
   const t = useTranslations("mode1.crThread");
   const removed = removedOfAll(locations);
   const notMine = myUserId !== null && c.created_by !== myUserId;
@@ -791,11 +791,18 @@ function ReadyToSubmit({ c, locations, chat, myUserId }: { c: CrDetail["change_r
               {removed.length > 5 ? ` ${t("removesContentMore", { count: removed.length - 5 })}` : ""}
             </p>
           )}
-          <div className="flex gap-1.5">
-            <button type="button" disabled={chat.busy !== null} onClick={chat.submit} className={`${btn} bg-primary text-on-primary hover:bg-primary-hover`}>
-              {t("submit")}
-            </button>
-          </div>
+          {/* Gói chờ Lead duyệt ⇒ bản nháp khoá với mọi người (BF C-7): không hiện nút bấm rồi mới báo lỗi, nói luôn cách mở khoá */}
+          {packagePending ? (
+            <p role="note" className="text-body text-accent-gold-text">
+              {isLead ? t("lockedLead", { crId: c.cr_id }) : t("lockedAnalyst", { crId: c.cr_id })}
+            </p>
+          ) : (
+            <div className="flex gap-1.5">
+              <button type="button" disabled={chat.busy !== null} onClick={chat.submit} className={`${btn} bg-primary text-on-primary hover:bg-primary-hover`}>
+                {t("submit")}
+              </button>
+            </div>
+          )}
           <p className="text-on-surface-muted text-body">{t("readyMore", { crId: c.cr_id })}</p>
         </>
       )}
@@ -862,7 +869,7 @@ export function CrThreadHeader({ projectId, chat }: { projectId: string; chat: C
  * `showGuide`: khung chat còn trống (chưa có tin nào). Câu hướng dẫn chỉ là lời mở đầu - đã có hội thoại phía trên thì không
  * chèn nó xuống cuối luồng tin.
  */
-export default function Mode1CrThread({ projectId, chat, me, myUserId = null, canTopUp = true, flags = [], showGuide = true }: { projectId: string; chat: CrChat; me: string; myUserId?: string | null; canTopUp?: boolean; flags?: readonly Flag[]; showGuide?: boolean }) {
+export default function Mode1CrThread({ projectId, chat, me, myUserId = null, canTopUp = true, flags = [], showGuide = true, packagePending = false, isLead = false }: { projectId: string; chat: CrChat; me: string; myUserId?: string | null; canTopUp?: boolean; flags?: readonly Flag[]; showGuide?: boolean; /** Gói thay đổi đang chờ Lead duyệt (bản nháp khoá). */ packagePending?: boolean; isLead?: boolean }) {
   const t = useTranslations("mode1.crThread");
   const { sectionTitle } = useMode1Labels();
   const locTitle = useLocTitle();
@@ -1089,7 +1096,7 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
           </div>
         </AiBubble>
       )}
-      {c.status === "ready_to_submit" && <ReadyToSubmit c={c} locations={d.locations} chat={chat} myUserId={myUserId} />}
+      {c.status === "ready_to_submit" && <ReadyToSubmit c={c} locations={d.locations} chat={chat} myUserId={myUserId} packagePending={packagePending} isLead={isLead} />}
 
       {chat.replies.map((r, i) => (
         <div key={i} className="flex flex-col gap-2">

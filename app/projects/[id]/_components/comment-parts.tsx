@@ -56,14 +56,17 @@ export const CommentPeopleContext = createContext<CommentPeople>({ members: [], 
 const memberName = (m: OrgMember): string => m.name || m.email;
 
 /**
- * Gợi ý `@`: thành viên org. Comment trên bản nháp (`draftOnly`) chỉ gợi ý Lead/Analyst: Viewer không đọc được comment
- * bản nháp, BE cũng từ chối tag họ.
+ * Gợi ý `@`: thành viên org, trừ chính người đang viết (tự tag mình không báo cho ai). Comment trên bản nháp (`draftOnly`)
+ * chỉ gợi ý Lead/Analyst: Viewer không đọc được comment bản nháp, BE cũng từ chối tag họ.
  */
 export const useMentionCandidates = (draftOnly: boolean): MentionCandidate[] => {
-  const { members } = useContext(CommentPeopleContext);
+  const { members, meId } = useContext(CommentPeopleContext);
   return useMemo(
-    () => members.filter((m) => !draftOnly || m.role !== "viewer").map((m) => ({ _id: m.userId, name: memberName(m), email: m.email })),
-    [members, draftOnly]
+    () =>
+      members
+        .filter((m) => m.userId !== meId && (!draftOnly || m.role !== "viewer"))
+        .map((m) => ({ _id: m.userId, name: memberName(m), email: m.email })),
+    [members, meId, draftOnly]
   );
 };
 

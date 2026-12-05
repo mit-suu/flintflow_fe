@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { hasSession } from "@/lib/api/token-store";
 import { updateMyLocale } from "@/lib/api/users";
 import { markAccountLocaleSettled } from "@/lib/hooks/use-account-locale";
@@ -17,6 +17,9 @@ export { persistLocale };
  */
 const REFRESH_TIMEOUT_MS = 800;
 
+/** Thời gian khối nền trượt sang ngôn ngữ mới; đổi ngôn ngữ sau đó (view transition đóng băng trang, trượt cùng lúc sẽ không thấy). */
+const SLIDE_MS = 200;
+
 type WithViewTransition = Document & {
   startViewTransition?: (callback: () => void | Promise<void>) => { finished: Promise<void> };
 };
@@ -30,8 +33,7 @@ type WithViewTransition = Document & {
  * tráo rồi **cross-fade** giữa hai ảnh — bản cũ mờ đi, bản mới hiện lên (thời lượng ở `app/globals.css`).
  * Trình duyệt không có API này thì chạy thẳng như cũ; bật "giảm chuyển động" thì CSS tắt phần động.
  *
- * Hình thức theo segmented control của nav landing / mục sidebar dashboard: rãnh xám ấm, mục đang chọn tô
- * `primary-fixed` + chữ `primary`. Phẳng, không viền.
+ * Hình thức công tắc: rãnh xám ấm, khối nền `primary-fixed` trượt sang mục được chọn (chữ `primary`). Phẳng, không viền.
  */
 export default function LocaleSwitcher({ className = "" }: { className?: string }) {
   const t = useTranslations("common.localeSwitcher");
@@ -81,15 +83,39 @@ export default function LocaleSwitcher({ className = "" }: { className?: string 
     });
   };
 
+  // Hai ngôn ngữ ⇒ bấm đâu trên nút (kể cả mục đang chọn, phần rãnh) cũng chuyển sang ngôn ngữ còn lại, như công tắc thường.
+  // Xử lý một lần ở rãnh: click của nút con nổi lên đây, không gọi `choose` hai lần.
+  const other = LOCALES.find((l) => l !== current) ?? current;
+  // Khối nền trượt ngay khi bấm (trước khi trang đổi ngôn ngữ); ngôn ngữ đã đổi xong thì về theo `current`
+  const [target, setTarget] = useState<Locale | null>(null);
+  const [seen, setSeen] = useState(current);
+  if (seen !== current) {
+    setSeen(current);
+    setTarget(null);
+  }
+  const shown = target ?? current;
+  const flip = () => {
+    if (pending || target) return;
+    setTarget(other);
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    window.setTimeout(() => choose(other), reduce ? 0 : SLIDE_MS);
+  };
+
   return (
     <div
       role="group"
       aria-label={t("label")}
       aria-busy={pending}
-      className={`inline-flex items-center gap-0.5 rounded-full bg-surface-sidebar p-1 ${className}`}
+      onClick={flip}
+      className={`relative inline-grid cursor-pointer grid-cols-2 items-center rounded-full bg-surface-sidebar p-1 ${className}`}
     >
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-primary-fixed shadow-[0_1px_2px_rgba(25,24,23,0.12)] transition-transform duration-200 ease-out motion-reduce:transition-none"
+        style={{ transform: `translateX(${LOCALES.indexOf(shown as Locale) * 100}%)` }}
+      />
       {LOCALES.map((locale) => {
-        const active = locale === current;
+        const active = locale === shown;
         return (
           <button
             key={locale}
@@ -98,12 +124,9 @@ export default function LocaleSwitcher({ className = "" }: { className?: string 
             aria-pressed={active}
             aria-label={t(locale)}
             title={t(locale)}
-            onClick={() => choose(locale)}
             disabled={pending}
-            className={`cursor-pointer rounded-full px-2.5 py-1 text-body uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-              active
-                ? "bg-primary-fixed font-bold text-primary"
-                : "font-semibold text-on-surface-variant hover:bg-surface-container-lowest hover:text-on-surface"
+            className={`relative cursor-pointer rounded-full px-2.5 py-1 text-center text-body uppercase transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              active ? "font-bold text-primary" : "font-semibold text-on-surface-variant hover:text-on-surface"
             }`}
           >
             {locale}
