@@ -3854,6 +3854,11 @@
     "noticeTray": {
       "show": "Thông báo khác đang chờ",
       "hide": "Ẩn thông báo khác"
+    },
+    "answeredQuestions": {
+      "aria": "Câu hỏi đã trả lời",
+      "skipped": "Bỏ qua",
+      "kept": "Giữ như cũ"
     }
   },
   "aiFollow": {

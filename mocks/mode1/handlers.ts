@@ -566,6 +566,7 @@ const newCr = (title: string, description: string, source: Cr["source"], request
     materials: [],
     missing_info: [],
     amendments: [],
+    side_messages: [],
     created_at: now(),
     updated_at: now(),
   };
@@ -1105,7 +1106,10 @@ export const mode1Handlers = [
       const text = String(body.text ?? "").trim();
       if (!text) return fail(400, "VALIDATION_ERROR", "Cần nội dung tin nhắn");
       if (/\?\s*$/.test(text)) {
-        return ok({ ...withCurrent(d), message: { kind: "answer" as const, reply: `Trả lời (mock): ${text}` } });
+        // Như BE (FLF-529): lưu cặp hỏi-đáp vào CR để tải lại vẫn thấy
+        const reply = `Trả lời (mock): ${text}`;
+        cr.side_messages = [...(cr.side_messages ?? []), { question: text, reply, at: new Date().toISOString() }];
+        return ok({ ...withCurrent(d), message: { kind: "answer" as const, reply } });
       }
       // Như BE: đang chọn một đề xuất (`location_id`) mà không phải câu hỏi ⇒ hướng sửa cho đúng phần đó (soạn lại như owner-step-draft)
       const locationId = typeof body.location_id === "string" ? body.location_id : null;

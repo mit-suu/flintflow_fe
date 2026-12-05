@@ -215,10 +215,17 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
   const [dismissedAuto, setDismissedAuto] = useState<string | null>(null);
   /** Tăng mỗi lần người dùng chủ động chọn một phần ⇒ trang đưa con trỏ vào ô chat (tự chọn thì không giành focus). */
   const [pickNonce, setPickNonce] = useState(0);
-  /** FLF-375: câu hỏi giữa chừng + câu AI trả lời (chỉ trong phiên xem, không ghi vào CR). */
   /** UC-46 / AC-43.3: gói đang chờ Lead duyệt ⇒ bản nháp khoá, không mở CR mới (báo ngay thay vì chờ BE trả 409). */
   const [draftLocked, setDraftLocked] = useState(false);
-  const [replies, setReplies] = useState<{ question: string; reply: string }[]>([]);
+  /**
+   * FLF-529: câu vừa gửi vào CR đang mở mà BE chưa trả về (câu hỏi, lệnh gộp, hướng sửa) - hiện ngay thành bong bóng của người
+   * dùng thay vì chờ AI xong mới thấy. BE trả về thì câu đó nằm ở `side_messages` / `amendments` ⇒ xoá.
+   */
+  const [outgoing, setOutgoing] = useState<string | null>(null);
+  /** FLF-529: câu trả lời làm rõ vừa gửi (thẻ hay ô chat) - hiện ngay thành cặp hỏi-đáp trong lúc BE xử lý. */
+  const [answering, setAnswering] = useState<string[] | null>(null);
+  /** FLF-529: lệnh đầu tiên đang kiểm khoá bản nháp trước khi mở thẻ chọn nguồn - câu hướng dẫn ẩn ngay, nút chờ. */
+  const [checking, setChecking] = useState(false);
   /**
    * FLF-439: câu trả lời làm rõ là lời rút lại ("không đổi nữa", "thôi khỏi") ⇒ chưa gửi, hỏi "huỷ CR?" — giữ các câu trả lời
    * để "Gửi như câu trả lời" khi người dùng thật ra đang trả lời. Không tự huỷ: huỷ CR không quay lại được.
@@ -514,12 +521,8 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
         const locId = focusFor;
         const r = await call("redraft", () => sendCrMessage(projectId, c.cr_id, value, undefined, locId));
         if (!r) return;
-        if (r.message.kind === "answer") {
-          const reply = r.message.reply;
-          setReplies((prev) => [...prev, { question: value, reply }]);
-          setDetail(r);
-          return;
-        }
+        // Câu hỏi ⇒ BE đã lưu cặp hỏi-đáp vào `side_messages` (đã có trong `r`)
+        if (r.message.kind === "answer") return;
         setRedraftFor(null);
         await advance(r);
         return;
@@ -527,7 +530,8 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
       if (c.status === "awaiting_answers") {
         if (detail.pending_questions.length === 1) {
           if (answersWithdraw([value])) return setWithdrawAsk([value]);
-          const d = await call("answers", () => answerClarifications(projectId, c.cr_id, [value]));
+          setAnswering([value]);
+          const d = await call("answers", () => answerClarifications(projectId, c.cr_id, [value])).finally(() => setAnswering(null));
           if (d?.change_request.withdraw_suggested) {
             setWithdrawSent(d);
             return setWithdrawAsk([value]);
@@ -543,12 +547,7 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
       if (c.paused) return setError(t("paused"));
       const r = await call("amend", () => sendCrMessage(projectId, c.cr_id, value));
       if (!r) return;
-      if (r.message.kind === "answer") {
-        const reply = r.message.reply;
-        setReplies((prev) => [...prev, { question: value, reply }]);
-        setDetail(r);
-        return;
-      }
+      if (r.message.kind === "answer") return;
       if (!CR_AMENDABLE_STATUSES.includes(c.status)) return setError(t("running"));
       // Gộp lệnh = người dùng đã nói rõ muốn đổi gì ⇒ như trả lời làm rõ: chạy tiếp tới đề xuất (CR lớn có ước tính credit vẫn dừng)
       await advance(r, accepted);
@@ -575,44 +574,55 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
       const value = text.trim();
       // FLF-519: ô gõ trống chỉ gửi được khi có chip cờ và chưa có CR đang mở (lệnh đầu tiên của CR từ cờ)
       if (!value && !(detail === null && prefillFlags(prefill).length > 0)) return;
-      // FLF-480 (B17): trước khi gộp lệnh vào "CR đang mở", đọc lại trạng thái - CR có thể đã ghi / đóng ở nơi khác
-      let current: CrDetail | null = detail;
-      if (detail && !sendingRef.current) {
+      // FLF-400: lượt gửi trước vào CR chưa xong ⇒ bỏ qua, không gửi lần hai (`busy` là state, chậm một khung render)
+      if (detail && sendingRef.current) return;
+      // FLF-529: câu vừa gửi hiện ngay (câu trả lời làm rõ hiện trong khung hỏi, không thành bong bóng riêng)
+      const answeringNow = detail?.change_request.status === "awaiting_answers" && !focusFor;
+      if (detail && !answeringNow) setOutgoing(value);
+      try {
+        // FLF-480 (B17): trước khi gộp lệnh vào "CR đang mở", đọc lại trạng thái - CR có thể đã ghi / đóng ở nơi khác
+        let current: CrDetail | null = detail;
+        if (detail) {
+          sendingRef.current = true;
+          try {
+            const fresh = await refreshOpen();
+            if (!alive.current) return;
+            if (fresh === null) current = null;
+            else if (fresh) current = fresh;
+          } finally {
+            sendingRef.current = false;
+          }
+        }
+        if (!current) {
+          setOutgoing(null);
+          setSent(null);
+          // FLF-529: câu đầu tiên hiện ngay (câu hướng dẫn ẩn), thẻ chọn nguồn chờ tới khi biết bản nháp không khoá
+          setPending(value);
+          setChecking(true);
+          // Đọc lại trạng thái gói ngay lúc gửi (người khác có thể vừa gửi Lead duyệt); không đọc được ⇒ để BE quyết
+          const locked = await getReviewPackage(projectId)
+            .then((r) => r.data?.status === "pending")
+            .catch(() => false)
+            .finally(() => alive.current && setChecking(false));
+          if (!alive.current) return;
+          setDraftLocked(locked);
+          if (locked) {
+            setPending(null);
+            setError(t("draftLocked"));
+          }
+          return;
+        }
         sendingRef.current = true;
         try {
-          const fresh = await refreshOpen();
-          if (!alive.current) return;
-          if (fresh === null) current = null;
-          else if (fresh) current = fresh;
+          await sendToCr(current, value);
         } finally {
           sendingRef.current = false;
         }
-      }
-      if (!current) {
-        setSent(null);
-        // Đọc lại trạng thái gói ngay lúc gửi (người khác có thể vừa gửi Lead duyệt); không đọc được ⇒ để BE quyết
-        const locked = await getReviewPackage(projectId)
-          .then((r) => r.data?.status === "pending")
-          .catch(() => false);
-        if (!alive.current) return;
-        setDraftLocked(locked);
-        if (locked) {
-          setError(t("draftLocked"));
-          return;
-        }
-        setPending(value);
-        return;
-      }
-      // FLF-400: lượt gửi trước vào CR chưa xong ⇒ bỏ qua, không gửi lần hai (`busy` là state, chậm một khung render)
-      if (sendingRef.current) return;
-      sendingRef.current = true;
-      try {
-        await sendToCr(current, value);
       } finally {
-        sendingRef.current = false;
+        if (alive.current) setOutgoing(null);
       }
     },
-    [detail, prefill, sendToCr, refreshOpen, projectId, t]
+    [detail, prefill, sendToCr, refreshOpen, projectId, t, focusFor]
   );
 
   /**
@@ -635,7 +645,8 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
     setPendingSeed(null);
     setPrefill(null);
     setRedraftFor(null);
-    setReplies([]);
+    setOutgoing(null);
+    setAnswering(null);
     setWithdrawAsk(null);
     setWithdrawSent(null);
     setSent(null);
@@ -660,7 +671,11 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
     error,
     redraftFor: focusFor,
     pickNonce,
-    replies,
+    /** FLF-529: cặp hỏi-đáp giữa chừng BE đã lưu theo CR. */
+    replies: (detail?.change_request.side_messages ?? []).map((m) => ({ question: m.question, reply: m.reply })),
+    outgoing,
+    answering,
+    checking,
     /** Placeholder ô chat theo bước đang ở. */
     draftLocked,
     inputHint: !detail
@@ -752,7 +767,8 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
     answer: (answers: string[]) =>
       void withCr(async (id) => {
         if (answersWithdraw(answers)) return setWithdrawAsk(answers);
-        const d = await call("answers", () => answerClarifications(projectId, id, answers));
+        setAnswering(answers);
+        const d = await call("answers", () => answerClarifications(projectId, id, answers)).finally(() => setAnswering(null));
         if (d?.change_request.withdraw_suggested) {
           setWithdrawSent(d);
           return setWithdrawAsk(answers);
