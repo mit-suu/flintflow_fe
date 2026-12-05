@@ -1,3 +1,4 @@
+import { slotOverlaps } from "@/lib/constants/content-slots";
 import { binOfSection, type SectionBinKey } from "@/lib/section-bins";
 import type { HeadingAlternative, HeadingMapEntry, MappingHeadingPatch, StructurePreview, TemplateProfile, TextSection } from "@/types/import";
 
@@ -30,6 +31,10 @@ export interface DocNode {
   /** Có chữ để Bỏ chữ / Giữ chữ (`text_sections`). */
   droppable: boolean;
   dropped: boolean;
+  /** Bỏ chữ ở mục không thuộc nhóm nào (giữ nguyên / ngoài phạm vi) ⇒ không có gì để soạn, chỉ còn tiêu đề. */
+  headingOnly: boolean;
+  /** Mục cùng in một phần dữ liệu với heading khác (mục FPT + phần nhỏ của chính nó) ⇒ nội dung xuất hiện hai lần. */
+  overlap: boolean;
   /** Mục chuẩn FlintFlow file không có: FlintFlow soạn sau Start. */
   added: boolean;
   /** Heading nhóm (chỉ bao mục con). */
@@ -50,7 +55,8 @@ type PreviewSection = StructurePreview["sections"][number];
 const stateOf = (section: PreviewSection | undefined, entry: HeadingMapEntry | undefined, own: boolean): DocRowState => {
   if (section?.status === "out_of_scope") return "oos";
   if (entry?.auto_confirmed || (own && section?.uncertain)) return "guess";
-  if (entry && entry.section_id === UNMAPPED && !entry.template_section) return "none";
+  // Người dùng đã tự chọn "Giữ nguyên như trong file" (`confirmed`) ⇒ không còn là mục cần phân loại
+  if (entry && entry.section_id === UNMAPPED && !entry.template_section && !entry.confirmed) return "none";
   return "ok";
 };
 
@@ -60,6 +66,8 @@ export const buildDocTree = (profile: TemplateProfile | null, preview: Structure
   const entryOf = new Map((profile?.heading_map ?? []).map((h) => [h.block_id, h]));
   const sectionOf = new Map(preview.sections.map((s) => [s.section_id, s]));
   const textOf = new Map(textSections.map((s) => [s.key, s]));
+  // Cặp trùng có sẵn trong mapping (dữ liệu cũ): cảnh báo cố định tại cả hai heading
+  const overlapIds = new Set(slotOverlaps((profile?.heading_map ?? []).map((h) => h.section_id)).flat());
   // Import cũ chưa có `headings`: cây phẳng theo bản đồ mục (heading đầu tiên của mỗi mục), không có số mục
   const headings =
     preview.headings ??
@@ -86,6 +94,8 @@ export const buildDocTree = (profile: TemplateProfile | null, preview: Structure
       empty: !group && section?.status === "missing",
       droppable: !!text,
       dropped: !!text?.dropped,
+      headingOnly: !!text?.dropped && (state === "oos" || !isRealKind(entry?.section_id ?? h.section_id)),
+      overlap: !group && !!entry && overlapIds.has(entry.section_id),
       added: false,
       group,
       present: !group && section?.status === "present",
@@ -109,6 +119,8 @@ export const buildDocTree = (profile: TemplateProfile | null, preview: Structure
       empty: true,
       droppable: false,
       dropped: false,
+      headingOnly: false,
+      overlap: false,
       added: true,
       group: false,
       present: false,
@@ -235,7 +247,8 @@ export const undoPatch = (moved: readonly DocNode[]): MappingHeadingPatch[] =>
 /** Đếm cho câu ở header: mục sẽ soạn = còn trống + đã bỏ chữ + mục thêm. */
 export const draftCounts = (nodes: readonly DocNode[]) => {
   const empty = nodes.filter((n) => n.empty && !n.added && n.state !== "oos").length;
-  const dropped = nodes.filter((n) => n.dropped && !n.empty).length;
+  // Bỏ chữ ở mục giữ nguyên / ngoài phạm vi chỉ còn tiêu đề, không có gì để soạn
+  const dropped = nodes.filter((n) => n.dropped && !n.empty && !n.headingOnly).length;
   const added = nodes.filter((n) => n.added).length;
   return { empty, dropped, added, total: empty + dropped + added };
 };
