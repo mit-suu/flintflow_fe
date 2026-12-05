@@ -50,11 +50,11 @@ const profile: TemplateProfile = {
     entry("r2", "slot:scope", { auto_confirmed: true, alternatives: [{ section_id: "slot:features", score: 0.6, matched_title: "Product functions overview" }] }),
     entry("r3", "slot:functional_requirements", { auto_confirmed: true, alternatives: [{ section_id: "slot:vision", score: 0.4, matched_title: "Purpose" }, { section_id: "slot:features", score: 0.7, matched_title: "Features" }] }),
     entry("r4", "slot:high_rules"),
-    entry("r5", "unmapped", { alternatives: [{ section_id: "slot:context", score: 0.5, matched_title: "Context" }] }),
+    entry("r5", "unmapped", { confirmed: false, alternatives: [{ section_id: "slot:context", score: 0.5, matched_title: "Context" }] }),
     entry("c3", "group:3"),
     entry("r6", "fixed:3.1.2"),
     entry("r6a", "fixed:3.1.1"),
-    entry("r7", "unmapped"),
+    entry("r7", "unmapped", { confirmed: false }),
     entry("c4", "group:4"),
     entry("r8", "fixed:4.2.2"),
     entry("r9", "fixed:4.2.4", { auto_confirmed: true, alternatives: [{ section_id: "slot:security", score: 0.8, matched_title: "Security" }] }),
@@ -133,6 +133,26 @@ describe("buildDocTree", () => {
     expect(flat.find((n) => n.key === "c1")).toBeTruthy();
   });
 
+  it("mục người dùng đã chọn Giữ nguyên như trong file (confirmed) ⇒ hết cần phân loại", () => {
+    const kept = buildDocTree({ ...profile, heading_map: profile.heading_map.map((e) => (e.block_id === "r5" ? { ...e, confirmed: true } : e)) }, preview, textSections);
+    expect(kept.find((n) => n.key === "r5")!.state).toBe("ok");
+    expect(byKey("r7").state).toBe("none");
+  });
+
+  it("bỏ chữ: mục có nhóm sẽ soạn mới, mục giữ nguyên chỉ còn tiêu đề", () => {
+    const dropped = buildDocTree(profile, preview, [...textSections, { key: "r5", title: "External Systems", level: 2, dropped: true }]);
+    expect(dropped.find((n) => n.key === "r2")).toMatchObject({ dropped: true, headingOnly: false });
+    expect(dropped.find((n) => n.key === "r5")).toMatchObject({ dropped: true, headingOnly: true });
+  });
+
+  it("cặp trùng có sẵn (mục FPT + phần nhỏ của chính nó) ⇒ cảnh báo ở cả hai heading", () => {
+    // Fixture: c1 nhận fixed:1, r1/r2/r4 nhận phần nhỏ của fixed:1
+    expect(["c1", "r1", "r2", "r4"].every((k) => byKey(k).overlap)).toBe(true);
+    expect(byKey("r3").overlap).toBe(false);
+    const clean = buildDocTree({ ...profile, heading_map: profile.heading_map.map((e) => (e.block_id === "c1" ? { ...e, section_id: "unmapped" } : e)) }, preview, textSections);
+    expect(clean.some((n) => n.overlap)).toBe(false);
+  });
+
   it("không có preview ⇒ rỗng", () => {
     expect(buildDocTree(profile, null)).toEqual([]);
   });
@@ -149,6 +169,9 @@ describe("cụm", () => {
 
   it("đếm câu header: còn trống + bỏ chữ + mục thêm", () => {
     expect(draftCounts(nodes)).toEqual({ empty: 1, dropped: 1, added: 2, total: 4 });
+    // Mục giữ nguyên bỏ chữ chỉ còn tiêu đề ⇒ không tính là mục sẽ soạn
+    const withHeadingOnly = buildDocTree(profile, preview, [...textSections, { key: "r5", title: "External Systems", level: 2, dropped: true }]);
+    expect(draftCounts(withHeadingOnly).dropped).toBe(1);
   });
 });
 
