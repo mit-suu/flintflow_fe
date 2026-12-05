@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { ApiClientError } from "@/lib/api/client";
-import { saveBlob } from "@/lib/api/files";
+import { startDownload } from "@/lib/background-downloads";
 import { getSpine } from "@/lib/api/spine";
 import { downloadVersion, releaseDocument } from "@/lib/api/versions";
 import { isReleaseVersion, projectCode, versionFileName, versionLineage, type DocVersion, type DownloadFormat, type DownloadVariant } from "@/types/doc-version";
@@ -38,6 +38,8 @@ interface VersionsPanelProps {
    * dịch đúng snapshot baseline của nó). Bỏ trống (Viewer) ⇒ chỉ báo số mục.
    */
   onTranslate?: (locale: DocumentLanguage, version: string) => void;
+  /** Lượt tải đã giao cho thẻ tải ngầm ở góc màn hình ⇒ nơi chứa (menu version) đóng lại, không bắt người dùng ngồi chờ. */
+  onDownloadStarted?: () => void;
 }
 
 /**
@@ -56,13 +58,11 @@ export default function VersionsPanel({
   readOnly = false,
   documentLanguage = null,
   onTranslate,
+  onDownloadStarted,
 }: VersionsPanelProps) {
   const t = useTranslations("mode1.versions");
   const tLanguage = useTranslations("common.documentLanguage");
   const otherLanguage: DocumentLanguage | null = documentLanguage ? (documentLanguage === "vi" ? "en" : "vi") : null;
-  /** 409 `TRANSLATION_INCOMPLETE` của lần tải theo ngôn ngữ khác (FLF-334 B). */
-  // `count: null` ⇒ BE không gửi số ⇒ câu chung (`message`), không bao giờ "0"
-  const [incomplete, setIncomplete] = useState<{ count: number | null; message: string; locale: DocumentLanguage; version: string } | null>(null);
   const L = useMode1Labels();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -74,37 +74,42 @@ export default function VersionsPanel({
   const releaseBlockedReason =
     redOpen === null ? t("checkingFlags") : redOpen > 0 ? t("redFlagsOpen", { count: redOpen }) : !latest ? t("noDocument") : null;
 
-  const download = async (version: string, variant: DownloadVariant, format: DownloadFormat = "docx", lang?: DocumentLanguage) => {
-    setBusy(`download:${version}:${variant}:${format}${lang ? `:${lang}` : ""}`);
-    setError(null);
-    setIncomplete(null);
-    try {
-      const current = versions.find((item) => item.version === version);
-      const { blob, filename } = await downloadVersion(projectId, version, variant, format, lang);
-      // Tên dự phòng khi BE không gửi `Content-Disposition` — cùng quy tắc FLF-334 với BE
-      const fallback = versionFileName({
-        name: projectName ?? "SRS",
-        ...versionLineage(versions, version),
-        // FLF-466: tên có mã dự án, bản nháp mang số phụ của chính nó
-        base: version,
-        numbered: true,
-        code: current?.project_code ?? propProjectCode ?? projectCode(projectId),
-        tracked: variant === "tracked",
-        original: variant === "original",
-        ext: format,
-        language: lang ?? null,
-      });
-      saveBlob(blob, filename ?? fallback);
-    } catch (err) {
-      if (lang && err instanceof ApiClientError && err.code === "TRANSLATION_INCOMPLETE") {
-        const missing = err.meta?.missing;
-        setIncomplete({ count: typeof missing === "number" ? missing : null, message: L.errorText(err, t("downloadFailed")), locale: lang, version });
-        return;
-      }
-      setError(L.errorText(err, t("downloadFailed")));
-    } finally {
-      setBusy(null);
-    }
+  /**
+   * Tải chạy ngầm: giao cho thẻ ở góc màn hình (đang tạo / xong / lỗi) rồi đóng menu ngay. Lỗi hiện trên thẻ; tải theo ngôn ngữ
+   * khác mà còn mục chưa dịch (409 `TRANSLATION_INCOMPLETE`, FLF-334 B) ⇒ thẻ có nút "Dịch nốt" mở hộp dịch đúng version đó.
+   */
+  const download = (version: string, variant: DownloadVariant, format: DownloadFormat = "docx", lang?: DocumentLanguage) => {
+    const current = versions.find((item) => item.version === version);
+    // Tên dự phòng khi BE không gửi `Content-Disposition` — cùng quy tắc FLF-334 với BE; cũng là tên hiện trên thẻ lúc đang tạo
+    const fallback = versionFileName({
+      name: projectName ?? "SRS",
+      ...versionLineage(versions, version),
+      // FLF-466: tên có mã dự án, bản nháp mang số phụ của chính nó
+      base: version,
+      numbered: true,
+      code: current?.project_code ?? propProjectCode ?? projectCode(projectId),
+      tracked: variant === "tracked",
+      original: variant === "original",
+      ext: format,
+      language: lang ?? null,
+    });
+    startDownload({
+      name: fallback,
+      run: () => downloadVersion(projectId, version, variant, format, lang),
+      describeError: (err) => {
+        if (lang && err instanceof ApiClientError && err.code === "TRANSLATION_INCOMPLETE") {
+          // `missing` vắng ⇒ câu chung của BE, không bao giờ "0"
+          const missing = err.meta?.missing;
+          const message =
+            typeof missing === "number" ? t("translationIncomplete", { count: missing, language: tLanguage(lang) }) : L.errorText(err, t("downloadFailed"));
+          return onTranslate
+            ? { message, action: { label: t("translateRest"), run: () => onTranslate(lang, version) } }
+            : { message: `${message} ${t("translateAskEditor")}` };
+        }
+        return { message: L.errorText(err, t("downloadFailed")) };
+      },
+    });
+    onDownloadStarted?.();
   };
 
   const release = async () => {
@@ -184,30 +189,6 @@ export default function VersionsPanel({
             {error}
           </div>
         )}
-        {incomplete && (
-          <div role="alert" className="bg-accent-gold-soft rounded-control p-3 text-body text-accent-gold-text leading-relaxed flex flex-col items-start gap-1.5">
-            <span>
-              {incomplete.count === null
-                ? incomplete.message
-                : t("translationIncomplete", { count: incomplete.count, language: tLanguage(incomplete.locale) })}
-            </span>
-            {onTranslate ? (
-              <button
-                type="button"
-                onClick={() => {
-                  // Hộp dịch mở ⇒ cảnh báo cũ không còn đúng sau khi dịch; lần tải sau tự báo lại nếu vẫn thiếu
-                  setIncomplete(null);
-                  onTranslate(incomplete.locale, incomplete.version);
-                }}
-                className="font-bold hover:underline cursor-pointer"
-              >
-                {t("translateRest")}
-              </button>
-            ) : (
-              <span>{t("translateAskEditor")}</span>
-            )}
-          </div>
-        )}
         <ul className="flex flex-col gap-2">
           {versions.map((v, index) => {
             const release = isReleaseVersion(v.version);
@@ -251,13 +232,11 @@ export default function VersionsPanel({
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
-                    onClick={() => void download(v.version, "auto")}
+                    onClick={() => download(v.version, "auto")}
                     disabled={busy !== null}
                     className="px-2.5 py-1 rounded-control bg-surface-container-high text-body font-bold text-on-surface hover:bg-surface-container-highest disabled:opacity-50"
                   >
-                    {busy === `download:${v.version}:auto:docx`
-                      ? t("downloading")
-                      : release
+                    {release
                         ? t("downloadClean")
                         : v.kind === "imported"
                           ? v.has_original_file
@@ -268,34 +247,34 @@ export default function VersionsPanel({
                   {/* FLF-316: cùng file ở trên, chuyển sang PDF ở BE — bố cục y hệt bản Word */}
                   <button
                     type="button"
-                    onClick={() => void download(v.version, "auto", "pdf")}
+                    onClick={() => download(v.version, "auto", "pdf")}
                     disabled={busy !== null}
                     title={t("downloadPdfTitle")}
                     className="px-2.5 py-1 rounded-control bg-surface-container-high text-body font-semibold text-on-surface-variant hover:bg-surface-container-highest disabled:opacity-50"
                   >
-                    {busy === `download:${v.version}:auto:pdf` ? t("creatingPdf") : t("downloadPdf")}
+                    {t("downloadPdf")}
                   </button>
                   {/* FLF-334 B: bản đã chốt (có baseline) của dự án chuyển từ mode 2 — dựng lại bằng ngôn ngữ còn lại */}
                   {otherLanguage && v.other_language_available && (
                     <button
                       type="button"
-                      onClick={() => void download(v.version, "auto", "docx", otherLanguage)}
+                      onClick={() => download(v.version, "auto", "docx", otherLanguage)}
                       disabled={busy !== null}
                       title={t("downloadInLanguageTitle", { language: tLanguage(otherLanguage) })}
                       className="px-2.5 py-1 rounded-control bg-surface-container-high text-body font-semibold text-on-surface-variant hover:bg-surface-container-highest disabled:opacity-50"
                     >
-                      {busy === `download:${v.version}:auto:docx:${otherLanguage}` ? t("downloading") : t("downloadInLanguage", { language: tLanguage(otherLanguage) })}
+                      {t("downloadInLanguage", { language: tLanguage(otherLanguage) })}
                     </button>
                   )}
                   {v.has_original_file && (
                     <button
                       type="button"
-                      onClick={() => void download(v.version, "original")}
+                      onClick={() => download(v.version, "original")}
                       disabled={busy !== null}
                       title={t("originalFileTitle")}
                       className="px-2.5 py-1 rounded-control bg-surface-container-high text-body font-semibold text-on-surface-variant hover:bg-surface-container-highest disabled:opacity-50"
                     >
-                      {busy === `download:${v.version}:original:docx` ? t("downloading") : t("downloadOriginalFile")}
+                      {t("downloadOriginalFile")}
                     </button>
                   )}
                   {/* BPMN 3.14 (mode 1 v3): bản có đánh dấu của CR — Track Changes + comment, tác giả là mã CR */}
@@ -307,7 +286,7 @@ export default function VersionsPanel({
                   {v.has_tracked_file && (
                     <button
                       type="button"
-                      onClick={() => void download(v.version, "tracked")}
+                      onClick={() => download(v.version, "tracked")}
                       disabled={busy !== null}
                       title={
                         v.cr_ids.length === 0
@@ -318,7 +297,7 @@ export default function VersionsPanel({
                       }
                       className="px-2.5 py-1 rounded-control bg-primary-soft text-body font-bold text-primary-hover hover:bg-primary-fixed disabled:opacity-50"
                     >
-                      {busy === `download:${v.version}:tracked:docx` ? t("downloading") : t("downloadTracked")}
+                      {t("downloadTracked")}
                     </button>
                   )}
                 </div>

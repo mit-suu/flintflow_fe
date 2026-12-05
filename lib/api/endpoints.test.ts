@@ -680,7 +680,8 @@ describe("lib/api wrappers", () => {
     expect(parse("attachment; filename*=UTF-8''bad%E0%A4%A.docx")).toBe("bad%E0%A4%A.docx");
   });
 
-  it("saveBlob gắn link tải tạm vào DOM, click, gỡ ra và thu hồi object URL", () => {
+  it("saveBlob gắn link tải tạm vào DOM, click, gỡ ra và thu hồi object URL sau một nhịp", () => {
+    vi.useFakeTimers();
     const createObjectURL = vi.fn(() => "blob:mock");
     const revokeObjectURL = vi.fn();
     vi.stubGlobal("URL", { ...URL, createObjectURL, revokeObjectURL });
@@ -693,8 +694,12 @@ describe("lib/api wrappers", () => {
 
     expect(seen).toEqual([{ connected: true, download: "SRS_v1.0.docx", href: "blob:mock" }]);
     expect(document.querySelector("a[download]")).toBeNull();
+    // Vài bản Firefox/Safari còn đọc link sau `click()` ⇒ chưa thu hồi ngay, thu hồi ở nhịp kế
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    vi.runAllTimers();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:mock");
     click.mockRestore();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 });

@@ -88,3 +88,29 @@ export const showFlagInDocument = (flag: { target_id?: string | null; section_id
   else first.scrollIntoView({ behavior: "smooth", block: "center" });
   return related.length;
 };
+
+/**
+ * Cuộn tới hình trong một mục (khối ảnh gắn `data-doc-figure`, chú thích ở `data-caption`) và nháy viền nó. Chú thích khớp ⇒ đúng
+ * các hình đó; mục có hình nhưng không khớp chú thích ⇒ mọi hình trong mục; mục không có hình ⇒ cuộn tới mục như `showSectionInDocument`.
+ */
+export const showFigureInDocument = (sectionId: string, captions: readonly string[]): void => {
+  clearFlagFocus();
+  const section = sectionEl(sectionId);
+  if (!section) return;
+  const figures = Array.from(section.querySelectorAll<HTMLElement>("[data-doc-figure]"));
+  const wanted = new Set(captions.map((c) => c.trim()).filter(Boolean));
+  const matched = figures.filter((el) => wanted.has((el.dataset.caption ?? "").trim()));
+  const targets = matched.length > 0 ? matched : figures;
+  if (targets.length === 0) {
+    scrollToSection(section);
+    return;
+  }
+  for (const el of targets) {
+    el.classList.add(...FLAG_FOCUS_CLASSES);
+    flagFocused.push(el);
+  }
+  for (const el of document.querySelectorAll(".ff-flag-flash")) el.classList.remove("ff-flag-flash");
+  void targets[0].offsetWidth;
+  targets[0].classList.add("ff-flag-flash");
+  targets[0].scrollIntoView?.({ behavior: "smooth", block: "center" });
+};

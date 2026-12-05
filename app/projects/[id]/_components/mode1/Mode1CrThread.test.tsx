@@ -9,7 +9,7 @@ import * as mode1State from "@/mocks/mode1/state";
 import { importToGapReview } from "@/mocks/mode1/flows";
 import { useCrChat } from "../../hooks/mode1/useCrChat";
 import Mode1CrThread, { CrAskPanel } from "./Mode1CrThread";
-import { CrDocumentViewContext } from "./cr-document-view-context";
+import { CrDocumentFigureContext, CrDocumentViewContext } from "./cr-document-view-context";
 
 /** Mode 1 v3 phase 8 — change request chạy trong khung chat: mở CR, làm rõ, phần liên quan, đề xuất, gửi Lead. */
 const P = MODE1_PROJECT_ID;
@@ -483,7 +483,7 @@ describe("Mode1CrThread - bước đề xuất gom một danh sách (FLF-375)", 
     expect(within(proposals).getAllByText("Đã đồng ý")).toHaveLength(1);
   });
 
-  it("FLF-495: có pane tài liệu ⇒ bấm vào dòng là tài liệu nhảy tới đúng vị trí, không có nút xem riêng; không có pane ⇒ bấm dòng mở chi tiết", async () => {
+  it("FLF-495: có pane tài liệu ⇒ bấm vào dòng là tài liệu nhảy tới đúng vị trí, nút Xem trên tài liệu mở khung; không có pane ⇒ bấm dòng mở chi tiết", async () => {
     await proposalsOf(2);
     const view = vi.fn();
     const first = renderWithIntl(
@@ -496,9 +496,9 @@ describe("Mode1CrThread - bước đề xuất gom một danh sách (FLF-375)", 
     expect(rows).toHaveLength(2);
     fireEvent.click(rows[1]);
     expect(view).toHaveBeenLastCalledWith("L101");
-    // Không còn nút "Xem trên tài liệu" / "Xem các thay đổi trên tài liệu" riêng
-    expect(within(proposals).queryByRole("button", { name: "Xem trên tài liệu" })).not.toBeInTheDocument();
-    expect(within(proposals).queryByRole("button", { name: /Xem các thay đổi trên tài liệu/ })).not.toBeInTheDocument();
+    // Nút "Xem trên tài liệu" đầu danh sách: mở khung xem trên tài liệu, không nhắm chỗ nào
+    fireEvent.click(within(proposals).getByRole("button", { name: "Xem trên tài liệu" }));
+    expect(view).toHaveBeenLastCalledWith(null);
     // Bấm xem không đổi trạng thái đề xuất (chỉ đọc)
     expect(within(proposals).getByRole("button", { name: "Đồng ý tất cả (2)" })).toBeInTheDocument();
     first.unmount();
@@ -547,6 +547,41 @@ describe("Mode1CrThread - bước đề xuất gom một danh sách (FLF-375)", 
     await waitFor(() => expect(S().crs.get("CR-001")!.locations.map((l) => l.conclusion)).toEqual(["edit", "not_related"]));
   });
 
+  it("chỗ AI giữ nguyên gấp thành một dòng; hình gốc giữ nguyên: nhãn ngắn Xét lại, tên ghi chú thích hình, bấm tên ⇒ tài liệu cuộn tới hình", async () => {
+    const d = await proposalsOf(3);
+    d.locations[1] = { ...d.locations[1], conclusion: "not_related", proposal: null, reason: "Không liên quan tới thời hạn" };
+    d.locations[2] = {
+      ...d.locations[2],
+      path: "custom_sections[id=CS04].content",
+      section_id: "custom:CS04",
+      found_by: ["diagram"],
+      conclusion: "not_related",
+      proposal: null,
+    };
+    // Mock BE dựng `current_text` từ phần tử Spine theo path ⇒ thêm mục riêng giữ hình gốc (khối ảnh có `diagram` + chú thích)
+    S().elements.push({
+      ...S().elements[0],
+      path: "custom_sections[id=CS04].content",
+      value: { blocks: [{ kind: "image", image_ref: "img-1", diagram: { kind: "context", caption: "Figure 2: Context diagram" } }] },
+    });
+    const showFigure = vi.fn();
+    renderWithIntl(
+      <CrDocumentViewContext.Provider value={vi.fn()}>
+        <CrDocumentFigureContext.Provider value={showFigure}>
+          <Harness />
+        </CrDocumentFigureContext.Provider>
+      </CrDocumentViewContext.Provider>,
+    );
+    const kept = (await screen.findByLabelText("2 chỗ giữ nguyên")).closest("details")!;
+    expect(kept).not.toHaveAttribute("open");
+    const recheck = within(kept).getByRole("button", { name: "Xét lại - thay bằng sơ đồ vẽ lại nếu hình đã lệch" });
+    expect(recheck).toHaveTextContent(/^Xét lại$/);
+    const figureName = within(kept).getAllByRole("button").find((b) => b.textContent === "Hình gốc - Sơ đồ ngữ cảnh · Figure 2: Context diagram");
+    expect(figureName).toBeDefined();
+    fireEvent.click(figureName!);
+    expect(showFigure).toHaveBeenCalledWith("custom:CS04", ["Figure 2: Context diagram"]);
+  });
+
   it("Bỏ ngay trên dòng ⇒ chỉ phần đó thành không liên quan", async () => {
     await proposalsOf(3);
     renderWithIntl(<Harness />);
@@ -556,8 +591,10 @@ describe("Mode1CrThread - bước đề xuất gom một danh sách (FLF-375)", 
     expect(S().crs.get("CR-001")!.locations.map((l) => l.conclusion)).toEqual(["edit", "edit", "edit"]);
     fireEvent.click(await screen.findByRole("button", { name: "Bỏ đề xuất" }));
     await waitFor(() => expect(S().crs.get("CR-001")!.locations.map((l) => l.conclusion)).toEqual(["edit", "not_related", "edit"]));
-    // phần vừa bỏ chuyển xuống nhóm "Bạn đã bỏ" (tài liệu giữ nguyên chỗ đó)
-    expect(within(await screen.findByLabelText("Bạn đã bỏ")).getByText("Tài liệu giữ nguyên chỗ này.")).toBeInTheDocument();
+    // phần vừa bỏ chuyển xuống nhóm gấp "1 đề xuất bạn đã bỏ" (tài liệu giữ nguyên chỗ đó)
+    const droppedGroup = (await screen.findByLabelText("1 đề xuất bạn đã bỏ")).closest("details")!;
+    expect(droppedGroup).not.toHaveAttribute("open");
+    expect(within(droppedGroup).getByText("Tài liệu giữ nguyên chỗ này.")).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Đồng ý tất cả (2)" })).toBeInTheDocument();
   });
 });

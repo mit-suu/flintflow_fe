@@ -191,16 +191,20 @@ export default function DocTreePanel({ nodes, playKey, readOnly = false, busy = 
     [scan.reduceMotion]
   );
 
-  // Rê / focus / ghim nhóm ⇒ trang cuộn tới dòng đầu của nhóm nếu đang khuất
-  useEffect(() => {
-    const paper = paperRef.current;
-    if (raw || !activeBin || !paper) return;
-    const first = shown.find((n) => n.bin === activeBin);
-    const el = first ? rowRefs.current.get(first.key) : undefined;
-    if (!el) return;
-    // "nearest": chỉ cuộn khi dòng đang khuất
-    el.scrollIntoView?.({ block: "nearest", behavior: scan.reduceMotion ? "auto" : "smooth" });
-  }, [activeBin, raw, shown, scan.reduceMotion]);
+  // Focus bằng bàn phím / ghim nhóm ⇒ trang cuộn tới dòng đầu của nhóm nếu đang khuất. Rê chuột KHÔNG cuộn: cột phải dính khi cuộn,
+  // nhóm trôi qua dưới con trỏ cũng bắn mouseenter ⇒ trang tự giật lên, rồi lại trúng nhóm khác. Đợi hai khung hình để cây lọc theo
+  // nhóm ghim vẽ xong.
+  const scrollToBin = useCallback(
+    (bin: SectionBinKey) =>
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const first = nodes.find((n) => n.bin === bin && rowRefs.current.has(n.key));
+          // "nearest": chỉ cuộn khi dòng đang khuất
+          if (first) rowRefs.current.get(first.key)?.scrollIntoView?.({ block: "nearest", behavior: scan.reduceMotion ? "auto" : "smooth" });
+        })
+      ),
+    [nodes, scan.reduceMotion]
+  );
 
   // ─── Ghi ───────────────────────────────────────────────────────
   const byKey = useMemo(() => new Map(nodes.map((n) => [n.key, n])), [nodes]);
@@ -533,8 +537,16 @@ export default function DocTreePanel({ nodes, playKey, readOnly = false, busy = 
         activeBin={activeBin}
         pinnedBin={pinnedBin}
         hintBin={hintBin}
-        onFocusBin={(b) => !raw && setFocusBin(b)}
-        onPinBin={(b) => !raw && setPinnedBin((p) => (p === b ? null : b))}
+        onFocusBin={(b, scroll) => {
+          if (raw) return;
+          setFocusBin(b);
+          if (b && scroll) scrollToBin(b);
+        }}
+        onPinBin={(b) => {
+          if (raw) return;
+          if (pinnedBin !== b) scrollToBin(b);
+          setPinnedBin((p) => (p === b ? null : b));
+        }}
         chipRef={(bin, el) => {
           if (el) chipRefs.current.set(bin, el);
           else chipRefs.current.delete(bin);

@@ -18,3 +18,13 @@ export type HoverOnDocument = (locationId: string | null) => void;
 export const CrDocumentHoverContext = createContext<HoverOnDocument | null>(null);
 
 export const useHoverOnDocument = (): HoverOnDocument | null => useContext(CrDocumentHoverContext);
+
+/**
+ * Hình gốc AI giữ nguyên (không có đề xuất để tô) ⇒ bấm tên hình trong khung chat cuộn tài liệu thường tới đúng hình đó.
+ * `captions` = chú thích các hình của vị trí; không khớp hình nào thì cuộn tới mục chứa nó.
+ */
+export type ShowFigureOnDocument = (sectionId: string, captions: readonly string[]) => void;
+
+export const CrDocumentFigureContext = createContext<ShowFigureOnDocument | null>(null);
+
+export const useShowFigureOnDocument = (): ShowFigureOnDocument | null => useContext(CrDocumentFigureContext);

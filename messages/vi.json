@@ -2253,12 +2253,10 @@
       "redCount": "Số cờ đỏ sẽ in vào mục Record of Changes",
       "redOpenCount": "Cờ đỏ đang mở",
       "downloadFailed": "Tải file thất bại",
-      "downloading": "Đang tải…",
       "downloadDraft": "Tải bản nháp ({extension})",
       "downloadBaseline": "Tải bản baseline ({extension})",
       "downloadBaselineVersion": "Tải bản baseline {version} ({extension})",
       "format": "Định dạng",
-      "creatingPdf": "Đang tạo PDF…",
       "untitled": "Dự án",
       "noWorkingDraft": "Dự án chưa có nội dung nào để xuất ra tài liệu.",
       "emptySource": "Dự án chưa có nội dung nào để xuất ở nguồn này.",
@@ -4515,6 +4513,7 @@
           "remove": "Bỏ",
           "comment": "Ghi chú"
         },
+        "viewAllOnDocument": "Xem trên tài liệu",
         "clickHint": "Bấm tên từng chỗ để xem bên tài liệu."
       },
       "requester": {
@@ -4585,13 +4584,14 @@
       },
       "dropped": {
         "recheckDiagram": "Xét lại - thay bằng sơ đồ vẽ lại nếu hình đã lệch",
+        "recheck": "Xét lại",
+        "unchangedSummary": "{count} chỗ giữ nguyên",
+        "userDroppedSummary": "{count} đề xuất bạn đã bỏ",
         "bringBack": "Đưa lại",
         "noReason": "không ghi lý do",
         "intro": "Mình cũng xem mấy chỗ dưới đây nhưng không đổi:",
         "aria": "Chỗ không đổi",
         "askChange": "Vẫn muốn sửa",
-        "unchangedTitle": "Giữ nguyên",
-        "userDroppedTitle": "Bạn đã bỏ",
         "keptNote": "Tài liệu giữ nguyên chỗ này."
       },
       "errorClose": "Đóng thông báo lỗi",
@@ -4723,6 +4723,7 @@
     },
     "crDocView": {
       "title": "{crId} · {sections, plural, other {# mục}} · {count, plural, =0 {chưa có thay đổi} other {# thay đổi}}",
+      "chatOnly": "còn {count} việc quyết ở khung chat",
       "titleProposals": "{crId} · {count, plural, =0 {chưa có đề xuất} other {# đề xuất}}",
       "loading": "Đang dựng các thay đổi...",
       "prev": "Trước",
@@ -5767,7 +5768,6 @@
         "build_failed": "Chưa dựng được bản Track Changes cho bản này."
       },
       "downloadPdf": "Tải PDF",
-      "creatingPdf": "Đang tạo PDF…",
       "downloadPdfTitle": "Chính bản Word này chuyển sang PDF",
       "downloadInLanguage": "Tải bản {language}",
       "downloadInLanguageTitle": "Dựng lại bản này bằng {language} (Word)",
@@ -6255,5 +6255,15 @@
         "loading": "Đang mở màn đổi mẫu"
       }
     }
+  },
+  "downloads": {
+    "aria": "Tải file",
+    "preparing": "Đang tạo file…",
+    "done": "Đã hoàn tất",
+    "notStarted": "Chưa thấy tải xuống?",
+    "clickHere": "Bấm vào đây",
+    "failed": "Chưa tải được file. Thử lại sau.",
+    "retry": "Thử lại",
+    "close": "Đóng"
   }
 }

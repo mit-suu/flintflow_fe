@@ -32,7 +32,8 @@ interface UnderstandColumnProps {
   pinnedBin: SectionBinKey | null;
   /** Nhóm của dòng đang rê bên trái. */
   hintBin: SectionBinKey | null;
-  onFocusBin: (bin: SectionBinKey | null) => void;
+  /** `scroll`: focus bàn phím ⇒ cuộn trang tới nhóm; rê chuột chỉ làm sáng, không cuộn. */
+  onFocusBin: (bin: SectionBinKey | null, scroll?: boolean) => void;
   onPinBin: (bin: SectionBinKey) => void;
   chipRef: (bin: SectionBinKey, el: HTMLElement | null) => void;
   /** Đang kéo: `null` = không kéo; `kinds = false` ⇒ nhóm chỉ sáng lên, không mở loại con. */
@@ -44,8 +45,8 @@ interface UnderstandColumnProps {
 }
 
 /**
- * Cột phải "What FlintFlow understands": các nhóm nội dung FlintFlow nắm, số mục, vạch đầy dần; cả cột dính khi cuộn. Rê / focus nhóm
- * ⇒ trang trái cuộn tới mục của nhóm; bấm ⇒ ghim lọc. Lúc kéo, mỗi nhóm là chỗ thả (rê vào mở bảng loại con), thêm hai ô Ngoài phạm
+ * Cột phải "What FlintFlow understands": các nhóm nội dung FlintFlow nắm, số mục, vạch đầy dần; cả cột dính khi cuộn. Rê nhóm ⇒
+ * làm sáng mục của nhóm; focus bàn phím ⇒ trang trái cuộn tới mục của nhóm; bấm ⇒ ghim lọc. Lúc kéo, mỗi nhóm là chỗ thả (rê vào mở bảng loại con), thêm hai ô Ngoài phạm
  * vi và Giữ nguyên không đọc.
  */
 export default function UnderstandColumn({ totals, countIn, playing, reduceMotion, onSkip, onReplay, activeBin, pinnedBin, hintBin, onFocusBin, onPinBin, chipRef, drag, over, kindsOf, onDragOver, onDrop }: UnderstandColumnProps) {
@@ -68,7 +69,9 @@ export default function UnderstandColumn({ totals, countIn, playing, reduceMotio
   });
 
   return (
-    <section aria-label={t("storeLabel")} className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-4 lg:self-start">
+    // Cột dính cao hơn khung nhìn thì phần cuối bị khuất mãi (dính theo mép trên): giới hạn cao = khung cuộn của trang (100dvh trừ
+    // header 58px và lề trên / dưới 16px) rồi cho cột tự cuộn bên trong.
+    <section aria-label={t("storeLabel")} className="ff-scroll flex min-w-0 flex-col gap-2 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-90px)] lg:self-start lg:overflow-y-auto">
       <div className="flex min-h-6 items-center justify-between gap-2">
         <h3 className="text-body font-bold text-on-surface-medium">{t("storeLabel")}</h3>
         {playing ? (
@@ -107,7 +110,7 @@ export default function UnderstandColumn({ totals, countIn, playing, reduceMotio
                 disabled={empty && !drag}
                 onMouseEnter={() => onFocusBin(b.key)}
                 onMouseLeave={() => onFocusBin(null)}
-                onFocus={() => onFocusBin(b.key)}
+                onFocus={(e) => onFocusBin(b.key, e.currentTarget.matches(":focus-visible"))}
                 onBlur={() => onFocusBin(null)}
                 onClick={() => !drag && onPinBin(b.key)}
                 className={`flex min-h-[52px] w-full cursor-pointer items-center gap-3 rounded-control px-2.5 py-2 text-left transition-[background-color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default ${

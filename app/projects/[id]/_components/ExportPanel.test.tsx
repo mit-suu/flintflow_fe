@@ -4,6 +4,8 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderWithIntl } from "@/test/intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ExportPanel from "./ExportPanel";
+import BackgroundDownloads from "@/components/layout/BackgroundDownloads";
+import { resetDownloadsForTest } from "@/lib/background-downloads";
 import * as exportApi from "@/lib/api/export";
 import * as translationsApi from "@/lib/api/translations";
 import { ApiClientError } from "@/lib/api/client";
@@ -38,6 +40,12 @@ const fixture: RenderedDocument = {
     waived: [],
   },
 };
+
+// Lượt tải chạy ngầm: lỗi / tiến độ hiện ở thẻ góc màn hình (gắn ở layout gốc) ⇒ test vẽ kèm thẻ đó
+beforeEach(() => {
+  resetDownloadsForTest();
+  renderWithIntl(<BackgroundDownloads />);
+});
 
 describe("ExportPanel", () => {
   const getDocument = vi.mocked(exportApi.getDocument);
@@ -255,16 +263,20 @@ describe("ExportPanel - chọn định dạng Word / PDF (FLF-316)", () => {
     expect(screen.queryByText(/PDF_EXPORT_UNAVAILABLE/)).not.toBeInTheDocument();
   });
 
-  it("đổi định dạng xoá lỗi tải của lượt trước", async () => {
-    downloadPdfExport.mockRejectedValue(new ApiClientError(503, "PDF_EXPORT_UNAVAILABLE", "Chưa xuất được PDF lúc này."));
+  it("tải chạy ngầm: bấm tải là đóng hộp, lỗi nằm ở thẻ góc kèm Thử lại tải đúng file đó", async () => {
+    downloadPdfExport.mockRejectedValueOnce(new ApiClientError(503, "PDF_EXPORT_UNAVAILABLE", "Chưa xuất được PDF lúc này."));
+    const onClose = vi.fn();
 
-    renderWithIntl(<ExportPanel projectId="p1" onClose={vi.fn()} />);
+    renderWithIntl(<ExportPanel projectId="p1" onClose={onClose} />);
     fireEvent.click(await screen.findByRole("radio", { name: /PDF/ }));
     fireEvent.click(screen.getByRole("button", { name: "Tải bản nháp (.pdf)" }));
-    expect(await screen.findByText(/Chưa xuất được PDF lúc này/)).toBeInTheDocument();
+    expect(onClose).toHaveBeenCalled();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/Chưa xuất được PDF lúc này/);
 
-    fireEvent.click(screen.getByRole("radio", { name: /Word/ }));
-    expect(screen.queryByText(/Chưa xuất được PDF lúc này/)).not.toBeInTheDocument();
+    fireEvent.click(within(alert).getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(downloadPdfExport).toHaveBeenCalledTimes(2));
+    expect(downloadPdfExport).toHaveBeenLastCalledWith("p1", "draft", undefined, undefined);
   });
 });
 
