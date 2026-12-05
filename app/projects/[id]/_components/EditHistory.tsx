@@ -6,6 +6,7 @@ import type { Locale } from "@/lib/i18n";
 import type { Change } from "@/types/spine";
 import { describeChange } from "./describe-change";
 import { workspaceStepLabel } from "./phase-labels";
+import { SourceCommentLine } from "./comment-trace";
 
 interface EditHistoryProps {
   history: Change[];
@@ -38,6 +39,8 @@ export default function EditHistory({ history, loading, onLoad }: EditHistoryPro
           <span className="text-caption text-on-surface-subtle">
             {timeOf(change.at, locale)} · {change.step_id ? t("byStep", { label: workspaceStepLabel(change.step_id, locale) }) : t("byCommand")}
           </span>
+          {/* Truy nguồn: lượt thay đổi này đã sửa một comment */}
+          {change.source_comment && <SourceCommentLine source={change.source_comment} />}
         </li>
       ))}
     </ul>

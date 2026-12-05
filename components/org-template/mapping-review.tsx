@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import FilterSelect from "@/components/ui/FilterSelect";
 import Badge from "@/components/ui/Badge";
 import { CONTENT_SLOTS } from "@/lib/constants/content-slots";
 import { FPT_SECTIONS, sectionLabel } from "@/lib/constants/fpt-sections";
@@ -80,26 +81,23 @@ export default function MappingReview({ headings, sectionOptions, onChange, disa
             return (
               <li key={h.index} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-control bg-surface-container-low px-3 py-2">
                 <div className="flex-1 min-w-[200px] flex flex-wrap items-center gap-2">
-                  <label htmlFor={selectId} className="text-body font-semibold text-on-surface break-words">
+                  <span id={selectId} className="text-body font-semibold text-on-surface break-words">
                     {h.heading_text}
-                  </label>
+                  </span>
                   {h.needs_review && !h.reviewed && <Badge tone="warning">{t("needsReview")}</Badge>}
                 </div>
-                <select
-                  id={selectId}
-                  aria-label={h.heading_text}
-                  value={h.section_id}
+                <FilterSelect
+                  label={h.heading_text}
+                  labelMode="value"
+                  fullWidth
+                  align="start"
+                  portal
+                  className="w-full sm:w-[280px]"
                   disabled={disabled}
-                  onChange={(e) => onChange(h.index, e.target.value)}
-                  className="h-9 w-full sm:w-[280px] rounded-control bg-surface-container-lowest px-2 text-body text-on-surface outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50"
-                >
-                  {!known && <option value={h.section_id}>{sectionLabel(h.section_id)}</option>}
-                  {sectionOptions.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
+                  value={h.section_id}
+                  options={[...(!known ? [{ value: h.section_id, label: sectionLabel(h.section_id) }] : []), ...sectionOptions.map((o) => ({ value: o.id, label: o.label }))]}
+                  onChange={(v) => onChange(h.index, v)}
+                />
               </li>
             );
           })}

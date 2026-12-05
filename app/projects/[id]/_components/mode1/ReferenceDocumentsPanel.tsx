@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import FilterSelect from "@/components/ui/FilterSelect";
 import { estimateActionCost } from "@/lib/api/chat";
 import { setProjectDocumentKind, summarizeProjectDocuments } from "@/lib/api/documents";
 import { estimateExtraction, extractRequirements, getExtraction } from "@/lib/api/extraction";
@@ -170,16 +171,19 @@ export default function ReferenceDocumentsPanel({ projectId, docs, onRemove, onC
                 {d.originalName}
               </span>
               {canExtract && (
-                <select
-                  aria-label={t("kind.aria", { name: d.originalName })}
-                  value={kinds[d._id] ?? d.kind ?? "reference"}
+                <FilterSelect<ProjectDocumentKind>
+                  label={t("kind.aria", { name: d.originalName })}
+                  labelMode="value"
+                  align="start"
+                  portal
                   disabled={readOnly || busy !== null || ex?.status === "approved"}
-                  onChange={(e) => void changeKind(d._id, e.target.value as ProjectDocumentKind)}
-                  className="px-2 py-0.5 rounded-full bg-surface-container-high text-caption font-bold text-on-surface-variant cursor-pointer disabled:cursor-default disabled:opacity-70"
-                >
-                  <option value="reference">{t("kind.reference")}</option>
-                  <option value="feedback">{t("kind.feedback")}</option>
-                </select>
+                  value={kinds[d._id] ?? d.kind ?? "reference"}
+                  options={[
+                    { value: "reference", label: t("kind.reference") },
+                    { value: "feedback", label: t("kind.feedback") },
+                  ]}
+                  onChange={(v) => void changeKind(d._id, v)}
+                />
               )}
               {unreadable && <span className="text-caption text-accent-gold-text">{unreadableLabel}</span>}
               {!unreadable && warnings.includes("images_skipped") && <span className="text-caption text-accent-gold-text">{t("imagesSkipped")}</span>}

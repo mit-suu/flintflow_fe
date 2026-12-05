@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import FilterSelect from "@/components/ui/FilterSelect";
 import { EmptyState, Icon, Modal, SearchInput, Skeleton } from "@/components/ui";
 import NewTemplateUpload from "@/components/org-template/new-template-upload";
 import { listOrgTemplates, listOrgTemplatesPage } from "@/lib/api/org-library";
@@ -200,18 +201,15 @@ function TemplatePickerDialog({ onClose, onPick }: TemplatePickerDialogProps) {
                       </span>
                     </button>
                     {versions.length > 1 && (
-                      <select
-                        aria-label={t("versionLabel", { name: tpl.name })}
-                        value={version}
-                        onChange={(e) => setChosen((prev) => ({ ...prev, [tpl.id]: Number(e.target.value) }))}
-                        className="h-8 shrink-0 rounded-control bg-surface-container-lowest px-2 text-caption font-bold text-on-surface outline-none focus:ring-2 focus:ring-primary/30"
-                      >
-                        {versions.map((v) => (
-                          <option key={v} value={v}>
-                            {v === tpl.latest_version ? t("versionLatest", { version: v }) : t("versionOption", { version: v })}
-                          </option>
-                        ))}
-                      </select>
+                      <FilterSelect
+                        label={t("versionLabel", { name: tpl.name })}
+                        labelMode="value"
+                        portal
+                        className="shrink-0"
+                        value={String(version)}
+                        options={versions.map((v) => ({ value: String(v), label: v === tpl.latest_version ? t("versionLatest", { version: v }) : t("versionOption", { version: v }) }))}
+                        onChange={(v) => setChosen((prev) => ({ ...prev, [tpl.id]: Number(v) }))}
+                      />
                     )}
                   </li>
                 );

@@ -4,11 +4,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const listComments = vi.fn();
 const createComment = vi.fn();
 const resolveComment = vi.fn();
+const replyComment = vi.fn();
+const assignComment = vi.fn();
 
 vi.mock("@/lib/api/comments", () => ({
   listComments: (...args: unknown[]) => listComments(...args),
   createComment: (...args: unknown[]) => createComment(...args),
   resolveComment: (...args: unknown[]) => resolveComment(...args),
+  replyComment: (...args: unknown[]) => replyComment(...args),
+  assignComment: (...args: unknown[]) => assignComment(...args),
 }));
 
 import { useComments } from "./useComments";
@@ -34,6 +38,8 @@ beforeEach(() => {
   listComments.mockReset().mockResolvedValue({ data: [] });
   createComment.mockReset();
   resolveComment.mockReset();
+  replyComment.mockReset();
+  assignComment.mockReset();
 });
 
 describe("useComments", () => {
@@ -77,7 +83,7 @@ describe("useComments", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     await act(async () => {
-      await result.current.resolve("CM-001", { kind: "fixed" });
+      await result.current.resolve("CM-001", { kind: "fixed", txn: "t1" });
     });
     expect(result.current.comments[0].status).toBe("resolved");
     expect(result.current.openCountBySection.size).toBe(0);
@@ -95,6 +101,40 @@ describe("useComments", () => {
       ).rejects.toThrow();
     });
     expect(result.current.error).not.toBeNull();
+    expect(listComments).toHaveBeenCalled();
+  });
+
+  it("trả lời có tag ⇒ gửi text + mention_ids, thay bản ghi bằng bản BE trả", async () => {
+    listComments.mockResolvedValue({ data: [comment("CM-001")] });
+    const updated = { ...comment("CM-001"), replies: [{ author: null, author_role: "lead", text: "@Lân xem", mentions: [{ _id: "u2", name: "Lân", email: null }], at: "2026-10-13T11:00:00.000Z" }] };
+    replyComment.mockResolvedValue({ data: updated });
+    const { result } = renderHook(() => useComments("p1", 7));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(async () => {
+      await result.current.reply("CM-001", { text: "@Lân xem", mention_ids: ["u2"] });
+    });
+    expect(replyComment).toHaveBeenCalledWith("p1", "CM-001", "@Lân xem", ["u2"]);
+    expect(result.current.comments[0].replies).toHaveLength(1);
+  });
+
+  it("giao người ⇒ thay bản ghi bằng bản BE trả; lỗi (comment vừa đóng) ⇒ đọc lại rồi ném câu lỗi", async () => {
+    listComments.mockResolvedValue({ data: [comment("CM-001")] });
+    assignComment.mockResolvedValueOnce({ data: { ...comment("CM-001"), assignee: { _id: "u2", name: "Lân", email: null } } });
+    const { result } = renderHook(() => useComments("p1", 7));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(async () => {
+      await result.current.assign("CM-001", "u2");
+    });
+    expect(assignComment).toHaveBeenCalledWith("p1", "CM-001", "u2");
+    expect(result.current.comments[0].assignee?._id).toBe("u2");
+
+    assignComment.mockRejectedValueOnce(new Error("Comment đã được xử lý."));
+    listComments.mockClear();
+    await act(async () => {
+      await expect(result.current.assign("CM-001", null)).rejects.toThrow();
+    });
     expect(listComments).toHaveBeenCalled();
   });
 });

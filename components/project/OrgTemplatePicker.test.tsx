@@ -68,11 +68,13 @@ describe("OrgTemplatePicker - lối phụ của ô SRS (FLF-278)", () => {
     const onPick = vi.fn();
     renderWithIntl(<OrgTemplatePicker onPick={onPick} />);
     fireEvent.click(await screen.findByRole("button", { name: /Hoặc chọn từ mẫu của tổ chức/ }));
-    const select = await screen.findByLabelText("Bản của mẫu Mẫu ngân hàng");
+    const select = await screen.findByRole("combobox", { name: "Bản của mẫu Mẫu ngân hàng" });
     expect(screen.queryByText("Mẫu chỉ có bản nháp")).not.toBeInTheDocument();
-    expect(select).toHaveValue("2");
-    expect(screen.queryByRole("option", { name: "Bản 3" })).not.toBeInTheDocument();
-    fireEvent.change(select, { target: { value: "1" } });
+    expect(select).toHaveTextContent("Bản 2");
+    fireEvent.click(select);
+    // Bản 3 là bản nháp ⇒ không có trong danh sách
+    expect(screen.queryByRole("option", { name: /Bản 3/ })).not.toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole("option", { name: /^Bản 1/ }));
     expect(screen.getByText("bank-old.docx · 30 heading · đã dùng 2 lần")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Mẫu ngân hàng/ }));
     expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ id: "t1" }), 1);

@@ -25,17 +25,20 @@ export default function SkeletonLanguage({ state, busy = false, onChange }: Skel
   if (!state?.visible) return null;
   const translating = state.selected !== state.file;
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-3 rounded-card bg-surface-container p-4">
-      <div className="flex flex-col gap-1">
-        <h3 id={titleId} className="text-body font-bold text-on-surface">
-          {t("title")}
-        </h3>
-        <p className="text-caption text-on-surface-variant leading-relaxed">{t("hint")}</p>
+    // Gọn một hàng: tên + tình trạng bên trái, nút chọn bên phải; dòng giải thích ngắn bên dưới
+    <section aria-labelledby={titleId} className="flex flex-col gap-1.5 rounded-card bg-surface-container px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h3 id={titleId} className="text-body font-bold text-on-surface">
+            {t("title")}
+          </h3>
+          <p role="status" className="text-caption text-on-surface-variant">
+            {translating ? t("translating", { language: tl(state.selected) }) : t("fileLanguage", { language: tl(state.file) })}
+          </p>
+        </div>
+        <DocumentLanguagePicker value={state.selected} onChange={onChange} disabled={busy} labelledBy={titleId} />
       </div>
-      <DocumentLanguagePicker value={state.selected} onChange={onChange} disabled={busy} labelledBy={titleId} />
-      <p role="status" className="text-caption text-on-surface-muted">
-        {translating ? t("translating", { language: tl(state.selected) }) : t("fileLanguage", { language: tl(state.file) })}
-      </p>
+      <p className="text-caption text-on-surface-muted">{t("hint")}</p>
     </section>
   );
 }

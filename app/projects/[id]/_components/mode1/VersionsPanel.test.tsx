@@ -9,6 +9,8 @@ import { resetMockState } from "@/mocks/state";
 import { MODE1_PROJECT_ID, resetMode1MockState } from "@/mocks/mode1/state";
 import { projectCode, type DocVersion } from "@/types/doc-version";
 import VersionsPanel from "./VersionsPanel";
+import BackgroundDownloads from "@/components/layout/BackgroundDownloads";
+import { resetDownloadsForTest } from "@/lib/background-downloads";
 
 const P = MODE1_PROJECT_ID;
 
@@ -17,6 +19,12 @@ vi.mock("next/navigation", () => ({
   useParams: () => ({ id: MODE1_PROJECT_ID }),
 }));
 vi.mock("@/lib/api/files", async (importOriginal) => ({ ...(await importOriginal<object>()), saveBlob: vi.fn() }));
+
+// Lượt tải chạy ngầm: lỗi / tiến độ hiện ở thẻ góc màn hình (gắn ở layout gốc) ⇒ test vẽ kèm thẻ đó
+beforeEach(() => {
+  resetDownloadsForTest();
+  renderWithIntl(<BackgroundDownloads />);
+});
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
 beforeEach(() => {
@@ -373,6 +381,17 @@ describe("VersionsPanel - tải theo ngôn ngữ còn lại (FLF-334 B)", () => 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Tài liệu còn mục chưa dịch sang ngôn ngữ này");
     expect(alert).not.toHaveTextContent(/Còn 0 mục/);
+  });
+
+  it("bấm tải ⇒ giao cho thẻ tải ngầm rồi báo nơi chứa đóng lại (không khoá nút chờ file)", async () => {
+    serveDownload();
+    const onDownloadStarted = vi.fn();
+    renderPanel({ versions: [signed], selected: "1.0", onDownloadStarted });
+    const button = screen.getByRole("button", { name: "Tải bản sạch" });
+    fireEvent.click(button);
+    expect(onDownloadStarted).toHaveBeenCalledTimes(1);
+    expect(button).not.toBeDisabled();
+    await waitFor(() => expect(saveBlob).toHaveBeenCalled());
   });
 
   it("FLF-466: dùng project_code từ DocVersion / prop khi tạo tên file tải về; dự án upload thật cũng gọi onTranslate", async () => {

@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test/intl";
+import { sectionLabel } from "@/lib/constants/fpt-sections";
 import * as api from "@/lib/api/org-library";
 import type { OrgTemplateSummary, TemplateVersionDetail } from "@/types/org-library";
 import { MappingReviewDialog, TemplateVersionsDialog } from "./template-library-dialogs";
@@ -95,7 +96,8 @@ describe("Hộp thoại thư viện mẫu (FLF-395)", () => {
     const onPublished = vi.fn();
     renderWithIntl(<MappingReviewDialog orgId="o1" detail={draft} onClose={vi.fn()} onPublished={onPublished} />);
     expect((await screen.findAllByText("Cần xem")).length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByLabelText("Actors list"), { target: { value: "fixed:2.1" } });
+    fireEvent.click(screen.getByRole("combobox", { name: "Actors list" }));
+    fireEvent.mouseDown(screen.getByRole("option", { name: sectionLabel("fixed:2.1", "vi") }));
     fireEvent.click(screen.getByRole("button", { name: "Đăng bản này" }));
     await waitFor(() => expect(api.publishTemplateVersion).toHaveBeenCalledWith("o1", "t1", 2, [{ index: 0, section_id: "fixed:2.1" }]));
     await waitFor(() => expect(onPublished).toHaveBeenCalled());

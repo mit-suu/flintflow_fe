@@ -17,6 +17,7 @@ import { useMode1Labels } from "./i18n";
 import { crHref } from "./prefill";
 import { useFlagCrHref } from "./flag-cr-href";
 import DisclosureChevron, { SUMMARY_RESET_CLASS } from "@/components/ui/disclosure-chevron";
+import { SourceCommentLine } from "../comment-trace";
 
 interface ReviewPackagePanelProps {
   projectId: string;
@@ -46,7 +47,7 @@ function PackageGroup({ title, children }: { title: string; children: ReactNode 
 }
 
 /** Một mục của gói: thẻ phẳng, dòng trên chip + tiêu đề (cắt một dòng, đủ chữ ở tooltip), dòng dưới người ghi (tên + email). */
-function PackageRow({ chip, title, person }: { chip: ReactNode; title: string; person: ReactNode }) {
+function PackageRow({ chip, title, person, source }: { chip: ReactNode; title: string; person: ReactNode; source?: ReactNode }) {
   return (
     <li className="flex flex-col gap-1 rounded-control bg-surface-container-lowest px-3 py-2.5">
       <div className="flex min-w-0 items-start gap-2">
@@ -56,6 +57,7 @@ function PackageRow({ chip, title, person }: { chip: ReactNode; title: string; p
         </span>
       </div>
       <div className="flex min-w-0 text-caption text-on-surface-variant">{person}</div>
+      {source && <div className="flex min-w-0">{source}</div>}
     </li>
   );
 }
@@ -163,7 +165,8 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
   }
 
   const isLead = role === "lead";
-  const canSubmit = (role === "lead" || role === "analyst") && pkg.status !== "pending";
+  // Chỉ Analyst gửi Lead duyệt; Lead tự duyệt, không qua bước gửi (BF C-7) ⇒ Lead chỉ có "Phát hành thẳng"
+  const canSubmit = role === "analyst" && pkg.status !== "pending";
   const systemChanges = pkg.system_changes ?? [];
   // FLF-466: thay đổi hệ thống (đổi mẫu, vẽ lại màn) cũng là nội dung của gói: gói chỉ có mục này vẫn gửi / phát hành được
   const count = pkg.change_requests.length + systemChanges.length;
@@ -244,6 +247,7 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
                   }
                   title={L.humanizeText(cr.title)}
                   person={<PersonName name={cr.created_by_name} email={cr.created_by_email} fallback={cr.requester} />}
+                  source={cr.source_comment ? <SourceCommentLine source={cr.source_comment} projectId={projectId} /> : undefined}
                 />
               ))}
             </ul>

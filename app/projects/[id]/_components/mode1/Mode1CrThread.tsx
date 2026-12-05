@@ -5,16 +5,17 @@ import { useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Icon from "@/components/ui/Icon";
 import InfoTip from "@/components/ui/info-tip";
+import FilterSelect from "@/components/ui/FilterSelect";
 import { CR_MAX_MATERIALS, NEW_CR_SOURCE_KINDS, type CrDetail, type CrLocation } from "@/types/change-request";
 import { canKeepViolations, fromApprovedPreview, inApprovedBatch, isAutoRejectReason, isFailing, isWarningPending, type CrChat, type CrChatPrefill, type CrChatSource } from "../../hooks/mode1/useCrChat";
 import ClarifyPanel, { CrAskCard, crAskQuestions } from "./ClarifyPanel";
 import { AssumptionsNote, MaterialAdder, MaterialList } from "./CrMaterials";
 import { UserBubble } from "../AnsweredQuestions";
 import { OthersPending, ProposalDiff, useLocTitle, useLocShortTitle } from "./LocationDisplay";
-import OriginalDiagramChange, { diagramLocationTitle, isDiagramLocation } from "./OriginalDiagramChange";
+import OriginalDiagramChange, { diagramLocationTitle, figureSlotsOf, isDiagramLocation } from "./OriginalDiagramChange";
 import OriginalDiagramGroup from "./OriginalDiagramGroup";
 import ConflictClusters from "./ConflictClusters";
-import { useHoverOnDocument, useViewOnDocument } from "./cr-document-view-context";
+import { useHoverOnDocument, useShowFigureOnDocument, useViewOnDocument } from "./cr-document-view-context";
 import { useMode1Labels } from "./i18n";
 import PausedBanner from "./PausedBanner";
 import RejectWithNote from "./RejectWithNote";
@@ -125,13 +126,16 @@ function RequesterCard({ me, busy, onStart, onCancel, prefill }: { me: string; b
         >
           {/* Đang mở CR: khoá cả form, không chỉ nút */}
           <fieldset disabled={busy} className="flex flex-col gap-1.5 min-w-0 disabled:opacity-60">
-          <select aria-label={t("sourceAria")} value={kind} onChange={(e) => setKind(e.target.value as CrChatSource["kind"])} className="px-2 py-1.5 rounded-control bg-surface-container-high text-body">
-            {NEW_CR_SOURCE_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {crSource(k)}
-              </option>
-            ))}
-          </select>
+          <FilterSelect
+            label={t("sourceAria")}
+            labelMode="value"
+            fullWidth
+            portal
+            disabled={busy}
+            value={kind}
+            options={NEW_CR_SOURCE_KINDS.map((k) => ({ value: k, label: crSource(k) }))}
+            onChange={setKind}
+          />
           <input aria-label={t("requesterAria")} value={requester} onChange={(e) => setRequester(e.target.value)} placeholder={t("requesterPlaceholder")} className="px-2 py-1.5 rounded-control bg-surface-container-high text-body" />
           <input aria-label={t("refAria")} value={ref} onChange={(e) => setRef(e.target.value)} placeholder={t("refPlaceholder")} className="px-2 py-1.5 rounded-control bg-surface-container-high text-body" />
           <div className="flex gap-1.5 justify-end">
@@ -469,12 +473,15 @@ function AiReply({ text }: { text: string }) {
   return <div className="flex flex-col gap-2 text-on-surface">{blocks}</div>;
 }
 
-/** Tên một chỗ trong danh sách: mã ngắn (đậm khi `strong`) · mục (chữ thường, mờ). Hình gốc giữ tên hình. */
+/** Chú thích các hình gốc của một vị trí (cách tài liệu đặt chú thích), bỏ trùng và rỗng. */
+const figureCaptionsOf = (l: CrLocation): string[] => [...new Set(figureSlotsOf(l.current_text, l.path).map((f) => f.caption.trim()).filter(Boolean))];
+
+/** Tên một chỗ trong danh sách: mã ngắn (đậm khi `strong`) · mục (chữ thường, mờ). Hình gốc: loại hình · chú thích hình (không có thì mục chứa hình). */
 function useLocName(): (l: CrLocation) => { code: string; section: string } {
   const tDiagram = useTranslations("mode1.originalDiagram");
   const { sectionTitle } = useMode1Labels();
   const short = useLocShortTitle();
-  return (l) => (isDiagramLocation(l) ? { code: diagramLocationTitle(l, tDiagram), section: "" } : { code: short(l), section: sectionTitle(l.section_id, l.section_title) });
+  return (l) => (isDiagramLocation(l) ? { code: diagramLocationTitle(l, tDiagram), section: figureCaptionsOf(l).join(", ") || sectionTitle(l.section_id, l.section_title) } : { code: short(l), section: sectionTitle(l.section_id, l.section_title) });
 }
 
 function LocName({ loc, strong = false }: { loc: CrLocation; strong?: boolean }) {
@@ -494,6 +501,19 @@ function BatchGroup({ title, children }: { title: string; children: ReactNode })
       <h4 className="text-body font-bold text-on-surface">{title}</h4>
       <ul className="pl-4 flex flex-col divide-y-[0.5px] divide-outline">{children}</ul>
     </section>
+  );
+}
+
+/** Nhóm ít khi cần đụng tới (giữ nguyên, bạn đã bỏ): gấp thành một dòng "N chỗ …", bấm mới mở danh sách. */
+function CollapsedGroup({ summary, children }: { summary: string; children: ReactNode }) {
+  return (
+    <details className="group">
+      <summary aria-label={summary} className={`${SUMMARY_RESET_CLASS} flex items-center gap-2 py-1 rounded-control cursor-pointer text-body font-bold text-on-surface hover:text-primary`}>
+        {summary}
+        <DisclosureChevron className="text-on-surface-muted" />
+      </summary>
+      <ul className="pl-4 flex flex-col divide-y-[0.5px] divide-outline">{children}</ul>
+    </details>
   );
 }
 
@@ -582,13 +602,15 @@ function BatchRow({ loc, chat }: { loc: CrLocation; chat: CrChat }) {
 /** Chỗ AI xem nhưng giữ nguyên: nhóm "Giữ nguyên", mỗi chỗ tên ngắn (+ "Vẫn muốn sửa") và lý do của AI ngay dưới. */
 function UnchangedList({ locations, chat }: { locations: CrLocation[]; chat: CrChat }) {
   const t = useTranslations("mode1.crThread.dropped");
+  const tLoc = useTranslations("mode1.crThread.loc");
   const { humanizeText } = useMode1Labels();
+  const showFigure = useShowFigureOnDocument();
   if (!locations.length) return null;
   const action = (l: CrLocation) =>
     !chat.canRedraft ? null : isDiagramLocation(l) ? (
-      // BE tính lại ngay (không AI): dữ liệu hình thể hiện đã đổi thì đề xuất thay hình quay lại
-      <button type="button" disabled={chat.busy !== null} onClick={() => void chat.redraft(l.location_id, "Tính lại đề xuất vẽ lại hình gốc")} className={`${act} text-on-surface-muted`}>
-        {t("recheckDiagram")}
+      // BE tính lại ngay (không AI): dữ liệu hình thể hiện đã đổi thì đề xuất thay hình quay lại. Nhãn ngắn, câu đầy đủ ở tooltip
+      <button type="button" disabled={chat.busy !== null} onClick={() => void chat.redraft(l.location_id, "Tính lại đề xuất vẽ lại hình gốc")} title={t("recheckDiagram")} aria-label={t("recheckDiagram")} className={`${act} text-on-surface-muted`}>
+        {t("recheck")}
       </button>
     ) : chat.redraftFor === l.location_id ? null : (
       <button type="button" disabled={chat.busy !== null} onClick={() => chat.startRedraft(l.location_id)} className={`${act} text-on-surface-muted`}>
@@ -596,15 +618,27 @@ function UnchangedList({ locations, chat }: { locations: CrLocation[]; chat: CrC
       </button>
     );
   return (
-    <BatchGroup title={t("unchangedTitle")}>
+    <CollapsedGroup summary={t("unchangedSummary", { count: locations.length })}>
       {locations.map((l) => (
         <li key={l.location_id} id={`cr-loc-${l.location_id}`} className={rowCls}>
           <Icon name="eye" size={16} className="mt-0.5 text-on-surface-muted" />
           <div className="min-w-0 flex flex-col gap-0.5">
             <div className="flex items-baseline gap-2">
-              <span className="min-w-0">
-                <LocName loc={l} strong />
-              </span>
+              {showFigure && isDiagramLocation(l) ? (
+                // Hình gốc giữ nguyên: bấm tên ⇒ tài liệu cuộn tới đúng hình đó
+                <button
+                  type="button"
+                  onClick={() => showFigure(l.section_id, figureCaptionsOf(l))}
+                  title={tLoc("viewOnDocument")}
+                  className="min-w-0 text-left text-body text-on-surface rounded-inner decoration-primary underline-offset-[3px] cursor-pointer hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <LocName loc={l} strong />
+                </button>
+              ) : (
+                <span className="min-w-0">
+                  <LocName loc={l} strong />
+                </span>
+              )}
               <span className="ml-auto shrink-0">{action(l)}</span>
             </div>
             <p className="text-on-surface-muted">
@@ -613,7 +647,7 @@ function UnchangedList({ locations, chat }: { locations: CrLocation[]; chat: CrC
           </div>
         </li>
       ))}
-    </BatchGroup>
+    </CollapsedGroup>
   );
 }
 
@@ -622,7 +656,7 @@ function UserDroppedList({ locations, chat }: { locations: CrLocation[]; chat: C
   const t = useTranslations("mode1.crThread.dropped");
   if (!locations.length) return null;
   return (
-    <BatchGroup title={t("userDroppedTitle")}>
+    <CollapsedGroup summary={t("userDroppedSummary", { count: locations.length })}>
       {locations.map((l) => (
         <li key={l.location_id} id={`cr-loc-${l.location_id}`} className={`${rowCls} text-on-surface-muted`}>
           <Icon name={KIND_ICON[kindOf(l)]} size={16} className="mt-0.5" />
@@ -647,7 +681,7 @@ function UserDroppedList({ locations, chat }: { locations: CrLocation[]; chat: C
           </div>
         </li>
       ))}
-    </BatchGroup>
+    </CollapsedGroup>
   );
 }
 
@@ -666,6 +700,7 @@ function ProposalBatch({ projectId, locations, dropped, chat }: { projectId: str
   const own = locations.filter((l) => needsOwnCard(l) && !diagrams.includes(l));
   const live = rows.filter((l) => l.conclusion !== "not_related");
   const pending = live.filter((l) => !chat.isAccepted(l));
+  const canViewAll = !!viewOnDocument && live.some((l) => l.conclusion === "edit");
   const groups = KINDS.map((kind) => ({ kind, items: rows.filter((l) => kindOf(l) === kind) })).filter((g) => g.items.length > 0);
   const parts = KINDS.map((kind) => ({ kind, count: live.filter((l) => kindOf(l) === kind).length }))
     .filter((x) => x.count > 0)
@@ -673,6 +708,26 @@ function ProposalBatch({ projectId, locations, dropped, chat }: { projectId: str
   return (
     <div className="flex flex-col gap-4">
       {parts.length > 0 && <p>{t("intro", { parts: new Intl.ListFormat(locale, { type: "conjunction" }).format(parts) })}</p>}
+      {/* Ngay dưới câu mở đầu: danh sách dài không phải cuộn xuống cuối mới thấy. Chỉ một phần chờ quyết thì nút Đồng ý của dòng đó là đủ, không lặp "Đồng ý tất cả" */}
+      {(pending.length > 1 || canViewAll) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {pending.length > 1 && (
+            <>
+              <button type="button" disabled={chat.busy !== null} onClick={() => chat.acceptMany(pending)} className={`${btn} bg-on-surface text-surface`}>
+                {t("acceptAll", { count: pending.length })}
+              </button>
+              <InfoTip text={t("perRowHint")} />
+            </>
+          )}
+          {/* Mở lại khung xem đề xuất trên tài liệu (tự mở một lần khi đề xuất vừa xong; đã Thoát thì mở bằng nút này) */}
+          {canViewAll && (
+            <button type="button" onClick={() => viewOnDocument(null)} className={`${btn} inline-flex items-center gap-1.5 bg-primary-soft text-primary`}>
+              <Icon name="file" size={14} />
+              {t("viewAllOnDocument")}
+            </button>
+          )}
+        </div>
+      )}
       {/* FLF-375 (spec 04): việc cần bạn quyết lên đầu */}
       <OriginalDiagramGroup projectId={projectId} locations={diagrams} chat={chat} />
       {own.length > 0 && (
@@ -694,16 +749,7 @@ function ProposalBatch({ projectId, locations, dropped, chat }: { projectId: str
       ))}
       <UnchangedList locations={dropped.filter((l) => !userDropped.includes(l))} chat={chat} />
       <UserDroppedList locations={userDropped} chat={chat} />
-      {viewOnDocument && live.some((l) => l.conclusion === "edit") && <p className="text-on-surface-muted">{t("clickHint")}</p>}
-      {/* Chỉ một phần chờ quyết thì nút Đồng ý của dòng đó là đủ, không lặp "Đồng ý tất cả" */}
-      {pending.length > 1 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" disabled={chat.busy !== null} onClick={() => chat.acceptMany(pending)} className={`${btn} bg-on-surface text-surface`}>
-            {t("acceptAll", { count: pending.length })}
-          </button>
-          <InfoTip text={t("perRowHint")} />
-        </div>
-      )}
+      {canViewAll && <p className="text-on-surface-muted">{t("clickHint")}</p>}
     </div>
   );
 }
@@ -717,7 +763,7 @@ function ProposalBatch({ projectId, locations, dropped, chat }: { projectId: str
  * BF §3.2: đề xuất chưa xác nhận **treo ở người yêu cầu** — người khác mở CR này chỉ thấy "đang treo ở X", không có nút
  * xác nhận (họ không có bối cảnh, người xác nhận đứng tên thay đổi).
  */
-function ReadyToSubmit({ c, locations, chat, myUserId }: { c: CrDetail["change_request"]; locations: CrLocation[]; chat: CrChat; myUserId: string | null }) {
+function ReadyToSubmit({ c, locations, chat, myUserId, packagePending, isLead }: { c: CrDetail["change_request"]; locations: CrLocation[]; chat: CrChat; myUserId: string | null; packagePending: boolean; isLead: boolean }) {
   const t = useTranslations("mode1.crThread");
   const removed = removedOfAll(locations);
   const notMine = myUserId !== null && c.created_by !== myUserId;
@@ -745,11 +791,18 @@ function ReadyToSubmit({ c, locations, chat, myUserId }: { c: CrDetail["change_r
               {removed.length > 5 ? ` ${t("removesContentMore", { count: removed.length - 5 })}` : ""}
             </p>
           )}
-          <div className="flex gap-1.5">
-            <button type="button" disabled={chat.busy !== null} onClick={chat.submit} className={`${btn} bg-primary text-on-primary hover:bg-primary-hover`}>
-              {t("submit")}
-            </button>
-          </div>
+          {/* Gói chờ Lead duyệt ⇒ bản nháp khoá với mọi người (BF C-7): không hiện nút bấm rồi mới báo lỗi, nói luôn cách mở khoá */}
+          {packagePending ? (
+            <p role="note" className="text-body text-accent-gold-text">
+              {isLead ? t("lockedLead", { crId: c.cr_id }) : t("lockedAnalyst", { crId: c.cr_id })}
+            </p>
+          ) : (
+            <div className="flex gap-1.5">
+              <button type="button" disabled={chat.busy !== null} onClick={chat.submit} className={`${btn} bg-primary text-on-primary hover:bg-primary-hover`}>
+                {t("submit")}
+              </button>
+            </div>
+          )}
           <p className="text-on-surface-muted text-body">{t("readyMore", { crId: c.cr_id })}</p>
         </>
       )}
@@ -816,7 +869,7 @@ export function CrThreadHeader({ projectId, chat }: { projectId: string; chat: C
  * `showGuide`: khung chat còn trống (chưa có tin nào). Câu hướng dẫn chỉ là lời mở đầu - đã có hội thoại phía trên thì không
  * chèn nó xuống cuối luồng tin.
  */
-export default function Mode1CrThread({ projectId, chat, me, myUserId = null, canTopUp = true, flags = [], showGuide = true }: { projectId: string; chat: CrChat; me: string; myUserId?: string | null; canTopUp?: boolean; flags?: readonly Flag[]; showGuide?: boolean }) {
+export default function Mode1CrThread({ projectId, chat, me, myUserId = null, canTopUp = true, flags = [], showGuide = true, packagePending = false, isLead = false }: { projectId: string; chat: CrChat; me: string; myUserId?: string | null; canTopUp?: boolean; flags?: readonly Flag[]; showGuide?: boolean; /** Gói thay đổi đang chờ Lead duyệt (bản nháp khoá). */ packagePending?: boolean; isLead?: boolean }) {
   const t = useTranslations("mode1.crThread");
   const { sectionTitle } = useMode1Labels();
   const locTitle = useLocTitle();
@@ -1043,7 +1096,7 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
           </div>
         </AiBubble>
       )}
-      {c.status === "ready_to_submit" && <ReadyToSubmit c={c} locations={d.locations} chat={chat} myUserId={myUserId} />}
+      {c.status === "ready_to_submit" && <ReadyToSubmit c={c} locations={d.locations} chat={chat} myUserId={myUserId} packagePending={packagePending} isLead={isLead} />}
 
       {chat.replies.map((r, i) => (
         <div key={i} className="flex flex-col gap-2">

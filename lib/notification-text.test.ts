@@ -241,9 +241,11 @@ describe("useNotificationText (T25)", () => {
       comment_replied: { projectName: "Project Alpha", comment_id: "CM-01", anchor_label: "Section 1", preview: "Fixed in next commit" },
       comment_resolved: { projectName: "Project Alpha", comment_id: "CM-01", anchor_label: "Section 1" },
       comment_converted: { comment_id: "CM-01", cr_id: "CR-05", anchor_label: "Section 1" },
+      comment_assigned: { projectName: "Project Alpha", comment_id: "CM-01", anchor_label: "Section 1", preview: "Please check actors" },
+      comment_mentioned: { projectName: "Project Alpha", comment_id: "CM-01", anchor_label: "Section 1", preview: "@Lan please check" },
     };
 
-    it("vi: dựng câu chính xác cho cả 17 loại thông báo", () => {
+    it("vi: dựng câu chính xác cho cả 19 loại thông báo", () => {
       const text = textIn("vi");
 
       expect(text(note("org_member_joined", sampleMeta.org_member_joined))).toEqual({
@@ -345,9 +347,21 @@ describe("useNotificationText (T25)", () => {
         title: "Comment CM-01 đã thành CR-05",
         body: 'Góp ý của bạn trên "Section 1" đã được ghi nhận thành change request CR-05.',
       });
+
+      expect(text(note("comment_assigned", sampleMeta.comment_assigned))).toEqual({
+        title: "Bạn được giao CM-01",
+        body: 'Trên "Section 1" (Project Alpha): Please check actors',
+      });
+
+      expect(text(note("comment_mentioned", sampleMeta.comment_mentioned))).toEqual({
+        title: "Bạn được nhắc tới ở CM-01",
+        body: 'Trên "Section 1" (Project Alpha): @Lan please check',
+      });
+      // Thông báo cũ thiếu meta ⇒ vẫn lấy mã comment từ tiêu đề
+      expect(text(note("comment_assigned", {}, "Bạn được giao CM-07 ở Alpha")).title).toBe("Bạn được giao CM-07");
     });
 
-    it("en: dựng câu tiếng Anh cho cả 17 loại thông báo và không chứa ký tự tiếng Việt", () => {
+    it("en: dựng câu tiếng Anh cho cả 19 loại thông báo và không chứa ký tự tiếng Việt", () => {
       const text = textIn("en");
 
       const notifications = [
@@ -371,6 +385,8 @@ describe("useNotificationText (T25)", () => {
         note("comment_replied", sampleMeta.comment_replied),
         note("comment_resolved", sampleMeta.comment_resolved),
         note("comment_converted", sampleMeta.comment_converted),
+        note("comment_assigned", sampleMeta.comment_assigned),
+        note("comment_mentioned", sampleMeta.comment_mentioned),
       ];
 
       for (const n of notifications) {

@@ -819,6 +819,16 @@
         "bodyDeducted": "-{credits, plural, one {# credit} other {# credits}} for {org}. Reason: {reason}",
         "bodyAddedGeneric": "+{credits, plural, one {# credit} other {# credits}}. Reason: {reason}",
         "bodyDeductedGeneric": "-{credits, plural, one {# credit} other {# credits}}. Reason: {reason}"
+      },
+      "comment_assigned": {
+        "title": "You were assigned {comment}",
+        "body": "On \"{anchor}\" ({project}): {preview}",
+        "bodyShort": "You were assigned {comment}."
+      },
+      "comment_mentioned": {
+        "title": "You were mentioned in {comment}",
+        "body": "On \"{anchor}\" ({project}): {preview}",
+        "bodyShort": "You were mentioned in {comment}."
       }
     },
     "common": {
@@ -1743,7 +1753,8 @@
         "title": "Read and review",
         "member": "Read the document version by version (draft or released baseline) and pin comments to the exact paragraph. This page does not edit content: to change it, go back to the workspace and ask the AI in chat.",
         "viewer": "Read the released document and pin comments to the exact paragraph you want to discuss. The authoring team handles comments in their workspace, and the status updates right here."
-      }
+      },
+      "assignFailed": "Could not assign the comment. Please try again."
     },
     "chatPane": {
       "title": "Chat & review",
@@ -2250,12 +2261,10 @@
       "redCount": "Red flags to be printed in the Record of Changes",
       "redOpenCount": "Open red flags",
       "downloadFailed": "Download failed",
-      "downloading": "Downloading…",
       "downloadDraft": "Download draft ({extension})",
       "downloadBaseline": "Download baseline ({extension})",
       "downloadBaselineVersion": "Download baseline {version} ({extension})",
       "format": "Format",
-      "creatingPdf": "Creating PDF…",
       "untitled": "Project",
       "noWorkingDraft": "The project has no content to export to a document yet.",
       "emptySource": "The project has no content to export from this source yet.",
@@ -3295,7 +3304,41 @@
       "fixByChat": "Ask AI to fix",
       "fixByChatTitle": "Opens the edit chat with the comment prefilled; once applied the comment is marked Fixed",
       "ownerStep": "Belongs to step {steps} - marking it fixed reopens that step",
-      "showInDocument": "Show this spot in the document"
+      "showInDocument": "Show this spot in the document",
+      "fixPick": {
+        "title": "Pick the edit that addressed this comment",
+        "loading": "Loading edits…",
+        "empty": "No content edits since this comment. Edit the document first, or choose Keep as is.",
+        "more": "+{count} more changes",
+        "byAt": "{name} · {time}",
+        "system": "System",
+        "confirm": "Confirm fixed",
+        "loadFailed": "Could not load the edits."
+      },
+      "resolvedFixedBy": "Fixed by {name} at {time}.",
+      "viewChanges": "View changes",
+      "hideChanges": "Hide changes",
+      "changesLoading": "Loading changes…",
+      "changesFailed": "Could not load the changes.",
+      "changesEmpty": "This edit has no content changes to show.",
+      "source": "Source: {id} by {name}: “{excerpt}”",
+      "sourceOpen": "Open comment {id}",
+      "mention": {
+        "listAria": "Members to mention",
+        "hint": "Type @ to mention a member"
+      },
+      "assign": {
+        "label": "Assigned to",
+        "none": "Unassigned",
+        "failed": "Could not assign the comment.",
+        "formerMember": "Former member"
+      },
+      "assignFilter": {
+        "label": "Assignee",
+        "all": "All",
+        "mine": "Assigned to me",
+        "unassigned": "Unassigned"
+      }
     },
     "decisions": {
       "topic": {
@@ -3675,7 +3718,7 @@
       },
       "skeletonLanguage": {
         "title": "Document language",
-        "hint": "No section keeps its content, only the outline. Choose the language of your document. If it differs from the file, the headings, table column headers and guidance text are translated once when you press Start; the translation is included in the credits below.",
+        "hint": "Only the outline is left. Pick a language other than the file's and the headings, column headers and guidance text are translated when you press Start, included in the credits.",
         "fileLanguage": "The file is in {language}",
         "translating": "The outline will be translated to {language} when you press Start."
       },
@@ -3717,24 +3760,27 @@
       "tree": {
         "title": "Your document",
         "sections": "{count, plural, one {# section} other {# sections}}",
+        "noneToLook": "Nothing left to check",
+        "suggested": "Suggested",
+        "where": { "verbatim": "Kept as in the file", "repeat": "Shares a part with {title}", "suggest": "Suggested: {place}" },
         "onlyNeedsLook": "Only needs a look",
         "search": "Find a section",
         "textInFile": "Existing content",
         "keepAll": "Reuse all",
         "dropAll": "Write all new",
-        "guesses": "{count, plural, one {# suggested section} other {# suggested sections}}",
-        "unsure": "{count, plural, one {# section to classify} other {# sections to classify}}",
+        "guesses": "{count, plural, one {# section placed by FlintFlow, to approve} other {# sections placed by FlintFlow, to approve}}",
+        "unsure": "{count, plural, one {# section not placed yet} other {# sections not placed yet}}",
         "approveAll": "Approve all",
-        "legendGuess": "Suggested",
-        "legendNone": "To classify",
+        "legendGuess": "Placed by FlintFlow, to approve",
+        "legendNone": "Not placed yet",
         "legendText": "Drag sections to the right group, or tick to approve or write new.",
         "hide": "Hide",
         "selectAll": "Select all",
         "selectAllCount": "{count, plural, one {# section} other {# sections}}",
         "selectAllShown": "{count} shown",
         "select": "Select {title}",
-        "srGuess": "(suggested)",
-        "srNone": "(to classify)",
+        "srGuess": "(placed by FlintFlow, to approve)",
+        "srNone": "(not placed yet)",
         "empty": "Nothing left to check.",
         "tip": {
           "guess": "FlintFlow suggested a group for this section. Drag it to another group to change it, or tick it and press Approve.",
@@ -3775,16 +3821,27 @@
           "unmapped": "Keep as in the file",
           "unmappedHint": "Keeps the section and its content as in your file. FlintFlow does not analyse or write it."
         },
+        "mergeWith": "Shares with {title}",
+        "dragPick": "Pick a part below to drop",
         "kindsTitle": "Drop on the exact part",
+        "dragFull": "Every part of this group already has a section, nothing more fits",
+        "dragNone": "None of these sections fit this group",
+        "dragAlready": "Already in this group",
+        "dragFit": "{moved} of {total} fit here, the rest stay",
+        "dragMixed": "The selected sections belong to different groups, so they can't move to one group together. Drop them on Out of scope or Keep as in the file, or drag one at a time.",
         "toast": {
           "moved": "Moved {moved} of {total} to {bin}.",
-          "stayed": "{count, plural, one {{names} stays: it does not belong here.} other {{names} stay: they do not belong here.}}",
+          "already": "{count, plural, one {{names} is already in {bin}, left as is.} other {{names} are already in {bin}, left as is.}}",
+          "offSuggestion": "{title} usually belongs in {groups}. Moved to {bin}.",
+          "pickPart": "Pick a part of {bin} to drop {title}: FlintFlow can't tell which part it fits.",
+          "stayedHeld": "{count, plural, one {{names} stays: its part already has {holder}.} other {{names} stay: their part already has {holder}.}}",
+          "stayed": "{count, plural, one {{names} stays: this group has no part that fits it.} other {{names} stay: this group has no part that fits them.}}",
           "undo": "Undo",
-          "overlap": "“{a}” already covers {part}. If you also keep “{b}”, this content will appear twice in the document. Change the kind of one of the two sections.",
+          "overlap": "“{a}” already holds the whole part that contains {part}. Adding “{b}” to {part} would print this content twice, so FlintFlow left everything as it was.",
           "failed": "Couldn't save the change.",
           "retry": "Try again",
           "close": "Close",
-          "overlapTitle": "Duplicate content",
+          "overlapTitle": "Not moved",
           "viewOverlap": "Show duplicates"
         },
         "redraft": "{total, plural, one {# section} other {# sections}} will be drafted ({empty} empty, {dropped} written new, {added} added).",
@@ -4633,6 +4690,7 @@
           "remove": "Remove",
           "comment": "Notes"
         },
+        "viewAllOnDocument": "View on document",
         "clickHint": "Click a part's name to see it in the document."
       },
       "requester": {
@@ -4703,13 +4761,14 @@
       },
       "dropped": {
         "recheckDiagram": "Re-check - replace with the redrawn diagram if the figure is out of date",
+        "recheck": "Re-check",
+        "unchangedSummary": "{count, plural, one {# place} other {# places}} kept as is",
+        "userDroppedSummary": "{count, plural, one {# proposal} other {# proposals}} you dropped",
         "bringBack": "Bring back",
         "noReason": "no reason given",
         "intro": "I also looked at these parts but left them as they are:",
         "aria": "Unchanged parts",
         "askChange": "Change it anyway",
-        "unchangedTitle": "Kept as is",
-        "userDroppedTitle": "You dropped",
         "keptNote": "The document stays as is here."
       },
       "errorClose": "Dismiss error",
@@ -4751,6 +4810,8 @@
       "readyLabel": "Ready to send",
       "readyText": "All proposals passed the check. Confirm to write them to the shared draft now - the Lead approves the whole package at release.",
       "submit": "Confirm & write to draft",
+      "lockedLead": "The change package is waiting for your review, so the draft is locked. Press Approve all & release or Request changes in the Check & sign-off panel to unlock it, then confirm {crId}.",
+      "lockedAnalyst": "The change package is waiting for the Lead's review, so the draft is locked. You can confirm {crId} once the Lead approves the package or requests changes.",
       "readyMore": "Want more edits? Keep typing in the chat box - new edits are merged into {crId}.",
       "removesContent": "This change removes content: {items}. Removing content always needs your confirmation, even at the Milestones only review level.",
       "removesContentMore": "and {count, plural, =1 {1 more item} other {# more items}}.",
@@ -4841,6 +4902,7 @@
     },
     "crDocView": {
       "title": "{crId} · {sections, plural, one {# section} other {# sections}} · {count, plural, =0 {no changes} one {# change} other {# changes}}",
+      "chatOnly": "{count, plural, one {# more decision} other {# more decisions}} in the chat",
       "titleProposals": "{crId} · {count, plural, =0 {no proposals} one {# proposal} other {# proposals}}",
       "loading": "Building the changes...",
       "prev": "Previous",
@@ -5885,7 +5947,6 @@
         "build_failed": "The Track Changes copy could not be built for this version."
       },
       "downloadPdf": "Download PDF",
-      "creatingPdf": "Creating PDF…",
       "downloadPdfTitle": "This Word file converted to PDF",
       "downloadInLanguage": "Download in {language}",
       "downloadInLanguageTitle": "Rebuild this version in {language} (Word)",
@@ -6063,6 +6124,9 @@
         "restore": "Restore"
       },
       "picker": {
+        "loadMoreFailed": "Couldn't load more templates.",
+        "retry": "Retry",
+        "or": "Or",
         "intro": "Pick the template the document will move to. Any version of an organization template works, including versions older than the current one.",
         "previous": "Go back to the template used before the latest change (version {version}). Untouched sections return to the original; for edited ones you choose to keep or drop the edit.",
         "previousNamed": "Go back to template {name} (version {version}), used before the latest change. Untouched sections return to the original; for edited ones you choose to keep or drop the edit.",
@@ -6373,5 +6437,15 @@
         "loading": "Opening template change"
       }
     }
+  },
+  "downloads": {
+    "aria": "File downloads",
+    "preparing": "Preparing file…",
+    "done": "Done",
+    "notStarted": "Download didn't start?",
+    "clickHere": "Click here",
+    "failed": "Couldn't download the file. Try again later.",
+    "retry": "Try again",
+    "close": "Close"
   }
 }

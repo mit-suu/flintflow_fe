@@ -1299,6 +1299,9 @@ export const handlers = [
       author: mockCommentAuthor(),
       author_role: "lead",
       text,
+      // Mock không có danh bạ thành viên: người được giao / tag chỉ có id
+      assignee: body.assignee_id ? { _id: body.assignee_id, name: null, email: null } : null,
+      mentions: (body.mention_ids ?? []).map((id) => ({ _id: id, name: null, email: null })),
       status: "open",
       cr_id: null,
       handled_by: null,
@@ -1313,23 +1316,44 @@ export const handlers = [
   http.post(api("/projects/:projectId/comments/:commentId/replies"), async ({ params, request }) => {
     const comment = mockComments.find((c) => c.comment_id === params.commentId);
     if (!comment) return fail(404, "COMMENT_NOT_FOUND", "Không tìm thấy comment.");
-    const { text } = (await request.json()) as { text: string };
-    comment.replies = [...comment.replies, { author: mockCommentAuthor(), author_role: "lead", text, at: new Date().toISOString() }];
+    const { text, mention_ids = [] } = (await request.json()) as { text: string; mention_ids?: string[] };
+    const mentions = mention_ids.map((id) => ({ _id: id, name: null, email: null }));
+    comment.replies = [...comment.replies, { author: mockCommentAuthor(), author_role: "lead", text, mentions, at: new Date().toISOString() }];
     return ok(comment, { status: 201 });
+  }),
+  http.patch(api("/projects/:projectId/comments/:commentId/assignee"), async ({ params, request }) => {
+    const comment = mockComments.find((c) => c.comment_id === params.commentId);
+    if (!comment) return fail(404, "COMMENT_NOT_FOUND", "Không tìm thấy comment.");
+    if (comment.status !== "open") return fail(409, "COMMENT_NOT_OPEN", "Comment đã được xử lý.");
+    const { assignee_id } = (await request.json()) as { assignee_id: string | null };
+    comment.assignee = assignee_id ? { _id: assignee_id, name: null, email: null } : null;
+    return ok(comment);
   }),
   http.post(api("/projects/:projectId/comments/:commentId/resolve"), async ({ params, request }) => {
     const comment = mockComments.find((c) => c.comment_id === params.commentId);
     if (!comment) return fail(404, "COMMENT_NOT_FOUND", "Không tìm thấy comment.");
     if (comment.status !== "open") return fail(409, "COMMENT_NOT_OPEN", "Comment đã được xử lý.");
-    const { kind, reason } = (await request.json()) as CommentResolutionInput;
+    const { kind, reason, txn } = (await request.json()) as CommentResolutionInput;
+    // "Đã sửa" phải gắn một lượt thay đổi (BE: COMMENT_FIX_CHANGE_REQUIRED)
+    if (kind === "fixed" && !txn) return fail(400, "COMMENT_FIX_CHANGE_REQUIRED", "Đánh dấu đã sửa thì phải chọn lượt thay đổi đã sửa theo comment này.");
     Object.assign(comment, {
       status: "resolved",
       handled_by: mockCommentAuthor(),
       handled_at: new Date().toISOString(),
-      resolution: { kind, reason: kind === "kept" ? (reason ?? null) : null },
+      resolution: {
+        kind,
+        reason: kind === "kept" ? (reason ?? null) : null,
+        txn: kind === "fixed" ? txn : null,
+        spine_version: null,
+        cr_id: null,
+        changed_by: kind === "fixed" ? mockCommentAuthor() : null,
+        changed_at: kind === "fixed" ? new Date().toISOString() : null,
+      },
     });
     return ok(comment);
   }),
+  // Mock không ghi lịch sử thay đổi theo comment ⇒ chưa có lượt nào để gắn "Đã sửa"
+  http.get(api("/projects/:projectId/comments/:commentId/fix-candidates"), () => ok([])),
 ];
 
 /** Số step registry mock đang phục vụ — dùng trong test. */

@@ -9,10 +9,12 @@ import { ApiClientError, apiCall, authFetch, readRawErrorMessage } from "./clien
 
 export const getSpine = (projectId: string) => apiCall<Spine>(`/projects/${projectId}/spine`);
 
-export const listChanges = (projectId: string, range: { from?: number; to?: number } = {}) => {
+export const listChanges = (projectId: string, range: { from?: number; to?: number; txn?: string } = {}) => {
   const params = new URLSearchParams();
   if (range.from !== undefined) params.set("from", String(range.from));
   if (range.to !== undefined) params.set("to", String(range.to));
+  // Một lượt thay đổi (BE bỏ qua from/to) — "Xem thay đổi" từ comment đã sửa
+  if (range.txn !== undefined) params.set("txn", range.txn);
   const query = params.toString();
   return apiCall<Change[]>(`/projects/${projectId}/changes${query ? `?${query}` : ""}`);
 };

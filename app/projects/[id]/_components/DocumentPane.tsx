@@ -625,7 +625,8 @@ export function BlockView({
       );
     case "image":
       return (
-        <div className="mb-2 flex flex-col items-center gap-1">
+        // `data-doc-figure` + `data-caption`: khung chat CR cuộn tới đúng hình gốc AI giữ nguyên (`showFigureInDocument`)
+        <div data-doc-figure="" data-caption={block.caption ?? undefined} className="mb-2 flex flex-col items-center gap-1">
           {block.png.startsWith(DIAGRAM_ERROR_PREFIX) ? (
             <DiagramErrorBox diagramId={block.png.slice(DIAGRAM_ERROR_PREFIX.length)} onRetry={onRedrawDiagram} />
           ) : (

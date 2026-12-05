@@ -93,12 +93,12 @@ import ChatOpening from "./_components/ChatOpening";
 import RunPill from "./_components/RunPill";
 import { recordStepStat } from "@/lib/step-stats";
 import CrPrefillCard from "./_components/mode1/CrPrefillCard";
-import Mode1CrThread, { CrAskPanel, CrThreadHeader } from "./_components/mode1/Mode1CrThread";
+import Mode1CrThread, { CrAskPanel, CrThreadHeader, needsOwnCard } from "./_components/mode1/Mode1CrThread";
 import { ComposerChips, useFlagChip } from "./_components/mode1/composer-chips";
 import { useLocShortName } from "./_components/mode1/LocationDisplay";
 import CrDocumentDiffView, { crProposalsKey, type CrDocFocus } from "./_components/mode1/CrDocumentDiffView";
 import { prefetchCrDocumentDiff } from "./hooks/mode1/useCrDocumentDiff";
-import { CrDocumentHoverContext, CrDocumentViewContext } from "./_components/mode1/cr-document-view-context";
+import { CrDocumentFigureContext, CrDocumentHoverContext, CrDocumentViewContext } from "./_components/mode1/cr-document-view-context";
 import { usePendingSections } from "./hooks/mode1/usePendingSections";
 import { usePendingQueue } from "./hooks/usePendingQueue";
 import ResolveQueueDock from "./_components/resolve-queue/ResolveQueueDock";
@@ -153,7 +153,7 @@ import { emitNotificationsChanged } from "@/lib/api/notifications";
 import type { ProjectStreamEvent, SpineWrittenEvent } from "@/types/project-events";
 import { useComments } from "./hooks/useComments";
 import CommentsPanel from "./_components/CommentsPanel";
-import type { CommentResolutionInput, PendingCommentAnchor } from "@/types/comment";
+import type { CommentDraft, CommentResolutionInput, PendingCommentAnchor } from "@/types/comment";
 import { useTurnNotice } from "./hooks/useTurnNotice";
 import DocsAssistantPanel from "./_components/google-docs/DocsAssistantPanel";
 import { isDocsAssistantEnabled } from "@/lib/google-auth";
@@ -161,7 +161,7 @@ import { useSources } from "./hooks/useSources";
 import { sourcesByPath } from "./_components/SourceChip";
 import { ReferenceViewerProvider } from "./_components/reference-viewer/ReferenceViewerProvider";
 import type { ReviewOptionKey } from "./_components/review-proposal";
-import { showFlagInDocument, showSectionInDocument } from "./_components/scroll-to-section";
+import { showFigureInDocument, showFlagInDocument, showSectionInDocument } from "./_components/scroll-to-section";
 import { getFlagRelated } from "@/lib/api/change-requests";
 
 /** Bề rộng cửa sổ — để biết có đủ chỗ cho rail tiến độ + chat + tài liệu + panel phải cùng lúc không. */
@@ -386,10 +386,31 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     },
     [openCrId],
   );
+  /** Hình gốc AI giữ nguyên: thoát chế độ xem CR (nếu đang bật) để pane hiện tài liệu thường, rồi cuộn tới hình. */
+  const showCrFigure = useCallback((sectionId: string, captions: readonly string[]) => {
+    setCrDocView(null);
+    // Chờ pane tài liệu thường vẽ lại thay cho khung xem CR (hai khung hình: commit + layout)
+    requestAnimationFrame(() => requestAnimationFrame(() => showFigureInDocument(sectionId, captions)));
+  }, []);
   // CR đóng / đổi ⇒ thoát chế độ xem (không để tô đề xuất của CR cũ lên tài liệu)
   useEffect(() => {
     setCrDocView(null);
   }, [openCrId]);
+  // Đề xuất vừa viết xong ⇒ tự mở khung xem trên tài liệu, một lần cho mỗi lượt đề xuất (lệnh sửa gộp thêm = lượt mới).
+  // Nhớ trong sessionStorage: tải lại trang, quay lại CR, hay đã bấm Thoát thì không tự mở nữa - mở lại bằng nút trong chat.
+  const crDetail = crChat.detail;
+  const crAutoOpenKey = (() => {
+    if (!mode1 || !crDetail) return null;
+    const c = crDetail.change_request;
+    const drafting = crDetail.locations.some((l) => !l.manual && l.conclusion === null);
+    const hasProposal = crDetail.locations.some((l) => l.conclusion === "edit" && !!l.proposal);
+    return c.status === "proposing" && !c.paused && !drafting && hasProposal ? `ff-cr-docview:${projectId}:${c.cr_id}:${c.amendments.length}` : null;
+  })();
+  useEffect(() => {
+    if (!crAutoOpenKey || sessionStorage.getItem(crAutoOpenKey)) return;
+    sessionStorage.setItem(crAutoOpenKey, "1");
+    viewCrOnDocument(null);
+  }, [crAutoOpenKey, viewCrOnDocument]);
   // E2E 24/11 #3: "Mở trong khung chat" ở trang một CR ⇒ `?openCr=CR-007` ⇒ khung chat mở đúng CR đó (nếu là CR đang mở của mình)
   // Theo dõi query (không chỉ lúc mount): Link trong cùng route không mount lại trang.
   const { reloadOpen } = crChat;
@@ -1465,7 +1486,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     setFocusCommentIds(null);
     setRightPanel("comments");
   };
-  const submitComment = async (text: string) => {
+  const submitComment = async (draft: CommentDraft) => {
     if (!pendingComment) return;
     await comments.create({
       version: { source: "draft" },
@@ -1473,7 +1494,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
         section_id: pendingComment.sectionId,
         ...(pendingComment.blockIndex !== undefined ? { block_index: pendingComment.blockIndex } : {}),
       },
-      text,
+      ...draft,
     });
     setPendingComment(null);
   };
@@ -2848,7 +2869,9 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
           {mode1 && (
             <CrDocumentViewContext.Provider value={viewCrOnDocument}>
               <CrDocumentHoverContext.Provider value={setCrHoverLoc}>
-              <Mode1CrThread projectId={projectId} chat={crChat} me={ws.user?.name ?? ""} myUserId={ws.user?.id ?? null} canTopUp={ws.orgRole === "lead"} flags={flags} showGuide={(ws.activeSession?.messages.length ?? 0) === 0} />
+              <CrDocumentFigureContext.Provider value={showCrFigure}>
+              <Mode1CrThread projectId={projectId} chat={crChat} me={ws.user?.name ?? ""} myUserId={ws.user?.id ?? null} canTopUp={ws.orgRole === "lead"} packagePending={reviewPackage?.status === "pending"} isLead={ws.orgRole === "lead"} flags={flags} showGuide={(ws.activeSession?.messages.length ?? 0) === 0} />
+              </CrDocumentFigureContext.Provider>
             </CrDocumentHoverContext.Provider>
             </CrDocumentViewContext.Provider>
           )}
@@ -3166,6 +3189,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
               <CrDocumentDiffView projectId={projectId} crId={openCrId} refreshKey={crDocRefreshKey} focus={crDocView.focus}
                 onExit={() => setCrDocView(null)}
                 proposalCount={(crChat.detail?.locations ?? []).filter((l) => l.conclusion !== "not_related" || isFailing(l)).length}
+                chatOnlyCount={(crChat.detail?.locations ?? []).filter((l) => (l.conclusion !== "not_related" || isFailing(l)) && needsOwnCard(l) && !crChat.isAccepted(l)).length}
                 decide={{
                   locations: crChat.detail?.locations ?? [],
                   isAccepted: crChat.isAccepted,
@@ -3376,16 +3400,19 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
 
         {shownPanel === "comments" && (
           <CommentsPanel
+            projectId={projectId}
             comments={comments.comments}
             loading={comments.loading}
             error={hookError(comments.error)}
             busy={comments.busy}
             canResolve={canEdit}
+            isLead={ws.orgRole === "lead"}
             pendingAnchor={pendingComment}
             onCancelPending={() => setPendingComment(null)}
             onSubmit={submitComment}
             onResolve={resolveComment}
             onReply={comments.reply}
+            onAssign={comments.assign}
             onShowSection={showSection}
             onFixByChat={canEdit && !mode1 ? fixCommentByChat : undefined}
             focusCommentIds={focusCommentIds}

@@ -22,7 +22,16 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/api/template-migration", () => api);
 vi.mock("@/lib/api/token-store", async (importOriginal) => ({ ...(await importOriginal<object>()), getActiveOrgId: () => "o1" }));
-vi.mock("@/lib/api/org-library", () => ({ listOrgTemplates: vi.fn(async () => []) }));
+vi.mock("@/lib/api/org-library", () => ({
+  listOrgTemplates: vi.fn(async () => []),
+  listOrgTemplatesPage: vi.fn(async (_org: string, query: { page: number; limit?: number }) => ({ items: [], meta: { page: query.page, limit: query.limit ?? 20, total: 0, totalPages: 1 } })),
+}));
+
+/** Bước chọn mẫu: mở lối phụ "Tải file mẫu" (đóng sẵn) rồi lấy ô chọn file. */
+const openFilePanel = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: /Tải file mẫu/ }));
+  return screen.getByLabelText("File mẫu (.docx)");
+};
 
 const summaryOf = (m: Migration) => ({ id: m.id, state: m.state, direction: m.direction, revertable: m.revertable, revert_blocked_reason: m.revert_blocked_reason, previous_template: m.previous_template, previous_standard: m.previous_standard, to: { template_id: m.to.template_id, standard: m.to.standard, version: m.to.version, name: m.to.name }, created_at: m.created_at, applied_at: m.applied_at });
 
@@ -68,7 +77,7 @@ describe("TemplateMigrationScreen", () => {
   it("lần trước đã áp dụng ⇒ vào thẳng bước chọn mẫu, không hiện kết quả cũ (mục thiếu + hoàn tác ở workspace)", async () => {
     open(migrationFixture({ state: "applied", applied_at: "2026-11-11T02:00:00.000Z", undecided: [] }));
     renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" orgRole="lead" preselect={{ templateId: "t1", version: 3 }} />);
-    expect(await screen.findByLabelText("File mẫu (.docx)")).toBeInTheDocument();
+    expect(await openFilePanel()).toBeInTheDocument();
     expect(screen.queryByText(/Đã chuyển tài liệu sang mẫu/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Hoàn tác lần đổi mẫu" })).not.toBeInTheDocument();
   });
@@ -111,7 +120,7 @@ describe("TemplateMigrationScreen", () => {
     const file = new File(["x"], "mau.docx");
 
     renderWithIntl(<TemplateMigrationScreen projectId="p1" orgId="o1" orgRole="analyst" />);
-    fireEvent.change(await screen.findByLabelText("File mẫu (.docx)"), { target: { files: [file] } });
+    fireEvent.change(await openFilePanel(), { target: { files: [file] } });
     fireEvent.click(screen.getByRole("button", { name: "Xem lại thay đổi" }));
     await waitFor(() => expect(api.startTemplateMigration).toHaveBeenCalledWith("p1", { kind: "file", file }));
     expect(await screen.findByRole("button", { name: "Tiếp tục" })).toBeInTheDocument();
@@ -148,6 +157,6 @@ describe("TemplateMigrationScreen", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Khôi phục" }));
     await waitFor(() => expect(api.restoreTemplateMigration).toHaveBeenCalledWith("p1", "m1"));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
-    expect(await screen.findByLabelText("File mẫu (.docx)")).toBeInTheDocument();
+    expect(await openFilePanel()).toBeInTheDocument();
   });
 });

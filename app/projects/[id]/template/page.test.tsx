@@ -15,7 +15,10 @@ vi.mock("@/lib/api/projects", () => ({ getProject: vi.fn(async () => ({ data: { 
 vi.mock("@/lib/api/orgs", () => ({ fetchOrganization: vi.fn(async () => ({ role: org.role })) }));
 vi.mock("@/lib/api/flags", () => ({ listFlags: vi.fn(async () => ({ data: [] })), keepFlag: vi.fn(), waiveFlag: vi.fn(), recomputeFlags: vi.fn() }));
 vi.mock("@/lib/api/template-migration", () => ({ listTemplateMigrations: vi.fn(async () => []), getTemplateMigration: vi.fn() }));
-vi.mock("@/lib/api/org-library", () => ({ listOrgTemplates: vi.fn(async () => []) }));
+vi.mock("@/lib/api/org-library", () => ({
+  listOrgTemplates: vi.fn(async () => []),
+  listOrgTemplatesPage: vi.fn(async (_org: string, query: { page: number; limit?: number }) => ({ items: [], meta: { page: query.page, limit: query.limit ?? 20, total: 0, totalPages: 1 } })),
+}));
 
 beforeEach(() => {
   nav.query = "";
@@ -29,7 +32,7 @@ describe("TemplateMigrationPage", () => {
     renderWithIntl(<TemplateMigrationPage />);
     expect(screen.getByRole("link", { name: "Quay lại tài liệu" })).toHaveAttribute("href", "/projects/p1");
     // Đầu trang dựng lại khi hết tải (đi cùng cột nội dung) ⇒ đợi bước chọn mẫu rồi mới đọc
-    expect(await screen.findByLabelText("File mẫu (.docx)")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Tải file mẫu/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Đổi mẫu tài liệu" })).toBeInTheDocument();
     expect(screen.getByText("Lumen")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();

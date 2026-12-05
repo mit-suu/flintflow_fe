@@ -151,11 +151,13 @@ describe.each<Locale>(["en"])("ws-doc i18n (%s)", (locale) => {
           rewriteError="boom"
         />
         <CommentsPanel
+          projectId="p1"
           comments={[comment(), comment({ comment_id: "CM-002", status: "resolved", resolution: { kind: "kept", reason: "Contract" } } as never)]}
           loading={false}
           error={null}
           busy={false}
           canResolve
+          isLead={false}
           pendingAnchor={{ sectionId: "fixed:1", label: "§1 Product Overview", blockIndex: 0 } as never}
           onCancelPending={vi.fn()}
           onSubmit={vi.fn()}

@@ -13,6 +13,12 @@ const headings = [
   { index: 1, heading_text: "Người dùng hệ thống", section_id: "unmapped", needs_review: true },
 ];
 
+/** Ô chọn tự dựng (combobox): bấm nút rồi chọn mục trong danh sách. */
+const choose = (label: string, option: string) => {
+  fireEvent.click(screen.getByRole("combobox", { name: label }));
+  fireEvent.mouseDown(screen.getByRole("option", { name: option }));
+};
+
 describe("MappingReview — rà mapping heading → section", () => {
   it("mục Cần xem lên đầu, đổi section báo đúng vị trí heading", () => {
     const onChange = vi.fn();
@@ -20,7 +26,7 @@ describe("MappingReview — rà mapping heading → section", () => {
     const rows = screen.getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent("Người dùng hệ thống");
     expect(rows[0]).toHaveTextContent("Cần xem");
-    fireEvent.change(screen.getByLabelText("Người dùng hệ thống"), { target: { value: "fixed:2.1" } });
+    choose("Người dùng hệ thống", options.find((o) => o.id === "fixed:2.1")!.label);
     expect(onChange).toHaveBeenCalledWith(1, "fixed:2.1");
   });
 
@@ -36,8 +42,8 @@ describe("MappingReview — rà mapping heading → section", () => {
       <MappingReview headings={[{ index: 0, heading_text: "5.1 Business Rules", section_id: "slot:business_rules" }]} sectionOptions={useSectionOptions()} onChange={() => {}} />
     );
     renderWithIntl(<Harness />);
-    const select = screen.getByLabelText("5.1 Business Rules") as HTMLSelectElement;
-    expect(select.selectedOptions[0]).toHaveTextContent("Quy tắc nghiệp vụ");
-    expect(select).not.toHaveDisplayValue("slot:business_rules");
+    const select = screen.getByRole("combobox", { name: "5.1 Business Rules" });
+    expect(select).toHaveTextContent("Quy tắc nghiệp vụ");
+    expect(select).not.toHaveTextContent("slot:business_rules");
   });
 });

@@ -6,6 +6,8 @@ import { mockTiming, mockTranslation, resetMockChangeFlowState, resetMockTransla
 import { mockServer } from "@/mocks/server";
 import { MOCK_PROJECT_ID, mockState, resetMockState } from "@/mocks/state";
 import WorkspacePage from "./page";
+import BackgroundDownloads from "@/components/layout/BackgroundDownloads";
+import { resetDownloadsForTest } from "@/lib/background-downloads";
 
 const { router } = vi.hoisted(() => ({ router: { push: vi.fn(), replace: vi.fn() } }));
 
@@ -25,6 +27,12 @@ beforeAll(() => {
   mockTiming.stepDelayMs = 0;
   mockServer.listen({ onUnhandledRequest: "error" });
 });
+// Lượt tải chạy ngầm: lỗi + "Dịch nốt" hiện ở thẻ góc màn hình (gắn ở layout gốc, trang không tự vẽ) ⇒ test vẽ kèm thẻ đó
+beforeEach(() => {
+  resetDownloadsForTest();
+  renderWithIntl(<BackgroundDownloads />);
+});
+
 beforeEach(() => {
   resetMockState();
   resetMockChangeFlowState();

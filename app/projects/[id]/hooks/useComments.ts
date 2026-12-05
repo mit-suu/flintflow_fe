@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createComment, listComments, replyComment, resolveComment } from "@/lib/api/comments";
-import type { SrsComment, CommentResolutionInput, CreateCommentRequest } from "@/types/comment";
+import { assignComment, createComment, listComments, replyComment, resolveComment } from "@/lib/api/comments";
+import type { SrsComment, CommentDraft, CommentResolutionInput, CreateCommentRequest } from "@/types/comment";
 import { userErrorMessage } from "@/lib/api/error-messages";
 import { HOOK_ERROR } from "@/lib/hook-errors";
 
@@ -15,7 +15,9 @@ export interface UseCommentsResult {
   reload: () => Promise<void>;
   create: (input: CreateCommentRequest) => Promise<SrsComment | null>;
   resolve: (commentId: string, resolution: CommentResolutionInput) => Promise<void>;
-  reply: (commentId: string, text: string) => Promise<void>;
+  reply: (commentId: string, draft: CommentDraft) => Promise<void>;
+  /** Lead giao / bỏ giao người xử lý. Lỗi ném ra (câu của BE) cho ô chọn hiện ngay dưới. */
+  assign: (commentId: string, assigneeId: string | null) => Promise<void>;
   /** Số comment đang mở theo `anchor.section_id` — `DocumentPane` vẽ chấm số trên từng mục. */
   openCountBySection: ReadonlyMap<string, number>;
 }
@@ -105,9 +107,9 @@ export function useComments(projectId: string, spineVersion: number | null): Use
 
   /** Trả lời trong chuỗi trao đổi của comment. Lỗi ném ra cho ô trả lời hiện ngay dưới ô (câu của BE nếu có). */
   const reply = useCallback(
-    async (commentId: string, text: string) => {
+    async (commentId: string, draft: CommentDraft) => {
       try {
-        const res = await replyComment(projectId, commentId, text);
+        const res = await replyComment(projectId, commentId, draft.text, draft.mention_ids);
         if (res.data) {
           const updated = res.data;
           setComments((prev) => prev.map((c) => (c.comment_id === updated.comment_id ? updated : c)));
@@ -119,6 +121,23 @@ export function useComments(projectId: string, spineVersion: number | null): Use
     [projectId]
   );
 
+  const assign = useCallback(
+    async (commentId: string, assigneeId: string | null) => {
+      try {
+        const res = await assignComment(projectId, commentId, assigneeId);
+        if (res.data) {
+          const updated = res.data;
+          setComments((prev) => prev.map((c) => (c.comment_id === updated.comment_id ? updated : c)));
+        }
+      } catch (err) {
+        // 409 COMMENT_NOT_OPEN: vừa có người kết luận ⇒ đọc lại để thấy trạng thái thật
+        await reload();
+        throw new Error(userErrorMessage(err, ""));
+      }
+    },
+    [projectId, reload]
+  );
+
   const openCountBySection = useMemo(() => {
     const counts = new Map<string, number>();
     for (const c of comments) {
@@ -128,5 +147,5 @@ export function useComments(projectId: string, spineVersion: number | null): Use
     return counts;
   }, [comments]);
 
-  return { comments, loading, error, busy, reload, create, resolve, reply, openCountBySection };
+  return { comments, loading, error, busy, reload, create, resolve, reply, assign, openCountBySection };
 }

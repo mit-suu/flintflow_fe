@@ -46,5 +46,6 @@ export const saveBlob = (blob: Blob, filename: string) => {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  // Lùi một nhịp: vài bản Firefox/Safari còn đọc link sau khi `click()` trả về - thu hồi ngay thì file không tải
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 };

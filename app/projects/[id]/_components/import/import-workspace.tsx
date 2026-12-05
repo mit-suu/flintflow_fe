@@ -49,6 +49,9 @@ const RUN_STATUSES: readonly ImportStatus[] = ["extracting", "baselining", "chec
  * (chế độ 4, FLF-416) ⇒ soạn phần thiếu (BE đổi dự án sang luồng soạn) — trang tự chuyển sang workspace khi project đổi. File bị
  * từ chối ⇒ lý do + chọn file khác ngay tại đây.
  */
+/** Trạng thái import đã có tài liệu (baseline v0 từ bước kiểm tra trở đi; chế độ 3 sang pipeline tạo mới). */
+const DOCUMENT_STATUSES: readonly ImportStatus[] = ["checking", "gap_review", "delivered", "change_requested", "drafting"];
+
 export default function ImportWorkspace({ projectId, onProjectChanged, pollMs }: ImportWorkspaceProps) {
   const t = useTranslations("workspace.import");
   const { project, credits, reload: reloadProject } = useMode1Project(projectId);
@@ -130,6 +133,9 @@ export default function ImportWorkspace({ projectId, onProjectChanged, pollMs }:
   };
 
   const showUpload = !doc || status === "preflight_rejected" || pickAnother;
+  // Xem & comment / Export chỉ có nghĩa khi đã có tài liệu (baseline đầu tiên ghi lúc sang bước kiểm tra): đọc khung, đang đọc file,
+  // kết quả đọc thiếu mục chưa có gì để xem / xuất ⇒ ẩn, không để bấm rồi trống
+  const hasDocument = !showUpload && !!status && DOCUMENT_STATUSES.includes(status);
   // SRS từ hộp Tạo dự án: đang tải, hoặc tải xong mà chưa đọc lại được lần import (BE đang đọc khung) ⇒ hiện ngay bố cục màn đọc
   // khung (trang đang quét, các ô ở 0) thay vì danh sách bước / ô tải file chớp qua; lỗi tải ⇒ màn bước có Thử lại
   const srsFailed = srsUpload?.status === "failed" && !doc && !pickAnother;
@@ -335,7 +341,7 @@ export default function ImportWorkspace({ projectId, onProjectChanged, pollMs }:
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-surface-container-lowest">
       {/* Chưa có file ⇒ không có gì để Xem & comment / Export */}
-      <WorkspaceHeader project={project} user={user} fallbackName={uploads?.projectName} baselineStatus={badge} documentActions={!(showUpload && !status)} onLogout={() => void logoutAndRedirect()} />
+      <WorkspaceHeader project={project} user={user} fallbackName={uploads?.projectName} baselineStatus={badge} documentActions={hasDocument} onLogout={() => void logoutAndRedirect()} />
       <main className="flex-1 min-h-0 overflow-y-auto ff-scroll">
         {/* Đang tải lần import / đang đọc khung / màn đọc khung: cột rộng như skeleton của trang (không bóp hẹp rồi nới ra) */}
         <div className={`${imp.awaitingStart || reading || imp.loading || showingProgress ? "max-w-[1180px]" : "max-w-[760px]"} mx-auto w-full px-4 sm:px-6 py-8 flex flex-col gap-4`}>

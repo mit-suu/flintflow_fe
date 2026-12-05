@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import LocaleSwitcher from "@/components/LocaleSwitcher";
 import BackLink from "@/components/ui/BackLink";
+import FilterSelect from "@/components/ui/FilterSelect";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
@@ -16,7 +17,7 @@ import { getProgress } from "@/lib/api/pipeline";
 import { getProject } from "@/lib/api/projects";
 import { fetchOrganization } from "@/lib/api/orgs";
 import { getActiveOrgId } from "@/lib/api/token-store";
-import { createComment, listComments, replyComment, resolveComment } from "@/lib/api/comments";
+import { assignComment, createComment, listComments, replyComment, resolveComment } from "@/lib/api/comments";
 import { userErrorMessage } from "@/lib/api/error-messages";
 import { resolvedDocumentLanguage, shownDocumentLanguage, translationMetaOf } from "@/lib/document-language";
 import { sectionLabel } from "../_components/DocumentPane";
@@ -33,7 +34,7 @@ import { useResizableWidth } from "../hooks/useResizableWidth";
 import type { DocumentTranslationMeta, RenderedDocument, RenderedSection } from "@/types/document";
 import type { ProgressResponse } from "@/types/pipeline";
 import type { Baseline } from "@/types/spine";
-import type { CommentResolutionInput, SrsComment } from "@/types/comment";
+import type { CommentDraft, CommentResolutionInput, SrsComment } from "@/types/comment";
 import type { OrgRole } from "@/types/organization";
 import type { DocumentLanguage, ProjectMode } from "@/types/project";
 
@@ -331,13 +332,13 @@ export default function ReadOnlyDocumentPage() {
     document.getElementById(pinDomId(key))?.scrollIntoView?.({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
   };
 
-  const post = async (text: string) => {
+  const post = async (draft: CommentDraft) => {
     if (!target) return;
     try {
       await createComment(projectId, {
         version: baseline ? { source: "baseline", baseline_id: baseline.id } : { source: "draft" },
         anchor: { section_id: target.section_id, block_index: target.block_index },
-        text,
+        ...draft,
       });
     } catch (err) {
       throw asUserError(err, t("postFailed"));
@@ -348,11 +349,22 @@ export default function ReadOnlyDocumentPage() {
     await refreshComments();
   };
 
-  const reply = async (commentId: string, text: string) => {
+  const reply = async (commentId: string, draft: CommentDraft) => {
     try {
-      await replyComment(projectId, commentId, text);
+      await replyComment(projectId, commentId, draft.text, draft.mention_ids);
     } catch (err) {
       throw asUserError(err, t("replyFailed"));
+    }
+    await refreshComments();
+  };
+
+  const assign = async (commentId: string, assigneeId: string | null) => {
+    try {
+      await assignComment(projectId, commentId, assigneeId);
+    } catch (err) {
+      // 409 COMMENT_NOT_OPEN: vừa có người kết luận ⇒ đọc lại để thấy trạng thái thật
+      await refreshComments();
+      throw asUserError(err, t("assignFailed"));
     }
     await refreshComments();
   };
@@ -392,28 +404,24 @@ export default function ReadOnlyDocumentPage() {
           <div className="flex items-center gap-2 flex-wrap">
             <LocaleSwitcher className="shrink-0" />
             {version !== null && (
-              <label className="flex items-center gap-2 text-body text-on-surface-variant">
+              <span className="flex items-center gap-2 text-body text-on-surface-variant">
                 <span className="max-sm:sr-only">{t("version")}</span>
-                <span className="relative inline-flex">
-                  <select
-                    value={version}
-                    onChange={(e) => {
-                      setLoading(true);
-                      setTarget(null);
-                      setVersion(e.target.value);
-                    }}
-                    className="appearance-none h-10 sm:h-9 pl-3 pr-8 rounded-control bg-surface-container-high text-body font-semibold text-on-surface cursor-pointer hover:bg-surface-container-highest transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  >
-                    {role !== "viewer" && <option value="draft">{t("draft")}</option>}
-                    {baselines.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {t("baselineOption", { version: b.version })}
-                      </option>
-                    ))}
-                  </select>
-                  <Icon name="chevron-down" size={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant" />
-                </span>
-              </label>
+                <FilterSelect
+                  label={t("version")}
+                  labelMode="value"
+                  portal
+                  value={version}
+                  options={[
+                    ...(role !== "viewer" ? [{ value: "draft", label: t("draft") }] : []),
+                    ...baselines.map((b) => ({ value: b.id, label: t("baselineOption", { version: b.version }) })),
+                  ]}
+                  onChange={(v) => {
+                    setLoading(true);
+                    setTarget(null);
+                    setVersion(v);
+                  }}
+                />
+              </span>
             )}
             {baseline && (
               <>
@@ -519,6 +527,7 @@ export default function ReadOnlyDocumentPage() {
             role={role}
             canCreateCr={mode === "import" && baselines.length > 0}
             commentBlockedReason={commentBlockedReason}
+            commentOnDraft={!baseline}
             versionLabel={versionLabel}
             anchorExists={anchorExists}
             target={target}
@@ -533,6 +542,7 @@ export default function ReadOnlyDocumentPage() {
             onCancelTarget={() => setTarget(null)}
             onPost={post}
             onReply={reply}
+            onAssign={assign}
             onResolve={resolve}
             onLocate={locate}
             onClose={isDesktop ? undefined : () => setSheetOpen(false)}

@@ -63,6 +63,12 @@ const setup = (over: Partial<React.ComponentProps<typeof DocTreePanel>> = {}, lo
   const row = (key: string) => view.container.querySelector<HTMLElement>(`[data-row="${key}"]`)!;
   return { ...view, onPatch, onDropText, row };
 };
+/** "Chỉ mục cần xem" bật sẵn khi còn mục đoán / chưa xếp ⇒ tắt để thấy mọi dòng. */
+const showAll = () => {
+  const only = screen.getByRole("switch");
+  expect(only).toBeChecked();
+  fireEvent.click(only);
+};
 
 describe("DocTreePanel - cây Tài liệu của bạn (business-flow §3.1.2)", () => {
   // Đã xem hiệu ứng ⇒ vào thẳng trạng thái đã lắng
@@ -70,6 +76,7 @@ describe("DocTreePanel - cây Tài liệu của bạn (business-flow §3.1.2)", 
 
   it("cây theo thứ tự file; mục FlintFlow thêm đứng trong chương của nó, có nhãn mới và không tích / kéo được", () => {
     const { container, row } = setup();
+    showAll();
     const keys = [...container.querySelectorAll("[data-row]")].map((r) => r.getAttribute("data-row"));
     expect(keys).toEqual(["c1", "r1", "r2", "added:fixed:2.3", "c4", "r8", "r9", "c6"]);
     expect(row("added:fixed:2.3")).toHaveTextContent("mới");
@@ -77,14 +84,18 @@ describe("DocTreePanel - cây Tài liệu của bạn (business-flow §3.1.2)", 
     expect(row("added:fixed:2.3").getAttribute("title")).toContain("FlintFlow soạn sau khi bấm Bắt đầu");
   });
 
-  it("vệt đoán / chưa rõ có chữ cho trình đọc màn hình (không chỉ màu)", () => {
+  it("vệt đoán / chưa rõ có chữ cho trình đọc màn hình (không chỉ màu); dòng có chữ xám nói chỗ của mục", () => {
     const { row } = setup();
-    expect(row("r2")).toHaveTextContent("(được đề xuất)");
-    expect(row("r1")).not.toHaveTextContent("(được đề xuất)");
+    expect(row("r2")).toHaveTextContent("(FlintFlow tự xếp, chờ duyệt)");
+    expect(row("r2")).toHaveTextContent(/Tổng quan · /);
+    showAll();
+    expect(row("r1")).not.toHaveTextContent("(FlintFlow tự xếp, chờ duyệt)");
+    expect(row("r1")).toHaveTextContent(/Tổng quan · /);
   });
 
   it("tích chương ⇒ tích cả cụm; bỏ một mục con ⇒ ô chương nửa chừng; thanh tối hiện Duyệt khi có mục đoán", () => {
     const { row } = setup();
+    showAll();
     fireEvent.click(row("c1"));
     expect(screen.getByText("Đã chọn 3")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Duyệt 1/ })).toBeInTheDocument();
@@ -94,6 +105,7 @@ describe("DocTreePanel - cây Tài liệu của bạn (business-flow §3.1.2)", 
 
   it("Duyệt trên thanh tối ⇒ một lệnh gửi đúng mục đoán về đúng loại đã đoán", async () => {
     const { row, onPatch } = setup();
+    showAll();
     fireEvent.click(row("c4"));
     fireEvent.click(screen.getByRole("button", { name: /Duyệt 1/ }));
     await waitFor(() => expect(onPatch).toHaveBeenCalledWith([{ block_id: "r9", section_id: "fixed:4.2.4" }]));
@@ -112,38 +124,57 @@ describe("DocTreePanel - cây Tài liệu của bạn (business-flow §3.1.2)", 
 
   it("Ngoài phạm vi / Đưa vào phạm vi trên thanh tối", async () => {
     const { row, onPatch } = setup();
+    showAll();
     fireEvent.click(row("c6"));
     fireEvent.click(screen.getByRole("button", { name: "Đưa vào phạm vi" }));
     await waitFor(() => expect(onPatch).toHaveBeenCalledWith([{ block_id: "c6", scope: "in_scope" }]));
   });
 
-  it("Bỏ chữ trên thanh tối gửi cả tập khoá (giữ mục đã bỏ trước đó); Giữ hết gửi tập rỗng", async () => {
+  it("Bỏ chữ trên thanh tối gửi cả tập khoá (giữ mục đã bỏ trước đó); Chọn tất cả rồi Dùng lại gửi tập rỗng", async () => {
     const { row, onDropText } = setup();
+    showAll();
+    // Không còn nút Dùng lại / Soạn mới tất cả riêng: chỉ qua thanh tối
+    expect(screen.queryByRole("button", { name: "Dùng lại tất cả" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Soạn mới tất cả" })).not.toBeInTheDocument();
     fireEvent.click(row("r1"));
     fireEvent.click(screen.getByRole("button", { name: "Soạn mới" }));
     await waitFor(() => expect(onDropText).toHaveBeenCalledWith(["r9", "r1"]));
-    fireEvent.click(screen.getByRole("button", { name: "Dùng lại tất cả" }));
+    await waitFor(() => expect(screen.queryByText(/^Đã chọn/)).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("checkbox", { name: "Chọn tất cả" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dùng lại" }));
     await waitFor(() => expect(onDropText).toHaveBeenLastCalledWith([]));
   });
 
-  it("Chọn tất cả theo bộ lọc: chỉ tích các mục đang hiện", () => {
+  it("Chọn tất cả theo bộ lọc: chỉ tích các mục đang hiện (Chỉ mục cần xem bật sẵn)", () => {
     setup();
-    fireEvent.click(screen.getByRole("switch"));
+    expect(screen.getByRole("switch")).toBeChecked();
     fireEvent.click(screen.getByRole("checkbox", { name: "Chọn tất cả" }));
     expect(screen.getByText("Đã chọn 2")).toBeInTheDocument();
   });
 
-  it("thả chương vào một nhóm ⇒ một lệnh cho cả cụm + thông báo có Hoàn tác", async () => {
+  it("thả chương vào một phần của nhóm ⇒ một lệnh cho cả cụm, mục không có phần hợp ở lại + thông báo có Hoàn tác", async () => {
     const { row, container, onPatch } = setup();
+    showAll();
     const dt = { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: "" };
     fireEvent.dragStart(row("c1"), { dataTransfer: dt });
     await act(() => new Promise((r) => requestAnimationFrame(() => r(null))));
-    const bin = [...container.querySelectorAll("li")].find((li) => li.textContent?.includes("Tổng quan"))!;
+    // Tiêu đề chương không hợp sẵn phần nào của Chức năng ⇒ chọn phần trong bảng
+    const bin = [...container.querySelectorAll("li")].find((li) => li.textContent?.includes("Chức năng"))!;
     fireEvent.dragOver(bin, { dataTransfer: dt });
-    fireEvent.drop(bin, { dataTransfer: dt });
+    const part = (await screen.findByRole("listbox")).querySelector<HTMLElement>("[data-kind]")!;
+    const kind = part.dataset.kind!;
+    fireEvent.dragOver(part, { dataTransfer: dt });
+    fireEvent.drop(part, { dataTransfer: dt });
     await waitFor(() => expect(onPatch).toHaveBeenCalledTimes(1));
-    expect(onPatch.mock.calls[0][0].length).toBeGreaterThan(1);
-    expect(await screen.findByRole("button", { name: "Hoàn tác" })).toBeInTheDocument();
+    // Chương nhận đúng phần đã chọn, Release Scope theo gợi ý vào Product functions; Goals không có phần hợp nên không gửi
+    expect(onPatch.mock.calls[0][0]).toEqual([
+      { block_id: "c1", section_id: kind },
+      { block_id: "r2", section_id: "slot:features" },
+    ]);
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent("Đã chuyển 2/3 mục vào Chức năng.");
+    expect(status).toHaveTextContent("Goals ở lại: nhóm này không có phần hợp.");
+    expect(screen.getByRole("button", { name: "Hoàn tác" })).toBeInTheDocument();
   });
 
   it("bóng kéo mang màu của dòng: mục đoán vàng", () => {
@@ -157,11 +188,12 @@ describe("DocTreePanel - cây Tài liệu của bạn (business-flow §3.1.2)", 
   it("lỗi chồng mục ⇒ báo trùng nêu đúng tiêu đề hai heading của file; Xem mục trùng chọn cả hai", async () => {
     const onPatch = vi.fn().mockResolvedValue({ ok: false, overlaps: [{ section_id: "fixed:1", slot_id: "slot:goals" }] });
     const { row } = setup({ onPatch });
+    showAll();
     fireEvent.click(row("c4"));
     fireEvent.click(screen.getByRole("button", { name: /Duyệt 1/ }));
     const status = await screen.findByRole("status");
-    expect(status).toHaveTextContent("Nội dung bị trùng lặp");
-    expect(status).toHaveTextContent(/“Product Overview” đã gồm nội dung .+ Nếu giữ cả “Goals”/);
+    expect(status).toHaveTextContent("Chưa chuyển được");
+    expect(status).toHaveTextContent(/“Product Overview” đang giữ cả phần chứa .+ Đưa thêm “Goals” vào .+ FlintFlow giữ nguyên như cũ/);
     expect(status).not.toHaveTextContent("Chưa lưu được");
     fireEvent.click(screen.getByRole("button", { name: "Xem mục trùng" }));
     // Chọn đúng hai heading (c1 là chương nên hiện chọn một phần)
@@ -171,28 +203,31 @@ describe("DocTreePanel - cây Tài liệu của bạn (business-flow §3.1.2)", 
 
   it("cặp trùng có sẵn ⇒ nhãn trùng nội dung cố định ở cả hai heading", () => {
     const { row } = setup();
+    showAll();
     expect(row("c1")).toHaveTextContent("trùng nội dung");
     expect(row("r1")).toHaveTextContent("trùng nội dung");
     expect(row("r8")).not.toHaveTextContent("trùng nội dung");
   });
 
-  it("mục cần phân loại ⇒ chip đỏ riêng, tách khỏi chip mục được đề xuất; mục đã tự chọn giữ nguyên thì không tính", () => {
+  it("mục chưa xếp được ⇒ chip đỏ riêng, tách khỏi chip mục FlintFlow tự xếp; mục đã tự chọn giữ nguyên thì không tính", () => {
     const withUnsure = { ...profile, heading_map: profile.heading_map.map((e) => (e.block_id === "r8" ? { ...e, section_id: "unmapped", confirmed: false } : e)) } as TemplateProfile;
     const nodes = buildDocTree(withUnsure, preview, text);
     const view = renderWithIntl(<DocTreePanel nodes={nodes} playKey="t1" onPatch={vi.fn()} onDropText={vi.fn()} />, "vi");
-    expect(screen.getByRole("button", { name: "1 mục cần phân loại" })).toBeInTheDocument();
-    expect(screen.getByText(/2 mục được đề xuất/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "1 mục chưa xếp được" })).toBeInTheDocument();
+    expect(screen.getByText(/2 mục FlintFlow tự xếp, chờ duyệt/)).toBeInTheDocument();
     view.unmount();
     const kept = { ...withUnsure, heading_map: withUnsure.heading_map.map((e) => (e.block_id === "r8" ? { ...e, confirmed: true } : e)) } as TemplateProfile;
     renderWithIntl(<DocTreePanel nodes={buildDocTree(kept, preview, text)} playKey="t1" onPatch={vi.fn()} onDropText={vi.fn()} />, "vi");
-    expect(screen.queryByRole("button", { name: /cần phân loại/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /chưa xếp được/ })).not.toBeInTheDocument();
   });
 
   it("chỉ xem ⇒ không ô tích, không tay nắm, không Giữ / Bỏ chữ", () => {
     const { row } = setup({ readOnly: true });
+    showAll();
     expect(row("r1")).not.toHaveAttribute("draggable", "true");
+    expect(row("r1")).not.toHaveAttribute("role", "button");
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Dùng lại tất cả" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(Dùng lại|Soạn mới)$/ })).not.toBeInTheDocument();
   });
 
   it("bản tiếng Anh không sót tiếng Việt", () => {
@@ -207,9 +242,9 @@ describe("DocTreePanel - hiệu ứng cắt / bay", () => {
   it("lần đầu mở ⇒ trang thô + nút Bỏ qua; Bỏ qua ⇒ trạng thái đã lắng, nhớ đã xem", async () => {
     const { row } = setup();
     expect(await screen.findByRole("button", { name: "Bỏ qua hiệu ứng" })).toBeInTheDocument();
-    expect(row("r2")).not.toHaveTextContent("(được đề xuất)");
+    expect(row("r2")).not.toHaveTextContent("(FlintFlow tự xếp, chờ duyệt)");
     fireEvent.click(screen.getByRole("button", { name: "Bỏ qua hiệu ứng" }));
-    expect(row("r2")).toHaveTextContent("(được đề xuất)");
+    expect(row("r2")).toHaveTextContent("(FlintFlow tự xếp, chờ duyệt)");
     expect(localStorage.getItem("ff:absorb-seen:t1")).toBe("1");
   });
 

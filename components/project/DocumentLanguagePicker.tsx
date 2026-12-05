@@ -46,7 +46,7 @@ export default function DocumentLanguagePicker({ value, onChange, disabled = fal
       aria-label={labelledBy ? undefined : t("label")}
       aria-disabled={disabled || undefined}
       // Nền xám như ô tên dự án; nút đang chọn nổi nền trắng — không viền
-      className="inline-flex self-start gap-1 p-1 rounded-control bg-surface-container"
+      className="inline-flex self-start gap-1 p-1 rounded-control bg-surface-container-high"
     >
       {LANGUAGES.map((language) => {
         const checked = value === language;
@@ -65,7 +65,7 @@ export default function DocumentLanguagePicker({ value, onChange, disabled = fal
             onKeyDown={(e) => onKeyDown(e, language)}
             className={`px-3.5 h-8 flex items-center rounded-inner text-body font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary ${
               disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"
-            } ${checked ? "bg-surface-container-lowest text-on-surface" : "text-on-surface-variant hover:text-on-surface"}`}
+            } ${checked ? "bg-surface-container-lowest text-on-surface shadow-[0_1px_2px_rgba(25,24,23,0.12)]" : "text-on-surface-variant hover:text-on-surface"}`}
           >
             {t(language)}
           </div>

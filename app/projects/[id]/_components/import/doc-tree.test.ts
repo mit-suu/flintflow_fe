@@ -176,17 +176,18 @@ describe("cụm", () => {
 });
 
 describe("clusterMovePatch - 3 ví dụ đã duyệt 03/12", () => {
-  it("chương 1 vào Overview: 6/6 đi, mỗi mục một loại riêng", () => {
+  it("chương 1 vào Overview: mỗi mục một loại riêng; mục đã ở sẵn không gửi; phần nhỏ của fixed:1 bị chặn vì chương đã giữ fixed:1", () => {
     const kinds = kindsOfBin("overview", KINDS);
     const res = clusterMovePatch(nodes, clusterOf(nodes, "c1"), { bin: "overview", kinds: [...kinds, ...kindsOfBin("rules", KINDS), ...kindsOfBin("functions", KINDS)] }, { key: "c1", kind: "fixed:1" });
-    expect(res.stayed).toEqual([]);
+    // c1 đã mang fixed:1, r1 đã mang slot:goals trong Overview ⇒ để nguyên, không gửi lại
+    expect(res.already.map((n) => n.key)).toEqual(["c1", "r1"]);
+    // slot:high_rules / slot:context là phần nhỏ của fixed:1 (c1 giữ) ⇒ nhận nữa là in hai lần ⇒ ở lại, nêu tên tiêu đề đang giữ
+    expect(res.stayed.map((n) => n.key)).toEqual(["r4", "r5"]);
+    expect(res.blockedBy).toEqual({ r4: "Product Overview", r5: "Product Overview" });
+    // r2: slot:scope cũng bị fixed:1 chặn ⇒ lấy gợi ý kế tiếp còn trống
     expect(res.patch).toEqual([
-      { block_id: "c1", section_id: "fixed:1" },
-      { block_id: "r1", section_id: "slot:goals" },
-      { block_id: "r2", section_id: "slot:scope" },
+      { block_id: "r2", section_id: "slot:features" },
       { block_id: "r3", section_id: "slot:functional_requirements" },
-      { block_id: "r4", section_id: "slot:high_rules" },
-      { block_id: "r5", section_id: "slot:context" },
     ]);
   });
 
@@ -200,10 +201,13 @@ describe("clusterMovePatch - 3 ví dụ đã duyệt 03/12", () => {
     ]);
   });
 
-  it("chương 4 vào Non-functional: mục đoán giữ loại (gửi lại để chuyển trắng)", () => {
+  it("chương 4 vào Non-functional: mục đoán giữ loại (gửi lại để chuyển trắng); tiêu đề lặp không lấy loại tiêu đề khác vừa giữ", () => {
     const res = clusterMovePatch(nodes, clusterOf(nodes, "c4"), { bin: "nfr", kinds: kindsOfBin("nfr", KINDS) });
-    expect(res.stayed).toEqual([]);
-    expect(res.patch).toContainEqual({ block_id: "r9", section_id: "fixed:4.2.4" });
+    expect(res.already.map((n) => n.key)).toEqual(["r8"]);
+    // r10 "Security (again)" chỉ hợp fixed:4.2.4 mà r9 vừa nhận ⇒ một loại một tiêu đề ⇒ ở lại
+    expect(res.stayed.map((n) => n.key)).toEqual(["r10"]);
+    expect(res.blockedBy).toEqual({ r10: "Security" });
+    expect(res.patch).toEqual([{ block_id: "r9", section_id: "fixed:4.2.4" }]);
     expect(res.patch.some((p) => p.block_id === "c4")).toBe(false);
   });
 

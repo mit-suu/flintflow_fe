@@ -1,5 +1,5 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test/intl";
 import LocaleSwitcher from "./LocaleSwitcher";
 
@@ -14,12 +14,31 @@ const clearCookie = () => {
   document.cookie = "NEXT_LOCALE=; path=/; max-age=0";
 };
 
+/** Khối nền trượt 200ms rồi mới đổi ngôn ngữ thật (ghi cookie, refresh, PATCH). */
+const SLIDE_MS = 200;
+
+const finishSlide = () =>
+  act(() => {
+    vi.advanceTimersByTime(SLIDE_MS);
+  });
+
+/** Bấm nút rồi chờ hết thời gian trượt. */
+const clickAndSlide = (name: string) => {
+  fireEvent.click(screen.getByRole("button", { name }));
+  finishSlide();
+};
+
 describe("LocaleSwitcher", () => {
   beforeEach(() => {
+    vi.useFakeTimers();
     refresh.mockClear();
     account.updateMyLocale.mockClear();
     account.token = null;
     clearCookie();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("đánh dấu ngôn ngữ đang dùng", () => {
@@ -29,9 +48,14 @@ describe("LocaleSwitcher", () => {
     expect(screen.getByRole("group", { name: "Ngôn ngữ" })).toBeInTheDocument();
   });
 
-  it("chọn ngôn ngữ khác ⇒ ghi cookie NEXT_LOCALE rồi refresh để server render lại", () => {
+  it("chọn ngôn ngữ khác ⇒ khối nền trượt ngay, hết lượt trượt mới ghi cookie NEXT_LOCALE rồi refresh", () => {
     renderWithIntl(<LocaleSwitcher />, "vi");
     fireEvent.click(screen.getByRole("button", { name: "English" }));
+    expect(screen.getByRole("button", { name: "English" })).toHaveAttribute("aria-pressed", "true");
+    expect(document.cookie).not.toContain("NEXT_LOCALE");
+    expect(refresh).not.toHaveBeenCalled();
+
+    finishSlide();
     expect(document.cookie).toContain("NEXT_LOCALE=en");
     expect(refresh).toHaveBeenCalledOnce();
   });
@@ -45,7 +69,7 @@ describe("LocaleSwitcher", () => {
     Object.defineProperty(document, "startViewTransition", { value: startViewTransition, configurable: true });
 
     renderWithIntl(<LocaleSwitcher />, "vi");
-    fireEvent.click(screen.getByRole("button", { name: "English" }));
+    clickAndSlide("English");
 
     expect(startViewTransition).toHaveBeenCalledOnce();
     // Refresh chạy TRONG callback: ảnh chụp "trước" phải lấy xong rồi cây mới được tráo
@@ -61,21 +85,22 @@ describe("LocaleSwitcher", () => {
   it("trình duyệt không có View Transitions ⇒ vẫn đổi, chỉ không có hiệu ứng", () => {
     expect((document as { startViewTransition?: unknown }).startViewTransition).toBeUndefined();
     renderWithIntl(<LocaleSwitcher />, "vi");
-    fireEvent.click(screen.getByRole("button", { name: "English" }));
+    clickAndSlide("English");
     expect(refresh).toHaveBeenCalledOnce();
     expect(document.cookie).toContain("NEXT_LOCALE=en");
   });
 
   it("chưa đăng nhập ⇒ chỉ ghi cookie, không gọi BE", () => {
     renderWithIntl(<LocaleSwitcher />, "vi");
-    fireEvent.click(screen.getByRole("button", { name: "English" }));
+    clickAndSlide("English");
+    expect(document.cookie).toContain("NEXT_LOCALE=en");
     expect(account.updateMyLocale).not.toHaveBeenCalled();
   });
 
   it("đã đăng nhập ⇒ lưu luôn vào tài khoản (PATCH /users/me)", () => {
     account.token = "jwt";
     renderWithIntl(<LocaleSwitcher />, "vi");
-    fireEvent.click(screen.getByRole("button", { name: "English" }));
+    clickAndSlide("English");
     expect(account.updateMyLocale).toHaveBeenCalledWith("en");
     expect(document.cookie).toContain("NEXT_LOCALE=en");
   });
@@ -85,20 +110,22 @@ describe("LocaleSwitcher", () => {
     account.token = "jwt";
     account.updateMyLocale.mockRejectedValueOnce(new Error("400 VALIDATION_ERROR"));
     renderWithIntl(<LocaleSwitcher />, "vi");
-    fireEvent.click(screen.getByRole("button", { name: "English" }));
+    clickAndSlide("English");
 
     expect(document.cookie).toContain("NEXT_LOCALE=en");
     expect(refresh).toHaveBeenCalledOnce();
+    // Lỗi đến qua promise chứ không qua timer ⇒ chờ bằng đồng hồ thật
+    vi.useRealTimers();
     await waitFor(() =>
       expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("[LocaleSwitcher]"), expect.any(Error))
     );
     consoleError.mockRestore();
   });
 
-  it("bấm lại ngôn ngữ đang dùng thì không làm gì", () => {
+  it("công tắc: bấm cả ngôn ngữ đang dùng cũng chuyển sang ngôn ngữ còn lại", () => {
     renderWithIntl(<LocaleSwitcher />, "en");
-    fireEvent.click(screen.getByRole("button", { name: "English" }));
-    expect(document.cookie).not.toContain("NEXT_LOCALE");
-    expect(refresh).not.toHaveBeenCalled();
+    clickAndSlide("English");
+    expect(document.cookie).toContain("NEXT_LOCALE=vi");
+    expect(refresh).toHaveBeenCalledOnce();
   });
 });

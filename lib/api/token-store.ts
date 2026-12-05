@@ -105,6 +105,12 @@ export const getActiveOrgId = (): string | null => {
   return (token ? decodeJwt(token)?.orgId : null) ?? null;
 };
 
+/** User đang đăng nhập, đọc từ claim trong access token (cùng nguồn BE dùng); chưa có token ⇒ `null`. */
+export const getCurrentUserId = (): string | null => {
+  const token = getAccessToken();
+  return (token ? decodeJwt(token)?.userId : null) ?? null;
+};
+
 /**
  * Có phiên đăng nhập không, kể cả khi tab vừa mở chưa kịp refresh lấy token vào bộ nhớ: dựa vào `userRole`
  * (không bí mật) lưu cùng lúc đăng nhập và xoá lúc đăng xuất.
