@@ -16,7 +16,7 @@ import { getProgress } from "@/lib/api/pipeline";
 import { getProject } from "@/lib/api/projects";
 import { fetchOrganization } from "@/lib/api/orgs";
 import { getActiveOrgId } from "@/lib/api/token-store";
-import { createComment, listComments, replyComment, resolveComment } from "@/lib/api/comments";
+import { assignComment, createComment, listComments, replyComment, resolveComment } from "@/lib/api/comments";
 import { userErrorMessage } from "@/lib/api/error-messages";
 import { resolvedDocumentLanguage, shownDocumentLanguage, translationMetaOf } from "@/lib/document-language";
 import { sectionLabel } from "../_components/DocumentPane";
@@ -33,7 +33,7 @@ import { useResizableWidth } from "../hooks/useResizableWidth";
 import type { DocumentTranslationMeta, RenderedDocument, RenderedSection } from "@/types/document";
 import type { ProgressResponse } from "@/types/pipeline";
 import type { Baseline } from "@/types/spine";
-import type { CommentResolutionInput, SrsComment } from "@/types/comment";
+import type { CommentDraft, CommentResolutionInput, SrsComment } from "@/types/comment";
 import type { OrgRole } from "@/types/organization";
 import type { DocumentLanguage, ProjectMode } from "@/types/project";
 
@@ -331,13 +331,13 @@ export default function ReadOnlyDocumentPage() {
     document.getElementById(pinDomId(key))?.scrollIntoView?.({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
   };
 
-  const post = async (text: string) => {
+  const post = async (draft: CommentDraft) => {
     if (!target) return;
     try {
       await createComment(projectId, {
         version: baseline ? { source: "baseline", baseline_id: baseline.id } : { source: "draft" },
         anchor: { section_id: target.section_id, block_index: target.block_index },
-        text,
+        ...draft,
       });
     } catch (err) {
       throw asUserError(err, t("postFailed"));
@@ -348,11 +348,22 @@ export default function ReadOnlyDocumentPage() {
     await refreshComments();
   };
 
-  const reply = async (commentId: string, text: string) => {
+  const reply = async (commentId: string, draft: CommentDraft) => {
     try {
-      await replyComment(projectId, commentId, text);
+      await replyComment(projectId, commentId, draft.text, draft.mention_ids);
     } catch (err) {
       throw asUserError(err, t("replyFailed"));
+    }
+    await refreshComments();
+  };
+
+  const assign = async (commentId: string, assigneeId: string | null) => {
+    try {
+      await assignComment(projectId, commentId, assigneeId);
+    } catch (err) {
+      // 409 COMMENT_NOT_OPEN: vừa có người kết luận ⇒ đọc lại để thấy trạng thái thật
+      await refreshComments();
+      throw asUserError(err, t("assignFailed"));
     }
     await refreshComments();
   };
@@ -519,6 +530,7 @@ export default function ReadOnlyDocumentPage() {
             role={role}
             canCreateCr={mode === "import" && baselines.length > 0}
             commentBlockedReason={commentBlockedReason}
+            commentOnDraft={!baseline}
             versionLabel={versionLabel}
             anchorExists={anchorExists}
             target={target}
@@ -533,6 +545,7 @@ export default function ReadOnlyDocumentPage() {
             onCancelTarget={() => setTarget(null)}
             onPost={post}
             onReply={reply}
+            onAssign={assign}
             onResolve={resolve}
             onLocate={locate}
             onClose={isDesktop ? undefined : () => setSheetOpen(false)}

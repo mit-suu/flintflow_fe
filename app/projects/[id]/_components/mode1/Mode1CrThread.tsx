@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Icon from "@/components/ui/Icon";
 import InfoTip from "@/components/ui/info-tip";
+import FilterSelect from "@/components/ui/FilterSelect";
 import { CR_MAX_MATERIALS, NEW_CR_SOURCE_KINDS, type CrDetail, type CrLocation } from "@/types/change-request";
 import { canKeepViolations, fromApprovedPreview, inApprovedBatch, isAutoRejectReason, isFailing, isWarningPending, type CrChat, type CrChatPrefill, type CrChatSource } from "../../hooks/mode1/useCrChat";
 import ClarifyPanel, { CrAskCard, crAskQuestions } from "./ClarifyPanel";
@@ -125,13 +126,16 @@ function RequesterCard({ me, busy, onStart, onCancel, prefill }: { me: string; b
         >
           {/* Đang mở CR: khoá cả form, không chỉ nút */}
           <fieldset disabled={busy} className="flex flex-col gap-1.5 min-w-0 disabled:opacity-60">
-          <select aria-label={t("sourceAria")} value={kind} onChange={(e) => setKind(e.target.value as CrChatSource["kind"])} className="px-2 py-1.5 rounded-control bg-surface-container-high text-body">
-            {NEW_CR_SOURCE_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {crSource(k)}
-              </option>
-            ))}
-          </select>
+          <FilterSelect
+            label={t("sourceAria")}
+            labelMode="value"
+            fullWidth
+            portal
+            disabled={busy}
+            value={kind}
+            options={NEW_CR_SOURCE_KINDS.map((k) => ({ value: k, label: crSource(k) }))}
+            onChange={setKind}
+          />
           <input aria-label={t("requesterAria")} value={requester} onChange={(e) => setRequester(e.target.value)} placeholder={t("requesterPlaceholder")} className="px-2 py-1.5 rounded-control bg-surface-container-high text-body" />
           <input aria-label={t("refAria")} value={ref} onChange={(e) => setRef(e.target.value)} placeholder={t("refPlaceholder")} className="px-2 py-1.5 rounded-control bg-surface-container-high text-body" />
           <div className="flex gap-1.5 justify-end">

@@ -17,6 +17,7 @@ import { useMode1Labels } from "./i18n";
 import { crHref } from "./prefill";
 import { useFlagCrHref } from "./flag-cr-href";
 import DisclosureChevron, { SUMMARY_RESET_CLASS } from "@/components/ui/disclosure-chevron";
+import { SourceCommentLine } from "../comment-trace";
 
 interface ReviewPackagePanelProps {
   projectId: string;
@@ -46,7 +47,7 @@ function PackageGroup({ title, children }: { title: string; children: ReactNode 
 }
 
 /** Một mục của gói: thẻ phẳng, dòng trên chip + tiêu đề (cắt một dòng, đủ chữ ở tooltip), dòng dưới người ghi (tên + email). */
-function PackageRow({ chip, title, person }: { chip: ReactNode; title: string; person: ReactNode }) {
+function PackageRow({ chip, title, person, source }: { chip: ReactNode; title: string; person: ReactNode; source?: ReactNode }) {
   return (
     <li className="flex flex-col gap-1 rounded-control bg-surface-container-lowest px-3 py-2.5">
       <div className="flex min-w-0 items-start gap-2">
@@ -56,6 +57,7 @@ function PackageRow({ chip, title, person }: { chip: ReactNode; title: string; p
         </span>
       </div>
       <div className="flex min-w-0 text-caption text-on-surface-variant">{person}</div>
+      {source && <div className="flex min-w-0">{source}</div>}
     </li>
   );
 }
@@ -244,6 +246,7 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
                   }
                   title={L.humanizeText(cr.title)}
                   person={<PersonName name={cr.created_by_name} email={cr.created_by_email} fallback={cr.requester} />}
+                  source={cr.source_comment ? <SourceCommentLine source={cr.source_comment} projectId={projectId} /> : undefined}
                 />
               ))}
             </ul>

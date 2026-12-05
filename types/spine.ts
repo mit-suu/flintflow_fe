@@ -4,6 +4,8 @@
  * Tên field giữ snake_case y như `srs-spine.md` §2 để path op khớp tài liệu.
  */
 
+import type { SourceComment } from "./comment";
+
 /** Chuỗi ISO 8601. */
 export type IsoDateTime = string;
 
@@ -406,6 +408,8 @@ export interface Change {
   at: IsoDateTime;
   by: string;
   step_id: string | null;
+  /** `GET /changes`: comment được lượt thay đổi này sửa (`null` nếu không có); chỗ khác không gửi. */
+  source_comment?: SourceComment | null;
 }
 
 export type UsageState = "reserved" | "deducted" | "refunded";

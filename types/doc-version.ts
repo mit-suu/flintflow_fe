@@ -2,6 +2,7 @@
  * Version tài liệu + release mode 1 — bám `flintflow_be/src/modules/doc-version/doc-version.dto.ts` (FLF-171).
  * Import `0.1`; mỗi CR ghi xong lên minor (`0.2`…); release lên major (`1.0`…).
  */
+import type { SourceComment } from "./comment";
 import type { BlockDiffEntry, BlockDiffSummary, DiffSectionStat } from "./import";
 import type { Baseline, IsoDateTime } from "./spine";
 
@@ -73,6 +74,8 @@ export interface ReviewPackageCr {
   source: { kind: string; ref: string | null };
   result_doc_version: string | null;
   written_at: IsoDateTime;
+  /** Comment là nguồn của CR (CR ghi lượt sửa comment, hoặc chuyển từ comment); không có ⇒ `null` / vắng. */
+  source_comment?: SourceComment | null;
 }
 
 /** FLF-466: mỗi thay đổi hệ thống một dòng riêng trong gói (không phải CR). */

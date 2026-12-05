@@ -251,6 +251,14 @@ const cases: EndpointCase[] = [
     post({ version: { source: "draft" }, anchor: { section_id: "fixed:2.1", block_index: 0 }, text: "Rõ hơn" }),
   ],
   ["replyComment", () => comments.replyComment("p1", "CM-001", "Đồng ý"), "/projects/p1/comments/CM-001/replies", post({ text: "Đồng ý" })],
+  [
+    "replyComment (có tag)",
+    () => comments.replyComment("p1", "CM-001", "@Lân xem", ["u2"]),
+    "/projects/p1/comments/CM-001/replies",
+    post({ text: "@Lân xem", mention_ids: ["u2"] }),
+  ],
+  ["assignComment", () => comments.assignComment("p1", "CM-001", "u2"), "/projects/p1/comments/CM-001/assignee", { method: "PATCH", body: JSON.stringify({ assignee_id: "u2" }) }],
+  ["assignComment (bỏ giao)", () => comments.assignComment("p1", "CM-001", null), "/projects/p1/comments/CM-001/assignee", { method: "PATCH", body: JSON.stringify({ assignee_id: null }) }],
   ["createBaseline", () => exportApi.createBaseline("p1", 12), "/projects/p1/baseline", post({ base_version: 12 })],
   ["submitBaseline", () => exportApi.submitBaseline("p1", 12), "/projects/p1/baseline/submit", post({ base_version: 12 })],
   [
@@ -265,7 +273,8 @@ const cases: EndpointCase[] = [
     "/projects/p1/comments",
     post({ version: { source: "draft" }, anchor: { section_id: "fixed:2.1" }, text: "Xem lại" }),
   ],
-  ["resolveComment", () => comments.resolveComment("p1", "CM-001", { kind: "fixed" }), "/projects/p1/comments/CM-001/resolve", post({ kind: "fixed" })],
+  ["resolveComment", () => comments.resolveComment("p1", "CM-001", { kind: "fixed", txn: "t1" }), "/projects/p1/comments/CM-001/resolve", post({ kind: "fixed", txn: "t1" })],
+  ["listFixCandidates", () => comments.listFixCandidates("p1", "CM-001"), "/projects/p1/comments/CM-001/fix-candidates"],
   ["fetchNotifications", () => notifications.fetchNotifications({ unread: true }), "/notifications?unread=1"],
   ["fetchUnreadCount", () => notifications.fetchUnreadCount(), "/notifications/unread-count"],
   [

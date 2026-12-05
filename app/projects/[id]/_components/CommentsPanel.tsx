@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import FilterSelect from "@/components/ui/FilterSelect";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
@@ -9,10 +10,13 @@ import IconButton from "@/components/ui/IconButton";
 import Skeleton from "@/components/ui/Skeleton";
 import Tabs from "@/components/ui/Tabs";
 import {
+  AssigneeSelect,
   COMMENT_ACTION,
   COMMENT_CARD,
   COMMENT_TEXTAREA,
+  CommentAssignee,
   CommentCardShell,
+  CommentPeopleContext,
   CommentCounter,
   CommentError,
   CommentKeepForm,
@@ -22,27 +26,41 @@ import {
   CommentResolveMenu,
   CommentStatusBadge,
   CommentText,
+  useCanHandleComment,
+  useMentionCandidates,
+  useMentionDraft,
   useResolveNote,
   PANEL_STICKY,
 } from "./comment-parts";
-import { COMMENT_TEXT_MAX, type SrsComment, type CommentResolutionInput, type PendingCommentAnchor } from "@/types/comment";
+import CommentMentionInput from "./comment-mention-input";
+import { useOrgMembers } from "../hooks/useOrgMembers";
+import { CommentFixPicker } from "./comment-trace";
+import { COMMENT_TEXT_MAX, type CommentDraft, type SrsComment, type CommentResolutionInput, type PendingCommentAnchor } from "@/types/comment";
 
 type Filter = "open" | "all";
+/** Lọc theo người xử lý: mọi góp ý, góp ý giao cho tôi, góp ý chưa giao ai. */
+type AssignFilter = "all" | "mine" | "unassigned";
 
 interface CommentsPanelProps {
+  /** Dự án: chọn lượt thay đổi khi "Đã sửa" và mở lượt đó từ comment đã sửa. */
+  projectId: string;
   comments: SrsComment[];
   loading: boolean;
   error: string | null;
   busy: boolean;
   /** Lead / Analyst mới xử lý được góp ý (BE chặn bằng `requireRole`, UI chỉ ẩn nút). */
   canResolve: boolean;
+  /** Lead: giao người xử lý, kết luận cả comment đã giao cho người khác. */
+  isLead: boolean;
   /** Chỗ người dùng vừa bấm "Góp ý" — có thì mở sẵn ô soạn. */
   pendingAnchor: PendingCommentAnchor | null;
   onCancelPending: () => void;
-  onSubmit: (text: string) => Promise<void>;
+  onSubmit: (draft: CommentDraft) => Promise<void>;
   onResolve: (commentId: string, resolution: CommentResolutionInput) => Promise<void>;
   /** Trả lời trong chuỗi trao đổi của comment; không truyền ⇒ không có ô trả lời. */
-  onReply?: (commentId: string, text: string) => Promise<void>;
+  onReply?: (commentId: string, draft: CommentDraft) => Promise<void>;
+  /** Lead giao / đổi người xử lý; không truyền ⇒ chỉ hiện người được giao. */
+  onAssign?: (commentId: string, assigneeId: string | null) => Promise<void>;
   /** Cuộn tài liệu tới mục được ghim. */
   onShowSection?: (sectionId: string) => void;
   /** FLF-271 (UC-40): nhờ AI sửa theo góp ý — mở ô chat sửa với câu điền sẵn; áp xong comment tự đóng. */
@@ -57,16 +75,22 @@ interface CommentsPanelProps {
 function CommentComposer({
   anchor,
   busy,
+  canAssign,
   onCancel,
   onSubmit,
 }: {
   anchor: PendingCommentAnchor;
   busy: boolean;
+  /** Lead giao người xử lý ngay lúc tạo. */
+  canAssign: boolean;
   onCancel: () => void;
-  onSubmit: (text: string) => Promise<void>;
+  onSubmit: (draft: CommentDraft) => Promise<void>;
 }) {
   const t = useTranslations("workspace.comments");
-  const [text, setText] = useState("");
+  // Workspace luôn là bản nháp ⇒ chỉ gợi ý Lead/Analyst
+  const candidates = useMentionCandidates(true);
+  const { text, setText, mentions, setMentions, draft } = useMentionDraft();
+  const [assigneeId, setAssigneeId] = useState<string | null>(null);
   const trimmed = text.trim();
 
   return (
@@ -81,18 +105,29 @@ function CommentComposer({
         </p>
         <IconButton icon="close" size="sm" label={t("cancelCompose")} onClick={onCancel} />
       </div>
-      <textarea
+      <CommentMentionInput
         value={text}
-        onChange={(e) => setText(e.target.value.slice(0, COMMENT_TEXT_MAX))}
+        onChange={(next) => setText(next.slice(0, COMMENT_TEXT_MAX))}
+        mentions={mentions}
+        onMentionsChange={setMentions}
+        candidates={candidates}
         rows={3}
         autoFocus
         placeholder={t("placeholder")}
         aria-label={t("textAria")}
         className={COMMENT_TEXTAREA}
       />
+      <p className="text-caption text-on-surface-muted -mt-1">{t("mention.hint")}</p>
+      {canAssign && <AssigneeSelect value={assigneeId} onChange={setAssigneeId} />}
       <div className="flex items-center justify-between gap-2">
         <CommentCounter length={text.length} />
-        <Button size="sm" loading={busy} disabled={trimmed.length === 0} onClick={() => void onSubmit(trimmed)} className={COMMENT_ACTION}>
+        <Button
+          size="sm"
+          loading={busy}
+          disabled={trimmed.length === 0}
+          onClick={() => void onSubmit({ ...draft(), ...(assigneeId ? { assignee_id: assigneeId } : {}) })}
+          className={COMMENT_ACTION}
+        >
           {t("pin")}
         </Button>
       </div>
@@ -101,26 +136,36 @@ function CommentComposer({
 }
 
 function CommentCard({
+  projectId,
   comment,
   canResolve,
+  isLead,
   busy,
   onResolve,
   onReply,
+  onAssign,
   onShowSection,
   onFixByChat,
 }: {
+  projectId: string;
   comment: SrsComment;
   canResolve: boolean;
+  isLead: boolean;
   busy: boolean;
   onResolve: (commentId: string, resolution: CommentResolutionInput) => Promise<void>;
-  onReply?: (commentId: string, text: string) => Promise<void>;
+  onReply?: (commentId: string, draft: CommentDraft) => Promise<void>;
+  onAssign?: (commentId: string, assigneeId: string | null) => Promise<void>;
   onShowSection?: (sectionId: string) => void;
   onFixByChat?: (comment: SrsComment) => void;
 }) {
   const t = useTranslations("workspace.comments");
   const resolveNote = useResolveNote(comment);
   const [keeping, setKeeping] = useState(false);
+  /** "Đã sửa" tay: đang chọn lượt thay đổi đã sửa theo comment. */
+  const [fixing, setFixing] = useState(false);
   const open = comment.status === "open";
+  // Đã giao cho người khác (mình không phải Lead) ⇒ không thấy nút kết luận
+  const canHandle = useCanHandleComment(comment, canResolve, isLead);
 
   return (
     <CommentCardShell
@@ -131,23 +176,48 @@ function CommentCard({
       // Workspace chỉ gắn nhãn khi đã đóng: lọc mặc định là "Đang mở", nhãn "Đang mở" trên mọi thẻ là thừa
       badge={<CommentStatusBadge comment={comment} showOpen={false} />}
       headerActions={
-        open && canResolve ? (
+        open && canHandle ? (
           <CommentResolveMenu
             note={resolveNote}
             busy={busy}
             onFixByChat={onFixByChat ? () => onFixByChat(comment) : undefined}
-            onFixed={() => void onResolve(comment.comment_id, { kind: "fixed" })}
-            onKeep={() => setKeeping(true)}
+            onFixed={() => {
+              setKeeping(false);
+              setFixing(true);
+            }}
+            onKeep={() => {
+              setFixing(false);
+              setKeeping(true);
+            }}
           />
         ) : null
       }
       onLocate={onShowSection ? () => onShowSection(comment.anchor.section_id) : undefined}
       locateLabel={t("showInDocument")}
     >
-      <CommentText text={comment.text} />
+      <CommentAssignee comment={comment} canAssign={isLead} onAssign={onAssign ? (id) => onAssign(comment.comment_id, id) : undefined} />
+      <CommentText text={comment.text} mentions={comment.mentions} />
       {/* Đã xử lý rồi thì Lead phải đọc được kết luận — đây là lý do tách hai nhánh ngay từ đầu */}
-      <CommentResolutionNote comment={comment} />
+      <CommentResolutionNote comment={comment} projectId={canResolve ? projectId : undefined} />
       <CommentReplies replies={comment.replies} fallbackName={t("defaultAuthor")} />
+      {fixing && (
+        <CommentFixPicker
+          projectId={projectId}
+          commentId={comment.comment_id}
+          busy={busy}
+          onCancel={() => setFixing(false)}
+          onPick={(txn) =>
+            onResolve(comment.comment_id, { kind: "fixed", txn })
+              .then(() => setFixing(false))
+              // Lỗi đã hiện ở đầu panel (state của hook); giữ ô chọn để chọn lại
+              .catch(() => {})
+          }
+          onKeep={() => {
+            setFixing(false);
+            setKeeping(true);
+          }}
+        />
+      )}
       {keeping && (
         <CommentKeepForm
           id={comment.comment_id}
@@ -161,7 +231,7 @@ function CommentCard({
           }
         />
       )}
-      {onReply && <CommentReplyBox onSubmit={(text) => onReply(comment.comment_id, text)} />}
+      {onReply && <CommentReplyBox draftComment={comment.version.baseline_id === null} onSubmit={(draft) => onReply(comment.comment_id, draft)} />}
     </CommentCardShell>
   );
 }
@@ -174,16 +244,19 @@ function CommentCard({
  * Lead phải ghim ở đây trước khi từ chối baseline (`POST /baseline/reject` đòi ≥ 1 comment).
  */
 export default function CommentsPanel({
+  projectId,
   comments,
   loading,
   error,
   busy,
   canResolve,
+  isLead,
   pendingAnchor,
   onCancelPending,
   onSubmit,
   onResolve,
   onReply,
+  onAssign,
   onShowSection,
   onFixByChat,
   focusCommentIds,
@@ -192,18 +265,25 @@ export default function CommentsPanel({
 }: CommentsPanelProps) {
   const t = useTranslations("workspace.comments");
   const tThread = useTranslations("workspace.comments.thread");
+  const people = useOrgMembers();
   const [filter, setFilter] = useState<Filter>("open");
+  const [assignFilter, setAssignFilter] = useState<AssignFilter>("all");
 
   const shown = useMemo(() => {
     const byFocus = focusCommentIds ? comments.filter((c) => focusCommentIds.includes(c.comment_id)) : comments;
     // Lọc theo mã từ chối baseline thì hiện cả đã xử lý — người dùng cần thấy còn bao nhiêu chưa xong
     const byStatus = focusCommentIds || filter === "all" ? byFocus : byFocus.filter((c) => c.status === "open");
-    return [...byStatus].sort((a, b) => b.created_at.localeCompare(a.created_at));
-  }, [comments, filter, focusCommentIds]);
+    const byAssignee =
+      focusCommentIds || assignFilter === "all"
+        ? byStatus
+        : byStatus.filter((c) => (assignFilter === "unassigned" ? !c.assignee : !!people.meId && c.assignee?._id === people.meId));
+    return [...byAssignee].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }, [comments, filter, assignFilter, focusCommentIds, people.meId]);
 
   const openCount = comments.filter((c) => c.status === "open").length;
 
   return (
+    <CommentPeopleContext.Provider value={people}>
     <aside className="w-full h-full bg-surface-container overflow-y-auto ff-scroll" aria-label={t("title")}>
       <div className={`${PANEL_STICKY} flex flex-col`}>
         <div className="h-12 pl-4 pr-2 flex items-center justify-between">
@@ -224,16 +304,31 @@ export default function CommentsPanel({
               )}
             </div>
           ) : (
-            <Tabs
-              label={tThread("filterAria")}
-              idBase="workspace-comments"
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { value: "open", label: tThread("tabCount", { label: t("filter.open"), count: openCount }) },
-                { value: "all", label: tThread("tabCount", { label: t("filter.all"), count: comments.length }) },
-              ]}
-            />
+            <div className="flex flex-col gap-2">
+              <Tabs
+                label={tThread("filterAria")}
+                idBase="workspace-comments"
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { value: "open", label: tThread("tabCount", { label: t("filter.open"), count: openCount }) },
+                  { value: "all", label: tThread("tabCount", { label: t("filter.all"), count: comments.length }) },
+                ]}
+              />
+              <FilterSelect
+                label={t("assignFilter.label")}
+                align="start"
+                portal
+                value={assignFilter}
+                onChange={setAssignFilter}
+                options={[
+                  { value: "all", label: t("assignFilter.all") },
+                  { value: "mine", label: t("assignFilter.mine") },
+                  { value: "unassigned", label: t("assignFilter.unassigned") },
+                ]}
+                className="self-start"
+              />
+            </div>
           )}
         </div>
       </div>
@@ -242,7 +337,7 @@ export default function CommentsPanel({
         {...(focusCommentIds ? {} : { role: "tabpanel", id: "workspace-comments-panel", "aria-labelledby": `workspace-comments-tab-${filter}` })}
         className="px-4 pt-4 pb-4 flex flex-col gap-3"
       >
-        {pendingAnchor && <CommentComposer anchor={pendingAnchor} busy={busy} onCancel={onCancelPending} onSubmit={onSubmit} />}
+        {pendingAnchor && <CommentComposer anchor={pendingAnchor} busy={busy} canAssign={isLead} onCancel={onCancelPending} onSubmit={onSubmit} />}
 
         {error && <CommentError>{error}</CommentError>}
 
@@ -267,11 +362,14 @@ export default function CommentsPanel({
           shown.map((comment) => (
             <CommentCard
               key={comment.comment_id}
+              projectId={projectId}
               comment={comment}
               canResolve={canResolve}
+              isLead={isLead}
               busy={busy}
               onResolve={onResolve}
               onReply={onReply}
+              onAssign={onAssign}
               onShowSection={onShowSection}
               onFixByChat={onFixByChat}
             />
@@ -279,5 +377,6 @@ export default function CommentsPanel({
         )}
       </div>
     </aside>
+    </CommentPeopleContext.Provider>
   );
 }

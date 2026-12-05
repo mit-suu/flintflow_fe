@@ -819,6 +819,16 @@
         "bodyDeducted": "-{credits, plural, one {# credit} other {# credits}} for {org}. Reason: {reason}",
         "bodyAddedGeneric": "+{credits, plural, one {# credit} other {# credits}}. Reason: {reason}",
         "bodyDeductedGeneric": "-{credits, plural, one {# credit} other {# credits}}. Reason: {reason}"
+      },
+      "comment_assigned": {
+        "title": "You were assigned {comment}",
+        "body": "On \"{anchor}\" ({project}): {preview}",
+        "bodyShort": "You were assigned {comment}."
+      },
+      "comment_mentioned": {
+        "title": "You were mentioned in {comment}",
+        "body": "On \"{anchor}\" ({project}): {preview}",
+        "bodyShort": "You were mentioned in {comment}."
       }
     },
     "common": {
@@ -1743,7 +1753,8 @@
         "title": "Read and review",
         "member": "Read the document version by version (draft or released baseline) and pin comments to the exact paragraph. This page does not edit content: to change it, go back to the workspace and ask the AI in chat.",
         "viewer": "Read the released document and pin comments to the exact paragraph you want to discuss. The authoring team handles comments in their workspace, and the status updates right here."
-      }
+      },
+      "assignFailed": "Could not assign the comment. Please try again."
     },
     "chatPane": {
       "title": "Chat & review",
@@ -3275,7 +3286,41 @@
       "fixByChat": "Ask AI to fix",
       "fixByChatTitle": "Opens the edit chat with the comment prefilled; once applied the comment is marked Fixed",
       "ownerStep": "Belongs to step {steps} - marking it fixed reopens that step",
-      "showInDocument": "Show this spot in the document"
+      "showInDocument": "Show this spot in the document",
+      "fixPick": {
+        "title": "Pick the edit that addressed this comment",
+        "loading": "Loading edits…",
+        "empty": "No content edits since this comment. Edit the document first, or choose Keep as is.",
+        "more": "+{count} more changes",
+        "byAt": "{name} · {time}",
+        "system": "System",
+        "confirm": "Confirm fixed",
+        "loadFailed": "Could not load the edits."
+      },
+      "resolvedFixedBy": "Fixed by {name} at {time}.",
+      "viewChanges": "View changes",
+      "hideChanges": "Hide changes",
+      "changesLoading": "Loading changes…",
+      "changesFailed": "Could not load the changes.",
+      "changesEmpty": "This edit has no content changes to show.",
+      "source": "Source: {id} by {name}: “{excerpt}”",
+      "sourceOpen": "Open comment {id}",
+      "mention": {
+        "listAria": "Members to mention",
+        "hint": "Type @ to mention a member"
+      },
+      "assign": {
+        "label": "Assigned to",
+        "none": "Unassigned",
+        "failed": "Could not assign the comment.",
+        "formerMember": "Former member"
+      },
+      "assignFilter": {
+        "label": "Assignee",
+        "all": "All",
+        "mine": "Assigned to me",
+        "unassigned": "Unassigned"
+      }
     },
     "decisions": {
       "topic": {

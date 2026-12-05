@@ -6,8 +6,14 @@ import type { ChangeDiff, ChangeRequestInfo, PreviewResult } from "@/types/pipel
 import type { Spine } from "@/types/spine";
 import { elementNames, isInternalCollection, parseElementPath, refNames, type RefNames } from "./mode1/spine-labels";
 import { CR_SOURCE_KINDS } from "./mode1/labels";
+import FilterSelect from "@/components/ui/FilterSelect";
 import { SectionNamesContext, useMode1Labels } from "./mode1/i18n";
 import { diffTokens, focusTokens } from "@/lib/word-diff";
+
+/** Ô trong form change request: phẳng, nền token, không viền (theo nền app). */
+const FIELD_CLASS = "w-full px-3 py-2 rounded-control bg-surface-container-high text-body outline-none focus-visible:ring-2 focus-visible:ring-primary/30";
+const LABEL_CLASS = "text-caption font-extrabold text-on-surface-muted tracking-wider uppercase";
+const NOTE_CLASS = "text-body text-primary-hover bg-primary-soft rounded-control px-3 py-2";
 
 interface DiffPreviewModalProps {
   preview: PreviewResult;
@@ -315,12 +321,10 @@ export default function DiffPreviewModal({
 
         {needsReason && !empty && (
           <div className="flex flex-col gap-1.5">
-            <p className="text-body text-[#554DB0] bg-[#F2F1FB] rounded-[10px] px-3 py-2">
-              {t("baselineNote")}
-            </p>
+            <p className={NOTE_CLASS}>{t("baselineNote")}</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div className="flex flex-col gap-1">
-                <label htmlFor="cr-requester" className="text-caption font-extrabold text-[#8A867E] tracking-wider uppercase">
+                <label htmlFor="cr-requester" className={LABEL_CLASS}>
                   {t("requester")}
                 </label>
                 <input
@@ -329,29 +333,26 @@ export default function DiffPreviewModal({
                   onChange={(e) => setRequester(e.target.value)}
                   maxLength={120}
                   placeholder={t("requesterPlaceholder")}
-                  className="w-full px-3 py-2 rounded-[10px] border-[1.5px] border-[#E4E1DC] bg-[#FAF9F7] text-body outline-none focus:border-[#6A62C4]"
+                  className={FIELD_CLASS}
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label htmlFor="cr-source" className="text-caption font-extrabold text-[#8A867E] tracking-wider uppercase">
+                {/* FilterSelect là combobox tự dựng, tên đọc màn hình lấy từ `label`; nhãn này chỉ để nhìn */}
+                <span aria-hidden="true" className={LABEL_CLASS}>
                   {t("source")}
-                </label>
-                <select
-                  id="cr-source"
+                </span>
+                <FilterSelect
+                  label={t("source")}
+                  labelMode="value"
+                  fullWidth
+                  portal
                   value={sourceKind}
-                  onChange={(e) => setSourceKind(e.target.value as ChangeRequestInfo["source"]["kind"] | "")}
-                  className="w-full px-3 py-2 rounded-[10px] border-[1.5px] border-[#E4E1DC] bg-[#FAF9F7] text-body outline-none focus:border-[#6A62C4]"
-                >
-                  <option value="">{t("sourcePick")}</option>
-                  {CR_SOURCE_KINDS.map((kind) => (
-                    <option key={kind} value={kind}>
-                      {crSource(kind)}
-                    </option>
-                  ))}
-                </select>
+                  options={[{ value: "" as const, label: t("sourcePick") }, ...CR_SOURCE_KINDS.map((kind) => ({ value: kind, label: crSource(kind) }))]}
+                  onChange={setSourceKind}
+                />
               </div>
             </div>
-            <label htmlFor="cr-source-ref" className="text-caption font-extrabold text-[#8A867E] tracking-wider uppercase">
+            <label htmlFor="cr-source-ref" className={LABEL_CLASS}>
               {t("sourceRef")}
             </label>
             <input
@@ -360,9 +361,9 @@ export default function DiffPreviewModal({
               onChange={(e) => setSourceRef(e.target.value)}
               maxLength={300}
               placeholder={t("sourceRefPlaceholder")}
-              className="w-full px-3 py-2 rounded-[10px] border-[1.5px] border-[#E4E1DC] bg-[#FAF9F7] text-body outline-none focus:border-[#6A62C4]"
+              className={FIELD_CLASS}
             />
-            <label htmlFor="change-reason" className="text-caption font-extrabold text-[#8A867E] tracking-wider uppercase">
+            <label htmlFor="change-reason" className={LABEL_CLASS}>
               {t("reason")}
             </label>
             <textarea
@@ -371,13 +372,13 @@ export default function DiffPreviewModal({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder={t("reasonPlaceholder")}
-              className="w-full px-3 py-2 rounded-[10px] border-[1.5px] border-[#E4E1DC] bg-[#FAF9F7] text-body outline-none resize-none focus:border-[#6A62C4]"
+              className={`${FIELD_CLASS} resize-none`}
             />
-            <span className="text-caption text-[#8A867E]">{t("reasonNote")}</span>
+            <span className="text-caption text-on-surface-muted">{t("reasonNote")}</span>
           </div>
         )}
 
-        {note && <p className="text-body text-[#554DB0] bg-[#F2F1FB] rounded-[10px] px-3 py-2">{note}</p>}
+        {note && <p className={NOTE_CLASS}>{note}</p>}
 
         <div className="flex justify-end gap-2 pt-1">
           <button

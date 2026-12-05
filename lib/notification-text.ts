@@ -379,6 +379,21 @@ export const useNotificationText = () => {
             : t("comment_resolved.bodyShort", { comment }),
         };
       }
+      // Lead giao comment / ai đó tag @ (thông báo chỉ tới đúng người, không gửi cả org)
+      case "comment_assigned":
+      case "comment_mentioned": {
+        const type = notification.type;
+        const comment = str(meta.comment_id) || notification.title.match(/(CM-\d+)/)?.[1] || "Comment";
+        const project = str(meta.projectName);
+        const anchor = str(meta.anchor_label);
+        const preview = str(meta.preview);
+        return {
+          title: t(`${type}.title`, { comment, project: project ?? "" }),
+          body: anchor && project && preview !== undefined
+            ? t(`${type}.body`, { comment, anchor, project, preview })
+            : t(`${type}.bodyShort`, { comment }),
+        };
+      }
       case "comment_converted": {
         const comment = str(meta.comment_id) || notification.title.match(/^Comment\s+(\S+)\s+đã thành/i)?.[1] || "Comment";
         const cr = str(meta.cr_id) || notification.title.match(/đã thành\s+(\S+)/i)?.[1] || "CR";

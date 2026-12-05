@@ -6,10 +6,13 @@
  * Accept sẽ **mở lại bước đó** ở BE (UC-47) — UI phải nói trước cho người dùng.
  */
 import type { OrgRole } from "./organization";
+import type { Change } from "./spine";
 
 export type CommentStatus = "open" | "resolved" | "converted";
 
 export const COMMENT_TEXT_MAX = 2000;
+/** Số người tối đa được tag `@` trong một comment / trả lời (BE từ chối nếu hơn). */
+export const COMMENT_MENTION_MAX = 10;
 
 export interface CommentPerson {
   _id: string;
@@ -41,6 +44,8 @@ export interface CommentReply {
   author: CommentPerson;
   author_role: OrgRole;
   text: string;
+  /** Người được tag `@` trong trả lời; thiếu ở dữ liệu cũ. */
+  mentions?: CommentPerson[];
   at: string;
 }
 
@@ -51,6 +56,10 @@ export interface SrsComment {
   author: CommentPerson;
   author_role: OrgRole;
   text: string;
+  /** Người Lead giao xử lý; có rồi thì chỉ người đó hoặc Lead kết luận được. Thiếu / `null` = chưa giao. */
+  assignee?: CommentPerson | null;
+  /** Người được tag `@`; chữ "@Tên" trong `text` tô sáng theo danh sách này. */
+  mentions?: CommentPerson[];
   status: CommentStatus;
   /** Mã change request khi comment đã được chuyển thành CR (mode 1). */
   cr_id: string | null;
@@ -69,6 +78,16 @@ export interface CreateCommentRequest {
   version: { source: "draft" | "baseline"; baseline_id?: string };
   anchor: { section_id: string; block_index?: number | null };
   text: string;
+  /** Chỉ Lead gửi được; người được giao là Lead/Analyst của org. */
+  assignee_id?: string | null;
+  mention_ids?: string[];
+}
+
+/** Nội dung ô soạn comment / trả lời: chữ thuần + người được tag (+ người được giao khi Lead tạo comment). */
+export interface CommentDraft {
+  text: string;
+  mention_ids: string[];
+  assignee_id?: string | null;
 }
 
 /** Chỗ người dùng vừa chọn để ghim — chưa gửi lên BE. */
@@ -92,10 +111,39 @@ export interface CommentResolution {
   kind: CommentResolutionKind;
   /** `null` với `fixed`: nội dung đã đổi, bản thân thay đổi là lời giải thích. */
   reason: string | null;
+  /**
+   * Lượt thay đổi đã sửa theo comment (`Change.txn`) — `fixed` mới luôn có; `kept` và comment `fixed` cũ ⇒ `null`
+   * (vẫn hiện "Đã sửa", không có link xem thay đổi).
+   */
+  txn?: string | null;
+  spine_version?: number | null;
+  cr_id?: string | null;
+  /** Người làm lượt sửa (có thể khác `handled_by`); tác nhân hệ thống ⇒ `null`. */
+  changed_by?: CommentPerson | null;
+  changed_at?: string | null;
 }
 
-/** Body của `POST /comments/:id/resolve`. */
+/** Body của `POST /comments/:id/resolve`. `fixed` bắt buộc `txn` (BE trả 400 nếu thiếu / sai). */
 export interface CommentResolutionInput {
   kind: CommentResolutionKind;
   reason?: string;
+  txn?: string;
+}
+
+/** Một lượt thay đổi ghi sau comment, để chọn khi bấm "Đã sửa" tay (`GET …/fix-candidates`). */
+export interface CommentFixCandidate {
+  txn: string;
+  by: CommentPerson | null;
+  at: string;
+  /** Số thay đổi nội dung trong lượt. */
+  count: number;
+  /** Vài thay đổi đầu của lượt — viết thành câu bằng `describeChange`. */
+  changes: Change[];
+}
+
+/** Comment là nguồn của một thay đổi / CR: "Nguồn: CM-012 của <tên>: <trích>". */
+export interface SourceComment {
+  comment_id: string;
+  author: CommentPerson;
+  excerpt: string;
 }

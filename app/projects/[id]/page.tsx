@@ -153,7 +153,7 @@ import { emitNotificationsChanged } from "@/lib/api/notifications";
 import type { ProjectStreamEvent, SpineWrittenEvent } from "@/types/project-events";
 import { useComments } from "./hooks/useComments";
 import CommentsPanel from "./_components/CommentsPanel";
-import type { CommentResolutionInput, PendingCommentAnchor } from "@/types/comment";
+import type { CommentDraft, CommentResolutionInput, PendingCommentAnchor } from "@/types/comment";
 import { useTurnNotice } from "./hooks/useTurnNotice";
 import DocsAssistantPanel from "./_components/google-docs/DocsAssistantPanel";
 import { isDocsAssistantEnabled } from "@/lib/google-auth";
@@ -1465,7 +1465,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     setFocusCommentIds(null);
     setRightPanel("comments");
   };
-  const submitComment = async (text: string) => {
+  const submitComment = async (draft: CommentDraft) => {
     if (!pendingComment) return;
     await comments.create({
       version: { source: "draft" },
@@ -1473,7 +1473,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
         section_id: pendingComment.sectionId,
         ...(pendingComment.blockIndex !== undefined ? { block_index: pendingComment.blockIndex } : {}),
       },
-      text,
+      ...draft,
     });
     setPendingComment(null);
   };
@@ -3376,16 +3376,19 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
 
         {shownPanel === "comments" && (
           <CommentsPanel
+            projectId={projectId}
             comments={comments.comments}
             loading={comments.loading}
             error={hookError(comments.error)}
             busy={comments.busy}
             canResolve={canEdit}
+            isLead={ws.orgRole === "lead"}
             pendingAnchor={pendingComment}
             onCancelPending={() => setPendingComment(null)}
             onSubmit={submitComment}
             onResolve={resolveComment}
             onReply={comments.reply}
+            onAssign={comments.assign}
             onShowSection={showSection}
             onFixByChat={canEdit && !mode1 ? fixCommentByChat : undefined}
             focusCommentIds={focusCommentIds}
