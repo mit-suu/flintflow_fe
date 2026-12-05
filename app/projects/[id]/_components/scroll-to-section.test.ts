@@ -52,3 +52,55 @@ describe("scrollToSection (FLF-514)", () => {
     expect(() => showSectionInDocument("fixed:9.9")).not.toThrow();
   });
 });
+
+describe("showFigureInDocument - hình gốc AI giữ nguyên", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  const figure = (caption: string) => {
+    const el = document.createElement("div");
+    el.setAttribute("data-doc-figure", "");
+    el.dataset.caption = caption;
+    el.scrollIntoView = vi.fn();
+    return el;
+  };
+
+  it("chú thích khớp ⇒ cuộn tới đúng hình đó và khoanh nó, hình khác trong mục không bị đụng", async () => {
+    const { showFigureInDocument } = await import("./scroll-to-section");
+    const section = document.createElement("section");
+    section.dataset.sectionId = "custom:CS04";
+    const usecase = figure("Figure 1: Use case diagram");
+    const context = figure("Figure 2: Context diagram");
+    section.append(usecase, context);
+    document.body.appendChild(section);
+
+    showFigureInDocument("custom:CS04", ["Figure 2: Context diagram"]);
+    expect(context.scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
+    expect(context.classList.contains("outline-accent-gold")).toBe(true);
+    expect(usecase.scrollIntoView).not.toHaveBeenCalled();
+    expect(usecase.classList.contains("outline-accent-gold")).toBe(false);
+  });
+
+  it("chú thích không khớp ⇒ khoanh mọi hình trong mục; mục không có hình ⇒ cuộn tới mục", async () => {
+    const { showFigureInDocument } = await import("./scroll-to-section");
+    const section = document.createElement("section");
+    section.dataset.sectionId = "custom:CS05";
+    const a = figure("A");
+    const b = figure("B");
+    section.append(a, b);
+    const empty = document.createElement("section");
+    empty.dataset.sectionId = "custom:CS06";
+    empty.scrollIntoView = vi.fn();
+    empty.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+    document.body.append(section, empty);
+
+    showFigureInDocument("custom:CS05", ["Khác hẳn"]);
+    expect(a.classList.contains("outline-accent-gold")).toBe(true);
+    expect(b.classList.contains("outline-accent-gold")).toBe(true);
+    expect(a.scrollIntoView).toHaveBeenCalled();
+
+    showFigureInDocument("custom:CS06", ["A"]);
+    expect(empty.scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+  });
+});

@@ -19,6 +19,7 @@ import GoogleDocsExportSection from "./GoogleDocsExportSection";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import { openTemplateEmpty } from "./template-migration/missing-flags";
+import { startDownload as startBackgroundDownload } from "@/lib/background-downloads";
 
 interface ExportPanelProps {
   projectId: string;
@@ -47,19 +48,6 @@ interface ExportPanelProps {
    */
   mockupPending?: number;
 }
-
-/** Ghim thẻ `<a download>` vào DOM trước khi click — Safari/Firefox bỏ qua click trên thẻ rời DOM. */
-const triggerDownload = (blob: Blob, fileName: string) => {
-  const url = URL.createObjectURL(blob);
-  const a = window.document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  window.document.body.appendChild(a);
-  a.click();
-  a.remove();
-  // Lùi việc revoke ra khỏi tick hiện tại: một số trình duyệt đọc `href` bất đồng bộ sau `click()`.
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-};
 
 /** Word / PDF tải file về máy; Google Docs upload lên Drive của user (cần client id Google ở FE). */
 type PanelFormat = ExportFormat | "google-docs";
@@ -105,7 +93,6 @@ export default function ExportPanel({
   const { document, translation, loading, empty, error } = useDocument(projectId, source, baselineId, 0, documentLanguage);
   // FLF-265: `meta.translation` của chính nguồn đang xem thắng giá trị client tự suy
   const language = shownDocumentLanguage(translation, documentLanguage);
-  const [downloading, setDownloading] = useState(false);
   /** FLF-410: hỏi "xuất ngay hay đợi" khi còn màn đang vẽ mockup; `waiting` ⇒ tự xuất khi lượt vẽ xong. */
   const [mockupAsk, setMockupAsk] = useState(false);
   const [waitingMockups, setWaitingMockups] = useState(false);
@@ -116,12 +103,6 @@ export default function ExportPanel({
     otherLanguageAvailable && documentLanguage ? [documentLanguage, documentLanguage === "vi" ? "en" : "vi"] : null;
   const requestedLanguage = languageChoices && fileLanguage && fileLanguage !== documentLanguage ? fileLanguage : undefined;
   /**
-   * 409 `TRANSLATION_INCOMPLETE` của lần tải theo ngôn ngữ khác — số mục còn thiếu (`null` khi BE không gửi số ⇒ câu
-   * chung, không bao giờ "0"), ngôn ngữ + baseline của lần tải đó để "Dịch nốt" dịch đúng snapshot.
-   */
-  const [incomplete, setIncomplete] = useState<{ count: number | null; message: string; locale: DocumentLanguage; baselineId?: string } | null>(null);
-
-  /**
    * Câu 11 (P09): tài liệu còn mục chưa dịch ⇒ bấm tải hỏi "Dịch {n} mục còn thiếu (~x credit) rồi xuất?" — không tự dịch.
    * `translateAsk` = trạng thái dịch của đúng file sắp tải; `translating` = đang chạy lô dịch trước khi xuất.
    */
@@ -131,7 +112,6 @@ export default function ExportPanel({
 
   const resetDownloadError = () => {
     setDownloadError(null);
-    setIncomplete(null);
     setTranslateAsk(null);
   };
 
@@ -186,57 +166,62 @@ export default function ExportPanel({
   // Mục của mẫu mới chưa viết sau đổi mẫu: chặn phát hành bản mới, bản nháp vẫn tải được
   const migrationMissing = flags ? openTemplateEmpty(flags).length : 0;
 
-  const handleDownload = async () => {
-    setDownloading(true);
+  /**
+   * Tải chạy ngầm: giao cho thẻ ở góc màn hình (đang tạo / xong / lỗi) rồi đóng hộp ngay - không khoá hộp chờ BE dựng file.
+   * Ngôn ngữ khác còn mục chưa dịch (409 `TRANSLATION_INCOMPLETE`, FLF-334 B) ⇒ thẻ có nút "Dịch nốt" mở hộp dịch đúng snapshot.
+   */
+  const handleDownload = () => {
     resetDownloadError();
-    try {
-      const download = format === "pdf" ? downloadPdfExport : downloadWordExport;
-      const { blob, filename } = await download(projectId, source, baselineId, requestedLanguage);
-      // Tên dự phòng khi BE không gửi `Content-Disposition` — cùng quy tắc FLF-334 với BE: baseline ⇒ `_v1.0`, bản nháp ⇒
-      // `_v<baseline cuối>_DRAFT`, chưa baseline ⇒ `<tên>_DRAFT`. FLF-356: gốc `0.x` của dự án import giữ đúng số
-      // (`_v0.1`, không gộp về `_v0`); bản baseline không có watermark DRAFT ⇒ tên không `_DRAFT` (`FAP_v0.1.docx`)
-      const fallbackName = versionFileName({
-        name: projectName ?? t("untitled"),
-        code: propProjectCode ?? projectCode(projectId),
-        release: source === "baseline",
-        base: baselineVersion ?? null,
-        ext: format === "pdf" ? "pdf" : "docx",
-        language: requestedLanguage ?? null,
-      });
-      triggerDownload(blob, filename ?? fallbackName);
-    } catch (err) {
-      if (err instanceof ApiClientError && err.code === "TRANSLATION_INCOMPLETE" && requestedLanguage) {
-        const missing = err.meta?.missing;
-        setIncomplete({
-          count: typeof missing === "number" ? missing : null,
-          message: userErrorMessage(err, t("downloadFailed")),
-          locale: requestedLanguage,
-          ...(baselineId ? { baselineId } : {}),
-        });
-        return;
-      }
-      setDownloadError(
-        err instanceof ApiClientError && err.code === "DOCUMENT_LANGUAGE_UNAVAILABLE"
-          ? t("languageUnavailable")
-          : err instanceof ApiClientError && err.code === "NO_WORKING_DRAFT"
-            ? t("noWorkingDraft")
-            : userErrorMessage(err, t("downloadFailed"))
-      );
-    } finally {
-      setDownloading(false);
-    }
+    const download = format === "pdf" ? downloadPdfExport : downloadWordExport;
+    // Tên dự phòng khi BE không gửi `Content-Disposition` — cùng quy tắc FLF-334 với BE: baseline ⇒ `_v1.0`, bản nháp ⇒
+    // `_v<baseline cuối>_DRAFT`, chưa baseline ⇒ `<tên>_DRAFT`. FLF-356: gốc `0.x` của dự án import giữ đúng số
+    // (`_v0.1`, không gộp về `_v0`); bản baseline không có watermark DRAFT ⇒ tên không `_DRAFT` (`FAP_v0.1.docx`)
+    const fallbackName = versionFileName({
+      name: projectName ?? t("untitled"),
+      code: propProjectCode ?? projectCode(projectId),
+      release: source === "baseline",
+      base: baselineVersion ?? null,
+      ext: format === "pdf" ? "pdf" : "docx",
+      language: requestedLanguage ?? null,
+    });
+    // Chốt tham số lúc bấm: hộp đóng ngay, Thử lại trên thẻ tải đúng file này
+    const lang = requestedLanguage;
+    const baseline = baselineId;
+    const from = source;
+    startBackgroundDownload({
+      name: fallbackName,
+      run: () => download(projectId, from, baseline, lang),
+      describeError: (err) => {
+        if (err instanceof ApiClientError && err.code === "TRANSLATION_INCOMPLETE" && lang) {
+          // `missing` vắng ⇒ câu chung của BE, không bao giờ "0"
+          const missing = err.meta?.missing;
+          const message =
+            typeof missing === "number" ? t("translationIncomplete", { count: missing, language: tLanguage(lang) }) : userErrorMessage(err, t("downloadFailed"));
+          return onTranslate
+            ? { message, action: { label: t("translateRest"), run: () => onTranslate(lang, baseline ? { baselineId: baseline } : undefined) } }
+            : { message: `${message} ${t("translateAskEditor")}` };
+        }
+        if (err instanceof ApiClientError && err.code === "DOCUMENT_LANGUAGE_UNAVAILABLE") return { message: t("languageUnavailable") };
+        if (err instanceof ApiClientError && err.code === "NO_WORKING_DRAFT") return { message: t("noWorkingDraft") };
+        return null;
+      },
+    });
+    onClose();
   };
 
   /** Sau câu hỏi dịch: còn màn đang vẽ mockup ⇒ hỏi tiếp như cũ, không thì tải. */
-  const proceedDownload = () => (mockupPending > 0 && source === "draft" ? setMockupAsk(true) : void handleDownload());
+  const proceedDownload = () => (mockupPending > 0 && source === "draft" ? setMockupAsk(true) : handleDownload());
 
   /**
    * Bấm tải: người dịch được (Lead / Analyst mode 2 — có `onTranslate`) và file sắp tải còn mục chưa dịch ⇒ hỏi trước. Đếm bằng
    * `GET /translations/status` (không gọi model); đếm lỗi ⇒ tải như cũ (BE vẫn là nơi chặn ngôn ngữ khác).
    */
+  /** Đang đếm mục chưa dịch trước khi tải ⇒ khoá nút, bấm đúp không tạo hai lượt tải. */
+  const [checking, setChecking] = useState(false);
   const startDownload = async () => {
     resetDownloadError();
     if (onTranslate) {
+      setChecking(true);
       try {
         const status = (await getTranslationStatus(projectId, translationScope)).data;
         if (status && status.missing > 0) {
@@ -245,6 +230,8 @@ export default function ExportPanel({
         }
       } catch {
         // không đếm được ⇒ không hỏi
+      } finally {
+        setChecking(false);
       }
     }
     proceedDownload();
@@ -274,14 +261,14 @@ export default function ExportPanel({
     if (!waitingMockups || mockupPending > 0) return;
     queueMicrotask(() => {
       setWaitingMockups(false);
-      void handleDownload();
+      handleDownload();
     });
     // `handleDownload` đọc state mới nhất mỗi lần render — chỉ cần chạy khi điều kiện chờ đổi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waitingMockups, mockupPending]);
 
   return (
-    <Modal open onClose={onClose} title={t("title")} locked={downloading || translating}>
+    <Modal open onClose={onClose} title={t("title")} locked={translating}>
       <div className="flex flex-col gap-4">
         <div role="tablist" className="flex gap-1.5">
           <button
@@ -415,32 +402,6 @@ export default function ExportPanel({
           </div>
         )}
 
-        {/* FLF-334 B: ngôn ngữ khác KHÔNG in chữ gốc thay chỗ thiếu — BE chặn, mời dịch nốt (hộp dịch báo credit trước khi chạy) */}
-        {incomplete && (
-          <div role="alert" className="bg-accent-gold-soft rounded-control p-3 text-body text-accent-gold-text leading-relaxed flex flex-col items-start gap-1.5">
-            <span>
-              {incomplete.count === null
-                ? incomplete.message
-                : t("translationIncomplete", { count: incomplete.count, language: tLanguage(incomplete.locale) })}
-            </span>
-            {onTranslate ? (
-              <button
-                type="button"
-                onClick={() => {
-                  // Hộp dịch mở ⇒ cảnh báo cũ không còn đúng sau khi dịch; lần tải sau tự báo lại nếu vẫn thiếu
-                  setIncomplete(null);
-                  onTranslate(incomplete.locale, incomplete.baselineId ? { baselineId: incomplete.baselineId } : undefined);
-                }}
-                className="font-bold hover:underline cursor-pointer"
-              >
-                {t("translateRest")}
-              </button>
-            ) : (
-              <span>{t("translateAskEditor")}</span>
-            )}
-          </div>
-        )}
-
         {format === "google-docs" ? (
           <GoogleDocsExportSection
             projectId={projectId}
@@ -461,7 +422,7 @@ export default function ExportPanel({
                       type="button"
                       onClick={() => {
                         setMockupAsk(false);
-                        void handleDownload();
+                        handleDownload();
                       }}
                       className="font-bold hover:underline cursor-pointer"
                     >
@@ -510,16 +471,11 @@ export default function ExportPanel({
 
             <Button
               fullWidth
-              loading={downloading}
-              disabled={translating || empty || loading}
+              disabled={checking || translating || empty || loading}
               onClick={() => void startDownload()}
               className="bg-on-surface hover:bg-on-surface-dark"
             >
-              {downloading
-                ? format === "pdf"
-                  ? t("creatingPdf")
-                  : t("downloading")
-                : source === "draft"
+              {source === "draft"
                   ? t("downloadDraft", { extension })
                   : baselineVersion
                     ? t("downloadBaselineVersion", { extension, version: baselineVersion })

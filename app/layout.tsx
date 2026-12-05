@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { GOOGLE_CLIENT_ID, isGoogleAuthEnabled } from "@/lib/google-auth";
 import UploadLeaveGuard from "@/components/layout/UploadLeaveGuard";
+import BackgroundDownloads from "@/components/layout/BackgroundDownloads";
 import "./globals.css";
 
 // Chữ thường dùng font hệ thống (`--font-sans` ở globals.css) nên không tải webfont nào. Chỉ mono tự
@@ -40,6 +41,7 @@ export default async function RootLayout({
     <NextIntlClientProvider>
       {children}
       <UploadLeaveGuard />
+      <BackgroundDownloads />
     </NextIntlClientProvider>
   );
 
