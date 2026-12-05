@@ -2,6 +2,7 @@
 
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import DropdownMenu from "@/components/ui/DropdownMenu";
 import Icon from "@/components/ui/Icon";
 import Skeleton from "@/components/ui/Skeleton";
 import { ApiClientError } from "@/lib/api/client";
@@ -83,6 +84,10 @@ interface DocumentPaneProps {
    */
   issues?: { blocking: number; suggestions: number };
   onOpenIssues?: () => void;
+  /** Dự án import: nút đỏ / vàng mở danh sách cờ màu đó (panel Kiểm & chốt) thay vì panel kiểm tra. */
+  onOpenFlags?: (level: "red" | "yellow") => void;
+  /** Dự án import: nút vàng mở popup (giải quyết lần lượt + xem danh sách); không có ⇒ mở thẳng danh sách. */
+  flagMenu?: FlagMenu;
   /** Bấm chấm số trên một mục ⇒ mở panel kiểm tra, lọc theo mục đó. */
   onOpenSectionIssues?: (sectionId: string) => void;
   /** Lỗi của lượt viết lại các mục cũ. */
@@ -562,7 +567,7 @@ export function BlockView({
     }
     case "paragraph":
       return (
-        <p className="mb-2 last:mb-0 text-body text-on-surface-dark leading-[1.65]">
+        <p data-entity-path={block.entity_path ?? undefined} className="mb-2 last:mb-0 text-body text-on-surface-dark leading-[1.65]">
           <Runs runs={block.runs} />
           {chip(block.entity_path)}
         </p>
@@ -571,7 +576,7 @@ export function BlockView({
       return (
         <ul className="list-disc pl-5 mb-2 space-y-1 text-body leading-[1.65] text-on-surface-dark">
           {block.items.map((item, i) => (
-            <li key={i}>
+            <li key={i} data-entity-path={block.item_entity_paths?.[i] ?? undefined}>
               <Runs runs={item} />
               {chip(block.item_entity_paths?.[i])}
             </li>
@@ -582,7 +587,7 @@ export function BlockView({
       return (
         <ol className="list-decimal pl-5 mb-2 space-y-1 text-body leading-[1.65] text-on-surface-dark">
           {block.items.map((item, i) => (
-            <li key={i}>
+            <li key={i} data-entity-path={block.item_entity_paths?.[i] ?? undefined}>
               <Runs runs={item} />
               {chip(block.item_entity_paths?.[i])}
             </li>
@@ -604,7 +609,7 @@ export function BlockView({
             </thead>
             <tbody>
               {block.rows.map((row, ri) => (
-                <tr key={ri}>
+                <tr key={ri} data-entity-path={block.row_entity_paths?.[ri] ?? undefined}>
                   {row.map((cell, ci) => (
                     <td key={ci} className="border border-outline px-2 py-1 align-top">
                       <Cell cell={cell} />
@@ -932,6 +937,70 @@ export const isSignedVersion = (version: string | null | undefined, baselineVers
   return !!version && baselineVersions.some((b) => norm(b) === norm(version));
 };
 
+/** Badge số trên nút cờ: quá 999 thì "999+". */
+const badgeCount = (n: number): string => (n > 999 ? "999+" : String(n));
+
+/** Popup nút vàng: số nhóm còn trong hàng giải quyết lần lượt, lý do đang khoá (ẩn nút giải quyết), mở hàng. */
+export interface FlagMenu {
+  groups: number;
+  blockedReason: string | null;
+  onResolve: () => void;
+}
+
+const FLAG_TONE = {
+  red: { icon: "error-circle", cls: "bg-error-container text-error" },
+  yellow: { icon: "warning", cls: "bg-accent-gold-soft text-accent-gold-text" },
+} as const;
+
+/**
+ * Nút cờ ở đầu tài liệu, mỗi màu một nút có nền: đỏ = chấm than tròn + số (chặn gửi duyệt), vàng = tam giác + số (gợi ý).
+ * Có `menu` (nút vàng, dự án import) ⇒ bấm mở popup: tiêu đề, không chặn, "Giải quyết lần lượt", "Xem danh sách".
+ * Không có ⇒ bấm là `onOpen` (danh sách cờ).
+ */
+function FlagButton({ level, count, menu, onOpen }: { level: "red" | "yellow"; count: number; menu?: FlagMenu; onOpen: () => void }) {
+  const t = useTranslations("workspace.document.flagMenu");
+  const tone = FLAG_TONE[level];
+  const title = t(level === "red" ? "redTitle" : "yellowTitle", { count });
+  const body = (
+    <>
+      <Icon name={tone.icon} size={15} />
+      {badgeCount(count)}
+    </>
+  );
+  const cls = `h-8 px-2.5 flex items-center gap-1.5 rounded-full text-body font-bold tabular-nums cursor-pointer transition-[filter] hover:brightness-95 aria-expanded:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${tone.cls}`;
+  if (!menu) {
+    return (
+      <button type="button" onClick={onOpen} title={title} aria-label={title} className={cls}>
+        {body}
+      </button>
+    );
+  }
+  const info = menu;
+  const canResolve = info.groups > 0 && info.blockedReason === null;
+  return (
+    <DropdownMenu
+      floating
+      trigger={(props) => (
+        <button type="button" {...props} title={title} aria-label={title} className={cls}>
+          {body}
+        </button>
+      )}
+      header={
+        <div className="flex flex-col gap-1 max-w-72">
+          <p className="text-body font-bold text-on-surface">{title}</p>
+          <p className="text-caption text-on-surface-muted">{t(level === "red" ? "redSub" : "yellowSub")}</p>
+          {level === "yellow" && info.groups > 1 && <p className="text-caption text-on-surface-muted">{t("groups", { count: info.groups })}</p>}
+          {info.groups > 0 && info.blockedReason && <p className="text-caption text-on-surface-variant">{info.blockedReason}</p>}
+        </div>
+      }
+      items={[
+        ...(canResolve ? [{ label: t(level === "red" && count === 1 ? "fixOne" : "resolve"), onSelect: info.onResolve }] : []),
+        { label: t("list"), onSelect: onOpen },
+      ]}
+    />
+  );
+}
+
 export default function DocumentPane({ doc, ...props }: DocumentPaneProps) {
   return doc ? <DocumentPaneView {...props} doc={doc} /> : <SelfLoadingDocumentPane {...props} />;
 }
@@ -953,6 +1022,8 @@ function DocumentPaneView({
   onOpenSectionComments,
   issues,
   onOpenIssues,
+  onOpenFlags,
+  flagMenu,
   onOpenSectionIssues,
   rewriteError = null,
   onSectionsLoaded,
@@ -1104,33 +1175,24 @@ function DocumentPaneView({
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           {issues && onOpenIssues && (
-            <button
-              type="button"
-              onClick={onOpenIssues}
-              title={t("openIssuesTitle")}
-              className={`h-8 px-3 flex items-center gap-1.5 whitespace-nowrap rounded-control text-body font-bold cursor-pointer transition-colors ${
-                issues.blocking > 0
-                  ? "bg-error-container text-error hover:opacity-90"
-                  : issues.suggestions > 0
-                    ? "bg-accent-gold-soft text-accent-gold-text hover:opacity-90"
-                    : "text-success hover:bg-surface-container-high"
-              }`}
-            >
-              <Icon name={issues.blocking > 0 || issues.suggestions > 0 ? "warning" : "check-circle"} size={14} />
-              {/* Header hẹp ⇒ chỉ icon + số; nhãn đầy đủ vẫn có cho trình đọc màn hình */}
-              <span className="sr-only @[44rem]:not-sr-only">
-                {issues.blocking > 0
-                  ? t("blockingCount", { count: issues.blocking })
-                  : issues.suggestions > 0
-                    ? t("suggestionCount", { count: issues.suggestions })
-                    : t("noIssues")}
-              </span>
-              {(issues.blocking > 0 || issues.suggestions > 0) && (
-                <span aria-hidden className="@[44rem]:hidden tabular-nums">
-                  {issues.blocking > 0 ? issues.blocking : issues.suggestions}
-                </span>
+            // Nút đỏ / nút vàng riêng (hết màu nào ẩn nút màu đó); không có gì thì nút "ổn"
+            <>
+              {issues.blocking > 0 && <FlagButton level="red" count={issues.blocking} onOpen={onOpenFlags ? () => onOpenFlags("red") : onOpenIssues} />}
+              {issues.suggestions > 0 && (
+                <FlagButton level="yellow" count={issues.suggestions} menu={flagMenu} onOpen={onOpenFlags ? () => onOpenFlags("yellow") : onOpenIssues} />
               )}
-            </button>
+              {issues.blocking === 0 && issues.suggestions === 0 && (
+                <button
+                  type="button"
+                  onClick={onOpenIssues}
+                  title={t("openIssuesTitle")}
+                  className="h-8 px-3 flex items-center gap-1.5 whitespace-nowrap rounded-control text-body font-bold cursor-pointer transition-colors text-success hover:bg-surface-container-high"
+                >
+                  <Icon name="check-circle" size={14} />
+                  <span className="sr-only @[44rem]:not-sr-only">{t("noIssues")}</span>
+                </button>
+              )}
+            </>
           )}
           {language && <DocumentLanguageChip language={language} compact />}
           {/*

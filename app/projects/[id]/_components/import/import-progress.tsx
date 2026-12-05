@@ -5,15 +5,21 @@ import { useLocale, useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
 import { AiFollowBar } from "@/components/ui/ai-follow-bar";
+import { scrollParentOf } from "./use-absorb-scan";
 import { useAiFollow } from "@/lib/hooks/use-ai-follow";
 import type { CreditEstimate, ExtractionSection, HeadingMapEntry, ImportedDocument, ImportSourceSection, ImportStatus } from "@/types/import";
 import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
-import { FoundTotals, foundSignature, ImportSourcePane, SectionOutline, type PaneSection } from "./import-source-pane";
+import { FoundTotals, foundSignature, ImportSourcePane, type PaneSection } from "./import-source-pane";
+import { ImportImageContext } from "./import-source-image";
+import type { FoundGroup } from "@/types/import";
 import { importSectionTitle, sortByFileOrder } from "./section-titles";
 
 interface ImportProgressProps {
+  projectId: string;
   doc: ImportedDocument;
+  /** BE `extraction.found_total`: tổng đã tìm thấy của cả file, đã khử trùng lặp giữa các mục. */
+  foundTotal?: FoundGroup[];
   /** Tiến độ đọc nội dung theo mục (BE `extraction.sections`). */
   sections: ExtractionSection[];
   /** Heading của file (`profile.heading_map`) — chỉ để lấy tên mục hiển thị: mã mục đọc nội dung là mã khối heading (`@B1023`). */
@@ -61,18 +67,20 @@ const phaseOf = (status: ImportStatus): Phase => (status === "checking" ? "check
  * ba bước Đọc nội dung → Dựng tài liệu → Kiểm tra. Chạy nền trên BE, rời trang được. Dừng ⇒ banner Tiếp tục; AI quá tải ⇒
  * dòng "đang đọc lại".
  */
-export default function ImportProgress({ doc, sections: allSections, headings, busy = false, onResume, onPause, pausing = false, resolvedMode = null, fileKind = null, previewSectionIds = null, source = null, creditEstimate = null, needsReviewCount = 0 }: ImportProgressProps) {
+export default function ImportProgress({ projectId, foundTotal, doc, sections: allSections, headings, busy = false, onResume, onPause, pausing = false, resolvedMode = null, fileKind = null, previewSectionIds = null, source = null, creditEstimate = null, needsReviewCount = 0 }: ImportProgressProps) {
   const t = useTranslations("workspace.import.progress");
   const locale = useLocale() as Locale;
   const template = fileKind === "template";
   const hintKey = (phase: Phase): `phaseHint.${Phase | "buildDraft" | "readTemplate"}` =>
     phase === "read" && template ? "phaseHint.readTemplate" : phase === "build" && (template || (resolvedMode !== null && resolvedMode !== 1)) ? "phaseHint.buildDraft" : `phaseHint.${phase}`;
-  const paperRef = useRef<HTMLDivElement | null>(null);
+  const paperRef = useRef<HTMLElement | null>(null);
   // Vùng cuộn cũng cần là state để các thẻ mục quan sát "gần khung nhìn" theo đúng vùng cuộn này
-  const [paperEl, setPaperEl] = useState<HTMLDivElement | null>(null);
+  // Trang tài liệu trải hết chiều dài, khung cuộn của trang (vùng cuộn workspace) là nơi theo dõi AI cuộn
+  const [paperEl, setPaperEl] = useState<HTMLElement | null>(null);
   const setPaper = useCallback((el: HTMLDivElement | null) => {
-    paperRef.current = el;
-    setPaperEl(el);
+    const scroller = el ? scrollParentOf(el) : null;
+    paperRef.current = scroller;
+    setPaperEl(scroller);
   }, []);
   // Đồng hồ tính từ lúc bấm Bắt đầu (BE ghi confirmed_latest_at); thiếu hoặc quá cũ (mở lại sau nhiều giờ) thì tính từ lúc mở màn
   const [startedAt] = useState<number | null>(() => {
@@ -120,6 +128,8 @@ export default function ImportProgress({ doc, sections: allSections, headings, b
         error: s.error,
         found,
         foundSig: foundSignature(found),
+        images: Object.fromEntries((s.images ?? []).map((img) => [img.block_id, img.kind])),
+        imagesSig: (s.images ?? []).map((img) => `${img.block_id}:${img.kind}`).join(","),
         blocks: source ? (byId.get(s.section_id) ?? NO_BLOCKS) : null,
       };
     });
@@ -134,9 +144,13 @@ export default function ImportProgress({ doc, sections: allSections, headings, b
   const announceStep = Math.max(1, Math.ceil(total / 5));
   const announced = done >= total && total > 0 ? total : Math.floor(done / announceStep) * announceStep;
 
+  const imageCtx = useMemo(() => ({ projectId, importId: doc.id }), [projectId, doc.id]);
   return (
+    <ImportImageContext.Provider value={imageCtx}>
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2 max-w-[680px]">
+      {/* Header một hàng như màn đọc khung: tên file, tiêu đề, câu dẫn bên trái; nút Dừng bên phải (cùng chỗ nút Bắt đầu của màn trước) */}
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
+      <div className="flex min-w-0 max-w-[720px] flex-col gap-2">
         <p className="flex items-center gap-2 text-body min-w-0">
           <span className="w-7 h-7 shrink-0 rounded-inner bg-primary-soft text-primary flex items-center justify-center">
             <Icon name="file" size={15} />
@@ -150,7 +164,16 @@ export default function ImportProgress({ doc, sections: allSections, headings, b
           {pauseKind === "user" ? t("stopped.title") : pauseKind ? t("pausedTitle") : t("title")}
         </h2>
         {!doc.paused && <p className="text-body text-on-surface-variant leading-relaxed">{t("canLeave")}</p>}
-        <FoundTotals sections={panes} />
+        <FoundTotals sections={panes} totals={foundTotal} />
+      </div>
+      {canStop && (
+        <div className="flex shrink-0 flex-col items-start gap-1.5 lg:items-end">
+          <Button variant="secondary" icon="pause" onClick={onPause} loading={pausing}>
+            {pausing ? t("stop.busy") : t("stop.label")}
+          </Button>
+          <p className="text-caption text-on-surface-muted lg:text-right">{t("stop.hint")}</p>
+        </div>
+      )}
       </header>
 
       {/* Đang dừng (mọi lý do): một thẻ phẳng, câu theo lý do — phần đã xong giữ nguyên, Tiếp tục chạy tiếp từ chỗ dừng */}
@@ -192,11 +215,11 @@ export default function ImportProgress({ doc, sections: allSections, headings, b
       </p>
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-6">
-        {/* Trang tài liệu: từng mục và trạng thái đọc — cao theo nội dung, tối đa phần còn trống của màn hình (cả trang gọn một màn) rồi cuộn bên trong; cột phải kéo dài cho bằng đáy */}
+        {/* Trang tài liệu: từng mục và trạng thái đọc, trải hết chiều dài; cả trang cuộn, cột phải dính */}
         <section aria-label={t("documentLabel")} className="flex flex-col gap-2 min-w-0">
           <h3 className="min-h-6 flex items-center text-body font-bold text-on-surface-medium">{t("documentLabel")}</h3>
-          <div className="flex-1 min-h-0 flex flex-col rounded-card bg-surface-container-lowest shadow-[0_1px_2px_rgba(30,25,60,0.06),0_10px_30px_-14px_rgba(30,25,60,0.22)] overflow-hidden">
-            <div ref={setPaper} tabIndex={-1} className="overflow-y-auto ff-scroll focus:outline-none" style={{ maxHeight: "max(320px, calc(100dvh - 400px))" }}>
+          <div className="flex flex-col rounded-card bg-surface-container-lowest shadow-[0_1px_2px_rgba(30,25,60,0.06),0_10px_30px_-14px_rgba(30,25,60,0.22)]">
+            <div ref={setPaper} className="rounded-card">
               {panes.length === 0 ? (
                 <p className="px-8 py-10 text-body text-on-surface-muted">{t("noSections")}</p>
               ) : (
@@ -212,7 +235,7 @@ export default function ImportProgress({ doc, sections: allSections, headings, b
         </section>
 
         {/* Số mục đã đọc + ba bước */}
-        <section aria-label={t("phasesLabel")} className="flex flex-col gap-2 min-w-0">
+        <section aria-label={t("phasesLabel")} className="flex flex-col gap-2 min-w-0 lg:sticky lg:top-4 lg:self-start">
           <h3 className="min-h-6 flex items-center text-body font-bold text-on-surface-medium">{t("phasesLabel")}</h3>
           <div className="flex-1 flex flex-col gap-1.5 rounded-card bg-surface-container p-1.5">
             {total > 0 && (
@@ -259,15 +282,6 @@ export default function ImportProgress({ doc, sections: allSections, headings, b
                 );
               })}
             </ol>
-            {canStop && (
-              <div className="flex flex-wrap items-center gap-2 px-3 pt-1 pb-2">
-                <Button size="sm" variant="secondary" icon="pause" onClick={onPause} loading={pausing}>
-                  {pausing ? t("stop.busy") : t("stop.label")}
-                </Button>
-                <span className="text-caption text-on-surface-muted">{t("stop.hint")}</span>
-              </div>
-            )}
-            {panes.length > 1 && <SectionOutline sections={panes} onJump={follow.jumpTo} />}
             {doc.reread && (
               <p role="status" aria-live="polite" className="flex items-center gap-2 px-3 pb-2 text-caption text-on-surface-muted">
                 <Icon name="refresh" size={14} />
@@ -278,5 +292,6 @@ export default function ImportProgress({ doc, sections: allSections, headings, b
         </section>
       </div>
     </div>
+    </ImportImageContext.Provider>
   );
 }

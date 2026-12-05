@@ -75,7 +75,7 @@ export function RecommendationReason({ reason }: { reason: string }) {
   const t = useTranslations("common.optionAnalysis");
   return (
     <div className="flex items-start gap-1.5 rounded-control bg-success-soft px-2 py-1 text-caption leading-snug">
-      <Icon name="sparkle" size={12} className="mt-[2px] shrink-0 text-success" />
+      <Icon name="check-circle" size={12} className="mt-[2px] shrink-0 text-success" />
       <span className="min-w-0">
         <span className="font-bold text-success">{t("whyRecommended")}: </span>
         <span className="text-on-surface">{reason}</span>

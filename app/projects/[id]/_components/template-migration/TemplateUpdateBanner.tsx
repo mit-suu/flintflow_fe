@@ -12,6 +12,10 @@ interface TemplateUpdateBannerProps {
   /** Chỉ Lead / Analyst thấy (BE cũng chỉ trả `template_update` cho hai vai trò này). */
   canEdit: boolean;
   onUpdate: (target: { templateId: string; version: number }) => void;
+  /** Lý do chưa đổi mẫu được (bản nháp chờ Lead duyệt, chưa có bản gốc, đang áp mẫu). Có lý do ⇒ ẩn nút cập nhật, hiện lý do. */
+  blockedReason?: string | null;
+  /** Điều kiện đổi mẫu còn đang tải ⇒ chưa hiện nút cập nhật (tránh hiện rồi mới ẩn). */
+  checking?: boolean;
   className?: string;
 }
 
@@ -29,7 +33,7 @@ const wasDismissed = (key: string): boolean => {
  * Mẫu tổ chức của dự án có bản mới hơn: mời cập nhật. "Để sau" chỉ ẩn trong phiên trình duyệt này (sessionStorage) — không gọi BE,
  * nên dự án vẫn ở mẫu cũ và lần sau mở lại phiên mới sẽ báo lại.
  */
-export default function TemplateUpdateBanner({ projectId, update, canEdit, onUpdate, className }: TemplateUpdateBannerProps) {
+export default function TemplateUpdateBanner({ projectId, update, canEdit, onUpdate, blockedReason, checking = false, className }: TemplateUpdateBannerProps) {
   const t = useTranslations("mode1.templateMigration.banner");
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
   if (!canEdit || !update) return null;
@@ -51,9 +55,13 @@ export default function TemplateUpdateBanner({ projectId, update, canEdit, onUpd
       <p className="flex-1 min-w-[180px] text-body font-semibold text-on-surface">
         {t("message", { name: update.name, version: update.latest_version, current: update.current_version })}
       </p>
-      <Button size="sm" onClick={() => onUpdate({ templateId: update.template_id, version: update.latest_version })}>
-        {t("update")}
-      </Button>
+      {blockedReason ? (
+        <p className="text-caption text-on-surface-muted">{blockedReason}</p>
+      ) : checking ? null : (
+        <Button size="sm" onClick={() => onUpdate({ templateId: update.template_id, version: update.latest_version })}>
+          {t("update")}
+        </Button>
+      )}
       <Button size="sm" variant="ghost" onClick={later}>
         {t("later")}
       </Button>

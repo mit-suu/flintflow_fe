@@ -94,9 +94,12 @@ import ChatOpening from "./_components/ChatOpening";
 import RunPill from "./_components/RunPill";
 import { recordStepStat } from "@/lib/step-stats";
 import CrPrefillCard from "./_components/mode1/CrPrefillCard";
-import Mode1CrThread from "./_components/mode1/Mode1CrThread";
+import Mode1CrThread, { CrThreadHeader } from "./_components/mode1/Mode1CrThread";
+import { ComposerChips, useFlagChip } from "./_components/mode1/composer-chips";
+import { useLocShortName } from "./_components/mode1/LocationDisplay";
 import CrDocumentDiffView, { crProposalsKey, type CrDocFocus } from "./_components/mode1/CrDocumentDiffView";
-import { CrDocumentViewContext } from "./_components/mode1/cr-document-view-context";
+import { prefetchCrDocumentDiff } from "./hooks/mode1/useCrDocumentDiff";
+import { CrDocumentHoverContext, CrDocumentViewContext } from "./_components/mode1/cr-document-view-context";
 import { usePendingSections } from "./hooks/mode1/usePendingSections";
 import { usePendingQueue } from "./hooks/usePendingQueue";
 import ResolveQueueDock from "./_components/resolve-queue/ResolveQueueDock";
@@ -104,14 +107,15 @@ import NoticeTray from "./_components/NoticeTray";
 import { useResolveQueue } from "./_components/resolve-queue/useResolveQueue";
 import { isFailing, useCrChat } from "./hooks/mode1/useCrChat";
 import Mode1WorkspaceTools from "./_components/mode1/Mode1WorkspaceTools";
+import type { FlagsFocus } from "./_components/mode1/Mode1FlagsPanel";
 import Mode1VersionsMenu from "./_components/mode1/Mode1VersionsMenu";
 import { packageStatusView } from "./_components/mode1/review-package-status";
 import { useReviewPackage } from "./hooks/mode1/useReviewPackage";
 import Mode1Popup from "./_components/mode1/Mode1Popup";
-import TemplateMigrationPopup from "./_components/template-migration/TemplateMigrationPopup";
 import TemplateUpdateBanner from "./_components/template-migration/TemplateUpdateBanner";
 import TemplateChangeEntry from "./_components/template-migration/TemplateChangeEntry";
 import { templateMigrationHref } from "./_components/template-migration/href";
+import { takeAppliedNotice } from "./_components/template-migration/applied-notice";
 import { useTemplateChangeAvailability } from "./_components/template-migration/useTemplateChangeAvailability";
 import { crListHref, gapReportHref, readChatCrDraft, reuploadHref, type ChatCrDraft } from "./_components/mode1/prefill";
 import { IMPORT_DONE_STATUSES } from "./_components/mode1/labels";
@@ -158,7 +162,8 @@ import { useSources } from "./hooks/useSources";
 import { sourcesByPath } from "./_components/SourceChip";
 import { ReferenceViewerProvider } from "./_components/reference-viewer/ReferenceViewerProvider";
 import type { ReviewOptionKey } from "./_components/review-proposal";
-import { showSectionInDocument } from "./_components/scroll-to-section";
+import { showFlagInDocument, showSectionInDocument } from "./_components/scroll-to-section";
+import { getFlagRelated } from "@/lib/api/change-requests";
 
 /** Bề rộng cửa sổ — để biết có đủ chỗ cho rail tiến độ + chat + tài liệu + panel phải cùng lúc không. */
 const subscribeViewport = (onChange: () => void) => {
@@ -371,6 +376,8 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
   const [crDocView, setCrDocView] = useState<{ crId: string; focus: CrDocFocus | null } | null>(null);
   const crDocNonce = useRef(0);
   const openCrId = crChat.detail?.change_request.cr_id ?? null;
+  /** Đề xuất đang được rê chuột trong khung chat ⇒ pane tài liệu giữ viền tím ở chỗ đó. */
+  const [crHoverLoc, setCrHoverLoc] = useState<string | null>(null);
   const viewCrOnDocument = useCallback(
     (locationId: string | null) => {
       if (!openCrId) return;
@@ -552,9 +559,11 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     void el.offsetWidth; // ép trình duyệt tính lại, nếu không animation cũ không chạy lại
     el.classList.add("ff-flash");
   }, [selection.nonce]);
-  /** Chip "Sửa tài liệu" trên ô chat: bật ⇒ nội dung gửi đi là lệnh sửa (`/changes/preview`), không phải tin chat. */
-  // Mode 1 (phase 8): chat bên trái mặc định là sửa tài liệu qua change request; tắt chip ⇒ hỏi đáp
-  const [editMode, setEditMode] = useState(mode1);
+  /**
+   * Ý định sửa một lần, do nút sửa rõ ràng đặt ("Sửa mục này", sửa theo góp ý / cờ, gợi ý lỗi "sửa bằng lệnh"): tin gửi kế tiếp đi
+   * đường lệnh sửa rồi tự tắt. Không còn nút bật / tắt chế độ sửa trên ô chat - tin gõ thường do BE / luật phân loại hỏi hay sửa.
+   */
+  const [editMode, setEditMode] = useState(false);
   /**
    * Chip "Hỏi kiến thức BA" (FLF-279): bật ⇒ câu gửi đi là câu hỏi tri thức (`knowledge: true`), trả lời
    * có trích dẫn. Loại trừ với `editMode` — hai chế độ đi hai đường gửi khác nhau, trộn vào một biến là
@@ -576,6 +585,13 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     const timer = setTimeout(() => setToast(null), TOAST_MS);
     return () => clearTimeout(timer);
   }, [toast]);
+  // Vừa áp dụng mẫu ở trang đổi mẫu ⇒ báo kết quả + mở panel Công cụ (mục thiếu cần viết, Hoàn tác lần đổi mẫu)
+  useEffect(() => {
+    const notice = takeAppliedNotice(projectId);
+    if (notice === null) return;
+    setToast(notice);
+    setRightPanel("tools");
+  }, [projectId]);
   /** Lớp 5: thu tiến trình thành một pill ở góc để đi làm việc khác trong lúc AI soạn. */
   const [background, setBackground] = useState(false);
 
@@ -642,6 +658,11 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
   const doc = useDocument(ws.ready ? projectId : "", "draft", undefined, documentRefreshToken, documentLanguage);
   // FLF-495: đề xuất đổi (Sửa lại, Bỏ, Đồng ý, AI soạn lại) hoặc tài liệu đổi ở phiên khác ⇒ tải lại phần tô đề xuất của CR
   const crDocRefreshKey = `${crProposalsKey(crChat.detail?.locations ?? [])}|${doc.meta?.spine_version ?? ""}`;
+  // CR vừa có đề xuất ⇒ tải trước bản tô lên tài liệu (BE dựng vài giây), bấm vào một phần là tài liệu hiện ngay
+  const crHasProposal = (crChat.detail?.locations ?? []).some((l) => l.conclusion === "edit" && !!l.proposal);
+  useEffect(() => {
+    if (mode1 && openCrId && crHasProposal && doc.meta) prefetchCrDocumentDiff(projectId, openCrId, crDocRefreshKey);
+  }, [mode1, openCrId, crHasProposal, doc.meta, projectId, crDocRefreshKey]);
   // BF §3.2: mục đang có bản sửa chưa xác nhận của người khác (mode 1)
   // BF §3.2: sau baseline = CR chưa đóng; trước baseline = bản xem trước sửa qua chat chưa áp của người khác
   const pendingSections = usePendingSections(projectId, ws.ready, documentRefreshToken, mode1 ? "cr" : "preview");
@@ -1290,7 +1311,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
       } else if (action === "instruction") {
         setEditDetailOpen(false);
         // Lệnh sửa đã ghi ⇒ ô chat về trả lời bước; muốn sửa tiếp thì bật lại chip (E2E FAP: kẹt "Mô tả chỗ cần sửa…")
-        if (!mode1) setEditMode(false);
+        setEditMode(false);
         setAppliedEdit({ instruction: pendingInstructionRef.current, count: result.changes.length, version: result.spine_version });
         // BE đã ghi tin "Đã áp dụng …" vào phiên
         if (activeSessionId) void reloadActiveSession(activeSessionId);
@@ -1299,7 +1320,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
         setAppliedEdit(null);
       }
     },
-    [handleChangeApplied, activeSessionId, reloadActiveSession, mode1, t]
+    [handleChangeApplied, activeSessionId, reloadActiveSession, t]
   );
   // ─── Cổng đồng bộ trước khi gửi sửa (tài liệu tự bám bản mới — `useDocumentFollow` phía dưới) ────────────────
   /** Tab đã biết Spine / tài liệu ở BE mới hơn bản đang giữ (cập nhật từ `useDocumentFollow`). */
@@ -1333,12 +1354,12 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
       markDocumentPending(preview.impact?.sections.map((s) => s.id) ?? []);
       setDocumentRefreshToken((v) => v + 1);
       pendingInstructionRef.current = instruction;
-      if (!mode1) setEditMode(false);
+      setEditMode(false);
       setEditDetailOpen(false);
       setAppliedEdit({ instruction, count: preview.changes.length, version: preview.applied_version ?? 0, auto: true });
       setEditCardOpen(true);
     },
-    [resyncFromServer, markDocumentPending, mode1, t]
+    [resyncFromServer, markDocumentPending, t]
   );
   const changes = useChanges(projectId, getBaseVersion, getLatestSeq, onChangesApplied, getSessionId, {
     syncBeforeSend,
@@ -1358,13 +1379,22 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
   // ── Tài liệu tự bám bản mới nhất (thay đổi từ tab khác / thành viên khác / việc nền ở BE) ──
   /** Luồng SSE đang mở ở tab này (chạy step, chat): không hỏi `/version`, không thay tài liệu giữa chừng. */
   const followStreaming = runner.state.busy || ws.streamingMessage !== null;
+  /**
+   * Mode 1: đang có CR trong khung chat (đang mở / đang chọn nguồn / có cờ đính kèm chờ gửi) ⇒ tin gõ vào CR đó - BE phân loại câu
+   * hỏi (trả lời), hướng sửa cho phần đang chọn (soạn lại), lệnh sửa mới (gộp vào CR). Không có CR ⇒ chat thường, BE nhận lệnh sửa
+   * thì trả bản xem trước có "Tạo change request".
+   */
+  const crThreadActive = mode1 && (crChat.detail !== null || crChat.pending !== null || (crChat.prefill?.flags?.length ?? 0) > 0);
+  /** CR đang chờ người dùng trả lời câu hỏi làm rõ: thẻ cờ không hỏi chen vào (một người hỏi mỗi lúc). */
+  const crAsking = mode1 && crChat.detail?.change_request.status === "awaiting_answers" && (crChat.detail?.pending_questions.length ?? 0) > 0;
+  const sendAsEdit = crThreadActive || editMode;
   /** User đang thao tác dở trên tài liệu: xem trước sửa, chọn chỗ góp ý, ô chat có chữ kèm chip "Sửa tài liệu". */
   const followBusy =
     changes.preview !== null ||
     changes.previewing ||
     changes.applying ||
     pendingComment !== null ||
-    (editMode && ws.inputMessage.trim() !== "");
+    (sendAsEdit && ws.inputMessage.trim() !== "");
   /** Chỉ Spine đổi (tính lại cờ / waive…): đọc lại Spine — tiến độ, cờ tự tải theo `spine_version` — không tải lại tài liệu. */
   const onFollowSpineOnly = useCallback(() => {
     void reloadSpine().then(bumpVersion);
@@ -1564,7 +1594,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     setEditCardOpen(false);
     setEditDetailOpen(false);
     setAppliedEdit(null);
-    if (!mode1) setEditMode(false);
+    setEditMode(false);
   };
 
   /**
@@ -1627,12 +1657,26 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
   // cầu vào ô chat và nhớ nguồn cho thẻ chọn nguồn; người dùng đọc / sửa câu rồi gửi. Đọc lại mỗi khi link đổi: bấm "Tạo CR"
   // ngay trong dự án chỉ đổi query (không mở lại trang), đọc một lần lúc mở trang thì link đó không làm gì.
   const searchParams = useSearchParams();
+  const flagChip = useFlagChip();
+  const locShortName = useLocShortName();
+  // Người dùng chủ động chọn một phần (dòng đề xuất, chỗ đổi trên tài liệu, "Sửa lại") ⇒ con trỏ vào ô chat, nơi có chip
+  // "Đang trả lời". Phần tự chọn (chỉ còn một đề xuất) không giành focus.
+  useEffect(() => {
+    if (crChat.pickNonce > 0) focusInputAtEnd();
+  }, [crChat.pickNonce]);
   const crDraftQuery = searchParams.get("crdraft") === "1" || searchParams.get("new") === "1" ? searchParams.toString() : null;
   // FLF-480 (B12): tách phần áp dụng draft để "Tạo CR" trong hộp xem trước gọi trực tiếp, không phải vòng qua URL
   // (router.push về chính trang đang mở không mount lại trang nên effect đọc URL không chạy).
   const applyChatCrDraft = (draft: ChatCrDraft) => {
-    crChat.setPrefill({ kind: draft.source, ref: draft.ref, requester: draft.requester, previewId: draft.preview_id, commentId: draft.comment_id });
-    startEditing(draft.text);
+    // FLF-519: cờ thành chip trong ô chat (mang `flag_ids` khi tạo CR), ô gõ để trống cho hướng sửa của người dùng
+    const flagChips = (draft.flag_ids ?? []).map((id) => flagChip(id, flags));
+    // Đang có CR mở: chip chỉ dành cho CR sắp tạo ⇒ dán nội dung cờ vào ô gõ như trước (gửi đi là bổ sung CR đang mở)
+    if (crChat.detail && flagChips.length) {
+      startEditing(flagChips.map((f) => f.text ?? f.title).join("\n"));
+      return;
+    }
+    crChat.setPrefill({ kind: draft.source, ref: draft.ref, requester: draft.requester, previewId: draft.preview_id, commentId: draft.comment_id, ...(flagChips.length ? { flags: flagChips } : {}) });
+    startEditing(flagChips.length ? "" : draft.text);
   };
   useEffect(() => {
     if (!mode1 || !ws.ready || !crDraftQuery) return;
@@ -1726,6 +1770,36 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
   };
   // AI đang chạy (bước của tab này, bước người khác đang chạy, đang đọc file đính kèm) ⇒ thẻ quyết khoá theo cùng điều kiện
   const aiWorking = runner.state.busy || stepRunningElsewhere || ws.uploadingAttachments;
+  const tFlagMenu = useTranslations("workspace.document.flagMenu");
+  /** Popup nút cờ (dự án import): vì sao chưa giải quyết lần lượt được - AI đang chạy, hoặc CR đang chờ trả lời câu hỏi. */
+  const queueBlockedReason = aiWorking || crChat.busy !== null ? tFlagMenu("aiBusy") : crAsking ? tFlagMenu("asking") : null;
+  /** Dự án import: bấm nút cờ ở đầu tài liệu ⇒ mở Kiểm & chốt, cuộn tới phần cờ màu đó (`at` đổi mỗi lần bấm). */
+  const [flagsFocus, setFlagsFocus] = useState<FlagsFocus | null>(null);
+  const openFlags = (level: FlagsFocus["level"], sectionId?: string) => {
+    setRightPanel("tools");
+    setFlagsFocus({ level, at: Date.now(), ...(sectionId ? { sectionId } : {}) });
+  };
+  /** Số cờ ở tiêu đề một mục (mode 1): mục có cờ đỏ đang mở ⇒ tới phần cờ đỏ, không thì mở đúng nhóm mục đó ở cờ vàng. */
+  const openSectionFlags = (sectionId: string) => {
+    const hasRed = (spine?.flags ?? []).some((f) => f.section_id === sectionId && f.level === "red" && !f.resolved_at && !f.waived_by_user);
+    openFlags(hasRed ? "red" : "yellow", sectionId);
+  };
+  /**
+   * Bấm một cờ ở Kiểm & chốt: bôi ngay phần tử bị cờ, rồi hỏi BE các chỗ nhắc tới nó (cùng cách tìm của bước tìm vị trí CR,
+   * không credit) để bôi thêm. Trả số chỗ nhắc tới ngoài chính phần tử; lỗi ⇒ `null` (vẫn giữ phần đã bôi).
+   */
+  const showFlag = async (flag: { id: string; target_id?: string | null; section_id?: string | null }): Promise<number | null> => {
+    showFlagInDocument(flag);
+    try {
+      const res = await getFlagRelated(projectId, flag.id);
+      const data = res.data;
+      if (!data) return null;
+      showFlagInDocument(flag, data.locations.map((l) => l.path));
+      return data.locations.filter((l) => !l.is_target).length;
+    } catch {
+      return null;
+    }
+  };
   const resolveQueue = useResolveQueue({
     projectId,
     queue: pendingQueue.queue,
@@ -1734,8 +1808,8 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     spine,
     flags,
     enabled: pendingQueueEnabled,
-    // Chế độ 1: AI đang chạy bước của change request (làm rõ, đề xuất, kiểm) cũng khoá thẻ
-    locked: aiWorking || (mode1 && crChat.busy !== null),
+    // Chế độ 1: AI đang chạy bước của change request (làm rõ, đề xuất, kiểm) hoặc CR đang chờ trả lời câu hỏi cũng khoá thẻ
+    locked: aiWorking || (mode1 && (crChat.busy !== null || crAsking)),
     mode1,
     // Một CR chạy một lúc: CR của mình chưa xong (kể cả đang chờ chọn nguồn) hoặc gói chờ Lead ⇒ chưa tạo CR mới
     crLock: !mode1
@@ -1780,11 +1854,42 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
       },
       postChatLine: (text) => ws.appendLocalMessage(text, viewedStep ?? null, "ai"),
       showSection,
-      createCrFromFlags: mode1 ? crChat.startFromFlags : undefined,
+      // FLF-519: nhóm cờ thành chip trong ô chat (như "Tạo CR" ở panel cờ); người dùng gõ hướng sửa hoặc để trống rồi gửi
+      createCrFromFlags: mode1
+        ? (req) => {
+            if (editDisabledReason) {
+              setToast(editDisabledReason);
+              return false;
+            }
+            const chips = req.flag_ids.map((id) => flagChip(id, flags, req.flag_messages?.[id]));
+            // Đang có CR mở: chip chỉ dành cho CR sắp tạo ⇒ dán nội dung cờ vào ô gõ (gửi đi là bổ sung CR đang mở)
+            if (crChat.detail) {
+              startEditing(chips.map((f) => f.text ?? f.title).join("\n"));
+              return true;
+            }
+            crChat.startFromFlags(chips, req.requester);
+            startEditing(req.text);
+            return true;
+          }
+        : undefined,
     },
   });
+  /** Còn nhóm cờ vàng trong hàng và không bị khoá (AI chạy / CR đang hỏi) ⇒ có nút "Giải quyết lần lượt" ở Kiểm & chốt. */
+  const yellowResolvable = mode1 && ws.canEdit && resolveQueue.levelGroups.yellow > 0 && queueBlockedReason === null;
 
   if (!ws.ready) return <WorkspaceLoading projectId={projectId} />;
+
+  // FLF-519: chip trong ô chat - cờ của CR sắp tạo (chỉ trước khi gửi) và "Đang trả lời" khi soạn lại một đề xuất
+  const redraftLoc = crChat.redraftFor ? crChat.detail?.locations.find((l) => l.location_id === crChat.redraftFor) : undefined;
+  const beforeSend = crChat.detail === null && crChat.pending === null;
+  const composerChips = (
+    <ComposerChips
+      flags={beforeSend ? (crChat.prefill?.flags ?? []) : []}
+      onRemoveFlag={crChat.removePrefillFlag}
+      removedAll={beforeSend && !!crChat.prefill?.flagsRemoved}
+      reply={redraftLoc ? { title: locShortName(redraftLoc), onCancel: crChat.cancelRedraft } : null}
+    />
+  );
 
   /** FLF-244: phiên phụ chỉ hỏi đáp + lệnh sửa — thẻ hỏi, thẻ cổng, tiến trình bước chỉ hiện ở phiên chính. */
   const onPipelineSession = ws.isPipelineActive;
@@ -2077,6 +2182,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
   const sendEditInstruction = async (text: string) => {
     if (editSendLockRef.current) return;
     editSendLockRef.current = true;
+    setEditMode(false);
     try {
       await routeEditInstruction(text);
     } finally {
@@ -2092,7 +2198,9 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     // FLF-318: chưa có CR đang mở mà lệnh là thêm / xoá use case (hoặc đang trả lời câu hỏi của lệnh đó) ⇒ đi đúng vòng hỏi
     // đáp + bản xem trước như trước baseline (màn riêng / popup, ai xử lý, giữ / bỏ use case đề xuất, xoá cả luồng); xong
     // thì "Tạo change request" mang bản xem trước đó. Lệnh khác vẫn mở CR thẳng trong chat như cũ.
-    if (!crChat.detail && !crChat.pending && (useCaseTurnsRef.current || editUseCaseIntent(text))) {
+    // CR tạo từ cờ (có chip) không đi vòng thêm / xoá use case: vòng đó không mang flag_ids
+    const fromFlagChips = (crChat.prefill?.flags?.length ?? 0) > 0;
+    if (!crChat.detail && crChat.pending === null && !fromFlagChips && (useCaseTurnsRef.current || editUseCaseIntent(text))) {
       useCaseTurnsRef.current = [...(useCaseTurnsRef.current ?? []), text.trim()];
       return submitEditInstruction(text);
     }
@@ -2246,6 +2354,21 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     if (!(await ws.uploadPendingAttachments())) return;
     const text = raw || t("session.attachmentOnly");
 
+    // Không có nút bật chế độ sửa: câu gõ lúc bước đang hỏi / bước tới lượt sắp chạy mà rõ là lệnh sửa phần bước này không viết
+    // ("thêm thông báo vào mục 5.3") ⇒ đi đường sửa tài liệu (xem trước + Áp dụng), không thành câu trả lời / lời nhắn của bước.
+    // Cổng chốt đã có nhánh riêng bên dưới; lối gửi do code dựng (chip, `intent`) và câu kèm đáp án chọn trên thẻ không rẽ.
+    if (custom === undefined && intent === undefined && raw && status !== "gate_ready") {
+      const pickedOnCard = cardAnswers.key === questionSetKey && cardAnswers.answers.length > 0;
+      const stepOfText = status === "needs_input" ? runner.state.stepId : viewedStep;
+      if (!pickedOnCard && gateEditRoute(raw, stepOfText, undefined) === "otherSection") {
+        ws.setInputMessage("");
+        setToast(t("toasts.gateEditOtherSection"));
+        release();
+        submitEditInstruction(raw);
+        return;
+      }
+    }
+
     if (status === "needs_input") {
       // Câu trả lời trước còn đang gửi (lần bấm thứ hai đọc state cũ) ⇒ không hiện thêm tin, không gửi lần hai
       if (runner.locked("answer")) return;
@@ -2357,7 +2480,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
   };
   const shownToast = toast ?? (ws.notice ? noticeText(ws.notice) : null);
   // Khung chat đang làm việc sửa tài liệu (CR đang mở / đang chọn nguồn / thẻ xem trước) ⇒ thẻ nhắc khác thu gọn
-  const chatNeedsRoom = editCardOpen || (mode1 && editMode && (crChat.detail !== null || crChat.pending !== null));
+  const chatNeedsRoom = editCardOpen || crThreadActive;
 
   // FLF-431 (BarberGo #21): thẻ chạy lại bước hiện cả khi cổng của bước khác (Ký baseline) đang mở
   const rerunCardAllowed = viewedStep !== null && canShowRerunCard(aiWorking, runner.state, viewedStep);
@@ -2577,24 +2700,19 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
                   <TemplateUpdateBanner
                     projectId={projectId}
                     update={ws.project?.template_update}
+                    blockedReason={templateAvailability.reason}
+                    checking={templateAvailability.checking}
                     canEdit={canEdit}
                     onUpdate={(target) => router.push(templateMigrationHref(projectId, target), { scroll: false })}
                     className="mx-3 mb-2"
                   />
                 )}
-                {/* UC-85: đề xuất lưu cấu trúc dự án thành mẫu tổ chức - chỉ tác giả baseline thấy */}
-                {ws.ready && canChangeTemplate && (
-                  <TemplateProposalCard
-                    projectId={projectId}
-                    orgRole={ws.orgRole}
-                    refreshToken={documentRefreshToken + proposalRefresh}
-                    onSaved={handleTemplateChanged}
-                    className="mx-3 mb-2"
-                  />
-                )}
                 {/* FLF-443: việc chờ bạn quyết - thẻ một việc mỗi lần, nhường chỗ cho câu hỏi / thẻ duyệt của AI */}
-                <ResolveQueueDock controller={resolveQueue} onShowSection={showSection} />
+                {!mode1 && <ResolveQueueDock controller={resolveQueue} onShowSection={showSection} />}
               </NoticeTray>
+              {/* Dự án import: cờ hiện ở đầu tài liệu, bấm nút đỏ / vàng mới mở thẻ sửa lần lượt - ngoài khay (khay thu gọn khi
+                  có CR). Có CR mở vẫn mở được (tạo CR thì khoá); CR đang hỏi / AI đang chạy thì thẻ khoá (một người hỏi mỗi lúc) */}
+              {mode1 && <ResolveQueueDock controller={resolveQueue} onShowSection={showSection} cardOnly />}
               {/* §3.6: file đính kèm trông như SRS ⇒ gợi ý cập nhật phiên bản mới. FLF-457: cả trước baseline (đang soạn) */}
               {canEdit && ws.srsSuggestions[0] && (
                 <SrsAttachmentChip
@@ -2621,6 +2739,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
           }
           onSelectAttachment={ws.selectAttachment}
           onRemoveAttachment={ws.removeAttachment}
+          pinned={mode1 && crChat.detail ? <CrThreadHeader projectId={projectId} chat={crChat} /> : undefined}
           headerStart={
             <ChatSessionHistory
               sessions={ws.sessions}
@@ -2643,18 +2762,15 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
           onGoToPipeline={ws.pipelineSession ? () => void ws.selectSession(ws.pipelineSession!) : undefined}
           readOnlyNotice={canEdit ? undefined : t("page.viewerNotice")}
           editPlaceholder={mode1 ? crChat.inputHint : undefined}
-          editMode={editMode}
-          onToggleEditMode={() => (editMode ? setEditMode(false) : startEditing())}
-          editDisabledReason={editDisabledReason}
+          composerAttachments={mode1 && sendAsEdit ? composerChips : undefined}
+          allowEmptySend={mode1 && sendAsEdit && crChat.canSendEmpty}
+          editMode={sendAsEdit}
           knowledgeMode={knowledgeMode}
           onToggleKnowledgeMode={
             canEdit
               ? () => {
-                  // Tắt tri thức ⇒ trả `editMode` về mặc định của chế độ dự án, không để nó nằm lại
-                  // `false`: ở mode 1, chat im lặng thôi đã là chat sửa-qua-CR.
                   if (knowledgeMode) {
                     setKnowledgeMode(false);
-                    setEditMode(mode1);
                     return;
                   }
                   setEditMode(false);
@@ -2705,9 +2821,11 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
           {showOpening && <ChatOpening disabled={aiWorking} onPick={(chip) => void sendFromChat(chip.message, chip.intent)} />}
           {flow2AutoStart && currentStep && <RunOnce onRun={() => void runner.runWholePhase(unitOfStep(currentStep) ?? currentStep)} />}
           {mode1 && ws.crPrefill && <CrPrefillCard projectId={projectId} prefill={ws.crPrefill} onDismiss={ws.dismissCrPrefill} />}
-          {mode1 && editMode && (
+          {mode1 && (
             <CrDocumentViewContext.Provider value={viewCrOnDocument}>
-              <Mode1CrThread projectId={projectId} chat={crChat} me={ws.user?.name ?? ""} myUserId={ws.user?.id ?? null} />
+              <CrDocumentHoverContext.Provider value={setCrHoverLoc}>
+              <Mode1CrThread projectId={projectId} chat={crChat} me={ws.user?.name ?? ""} myUserId={ws.user?.id ?? null} canTopUp={ws.orgRole === "lead"} flags={flags} />
+            </CrDocumentHoverContext.Provider>
             </CrDocumentViewContext.Provider>
           )}
           {/* FLF-432 (QLHS #10, luồng C #2): bước tới lượt chưa chạy mà không có lượt nào đang chạy (BE khởi động lại giữa
@@ -2814,7 +2932,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
               onAction={(action, note) => submitGateAction(action, note)}
             />
           )}
-          {creditGate.pending && <CreditGateCard {...creditGate.pending} onRun={creditGate.run} onCancel={creditGate.cancel} />}
+          {creditGate.pending && <CreditGateCard {...creditGate.pending} canTopUp={ws.orgRole === "lead"} onRun={creditGate.run} onCancel={creditGate.cancel} />}
           {versionGate.pending && <DocumentVersionCard {...versionGate.pending} onChoose={versionGate.answer} />}
           {ws.aiError && (
             <AiErrorBanner what={t("aiError.chat")} message={ws.aiError.message} retried={false} busy={ws.sending} onRetry={() => void ws.retryAiError()} onLater={ws.dismissAiError} />
@@ -2972,7 +3090,11 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
           requiredTemplate={requiredTemplate}
           issues={documentIssues}
           onOpenIssues={() => (rightPanel === "verification" && !issueSectionId ? setRightPanel(null) : openIssues())}
-          onOpenSectionIssues={(sectionId) => openIssues(sectionId)}
+          // Dự án import: cờ nằm ở panel Kiểm & chốt - nút đỏ mở thẳng tới cờ đỏ (có "Tạo CR"); nút vàng mở popup
+          // (giải quyết lần lượt trong chat / xem danh sách cờ vàng ở Kiểm & chốt)
+          onOpenFlags={mode1 ? openFlags : undefined}
+          flagMenu={mode1 && resolveQueue.levelGroups.yellow > 0 ? { groups: resolveQueue.levelGroups.yellow, blockedReason: queueBlockedReason, onResolve: () => resolveQueue.startLevel("yellow") } : undefined}
+          onOpenSectionIssues={mode1 ? openSectionFlags : (sectionId) => openIssues(sectionId)}
           // Góp ý ghim vào mục (UC-49) — Viewer cũng góp ý được (BR-05: comment không đổi nội dung),
           // nhưng chỉ trên bản đã phát hành, nên ở bản nháp chỉ mở cho Lead/Analyst.
           onCommentSection={canEdit ? startComment : undefined}
@@ -3016,7 +3138,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
           }
           // FLF-495: đề xuất của CR đang mở tô thẳng lên tài liệu (chỉ đọc, BE dựng khô)
           crDocumentView={
-            mode1 && editMode && crDocView && openCrId && crDocView.crId === openCrId ? (
+            mode1 && crDocView && openCrId && crDocView.crId === openCrId ? (
               <CrDocumentDiffView projectId={projectId} crId={openCrId} refreshKey={crDocRefreshKey} focus={crDocView.focus}
                 onExit={() => setCrDocView(null)}
                 proposalCount={(crChat.detail?.locations ?? []).filter((l) => l.conclusion !== "not_related" || isFailing(l)).length}
@@ -3026,7 +3148,9 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
                   busy: crChat.busy !== null,
                   onAccept: (loc) => void crChat.accept(loc),
                   onReject: (loc) => void crChat.reject(loc),
+                  onRedraft: crChat.canRedraft ? (loc) => crChat.startRedraft(loc.location_id) : undefined,
                 }}
+                highlightId={crHoverLoc ?? crChat.redraftFor}
               />
             ) : undefined
           }
@@ -3108,6 +3232,9 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
                     refreshToken={documentRefreshToken}
                     onRedraw={canEdit ? handleRedrawDiagrams : undefined}
                     onShowSection={showSection}
+                    flagsFocus={flagsFocus}
+                    onShowFlag={showFlag}
+                    onResolveYellow={yellowResolvable ? () => resolveQueue.startLevel("yellow") : undefined}
                   />
                 )}
                 {/* FLF-395: dự án mode 2 đã có baseline vẫn đổi mẫu được — thẻ chỉ hiện khi có việc (kẹt, hoàn tác, mục thiếu) */}
@@ -3118,10 +3245,22 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
                     flags={flags}
                     sectionName={panelSectionName}
                     onChanged={handleTemplateChanged}
+                    onDraftSection={requiredTemplate ? (label) => startEditing(t("userText.draftSection", { label })) : undefined}
                   />
                 )}
                 {/* UC-85: Lead lưu cấu trúc dự án thành mẫu bất cứ lúc nào (sau baseline) */}
                 {canChangeTemplate && ws.orgRole === "lead" && <SaveStructureEntry projectId={projectId} onCreated={() => setProposalRefresh((n) => n + 1)} />}
+                {/* UC-85: đề xuất lưu khung dự án thành mẫu tổ chức (chỉ tác giả baseline thấy) - nằm cạnh lối lưu khung, không chen vào
+                    khung chat; kết quả báo bằng toast */}
+                {ws.ready && canChangeTemplate && (
+                  <TemplateProposalCard
+                    projectId={projectId}
+                    orgRole={ws.orgRole}
+                    refreshToken={documentRefreshToken + proposalRefresh}
+                    onSaved={handleTemplateChanged}
+                    onDone={setToast}
+                  />
+                )}
                 {/* Ghi Spine thẳng (`/changes`) — mode 1 v3 mọi sửa qua CR nên không hiện */}
                 {!mode1 && (
                   <ProjectRecordPanel
@@ -3352,6 +3491,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
           projectId={projectId}
           open={translateOpen}
           initialStatus={translateStatus}
+          canTopUp={ws.orgRole === "lead"}
           locale={translateLocale}
           baselineId={translateTarget?.baselineId}
           version={translateTarget?.version}
@@ -3388,22 +3528,6 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
             beforeBaseline
             onApplyViaChat={(instruction) => void sendEditInstruction(instruction)}
             onSaveAsReference={(file) => void saveReuploadAsReference(file)}
-          />
-        </Suspense>
-      )}
-      {/* Đổi mẫu: popup riêng (mode 2 đã có baseline cũng dùng, không mở gap report / CR) */}
-      {canChangeTemplate && (
-        <Suspense fallback={null}>
-          <TemplateMigrationPopup
-            projectId={projectId}
-            // Dự án chưa tải ⇒ `undefined` (bước chọn mẫu hiện đang tải): lấy tạm org đang mở sẽ hiện nhầm danh sách / "chưa có mẫu"
-            orgId={ws.project ? (ws.project.organizationId ?? getActiveOrgId()) : undefined}
-            orgRole={ws.orgRole}
-            flags={flags}
-            sectionName={panelSectionName}
-            readOnly={!canEdit}
-            onChanged={handleTemplateChanged}
-            current={ws.project?.template_current ?? null}
           />
         </Suspense>
       )}

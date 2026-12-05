@@ -154,6 +154,8 @@ export interface CrLocation {
     spine_ops: unknown[];
     /** Phase 7: dữ kiện AI tự giả định — người duyệt cần xác nhận. */
     assumptions: string[];
+    /** Câu AI giải thích đề xuất cho người yêu cầu (ngôn ngữ chat, có thể có **đậm**); đề xuất cũ: null / thiếu. */
+    explanation?: string | null;
   } | null;
   manual: boolean;
   redo_count: number;
@@ -168,6 +170,8 @@ export interface CrLocation {
   warning?: { text: string; reason: string } | null;
   /** C-4: BA đã chọn "Vẫn làm" sau cảnh báo. */
   kept_intent?: boolean;
+  /** Có đề xuất AI bạn vừa bỏ ⇒ "Đưa lại" chép về y nguyên (`action: "restore"`), không phải gõ lại. */
+  can_restore?: boolean;
   /** C-5: mã luật BA chọn giữ theo ý mình (chỉ `new_red_flag`); cờ đỏ sinh ra sẽ chặn Gửi duyệt. */
   kept_violations?: string[];
   /** FLF-375: tên chỗ + nội dung trước / sau người đọc được (không mã nội bộ) — hiện cái này, không tự ghép path / id. */
@@ -203,7 +207,7 @@ export interface CrLocationConflict {
 }
 
 /** FLF-375: `POST …/messages` — lệnh sửa gộp vào CR, câu hỏi được trả lời. */
-export type CrMessageOutcome = { kind: "amended" } | { kind: "answer"; reply: string };
+export type CrMessageOutcome = { kind: "amended" } | { kind: "redrafted"; location_id: string } | { kind: "answer"; reply: string };
 
 export type GroupDecision = "pending" | "approved" | "rejected";
 
@@ -281,7 +285,7 @@ export interface PatchLocationRequest {
   conclusion?: LocationConclusion;
   reason?: string;
   /** Đi một mình: `proceed` = "Vẫn làm" sau cảnh báo (C-4); `keep` = giữ theo ý mình lỗi cờ đỏ mới (C-5). */
-  action?: "keep" | "proceed";
+  action?: "keep" | "proceed" | "restore";
 }
 
 /** `POST …/change-requests/:crId/revert` — tạo CR mới (nguồn `revert`) đưa các chỗ CR đã ghi về như cũ. */
@@ -418,7 +422,8 @@ export interface DocDiffSection {
   level: number;
   /** Vị trí `edit` của CR nằm ở mục này (cuộn tới mục khi vị trí không có block / dòng riêng). */
   location_ids: string[];
-  change: "added" | "removed" | "modified";
+  /** `unchanged` = mục CR không đụng, BE trả kèm để pane hiện cả tài liệu. */
+  change: "added" | "removed" | "modified" | "unchanged";
   blocks: DocDiffBlock[];
 }
 

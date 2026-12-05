@@ -114,7 +114,7 @@ export function useAiFollow({ containerRef, activeIds, getElement, topOffset = 5
       if (e.target === container && e.clientX >= container.getBoundingClientRect().left + container.clientWidth) stopFollowing();
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(e.key) && !(e.target as HTMLElement | null)?.closest?.(EDITABLE)) stopFollowing();
+      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(e.key) && !(e.target as HTMLElement | null)?.closest?.(`${EDITABLE}, button, a[href], [role='button']`)) stopFollowing();
     };
     container.addEventListener("wheel", stopFollowing, { passive: true });
     container.addEventListener("touchmove", stopFollowing, { passive: true });

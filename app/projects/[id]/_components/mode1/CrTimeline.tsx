@@ -56,12 +56,13 @@ export default function CrTimeline({ status, compact = false }: { status: CrStat
                 ? "bg-success-soft text-success"
                 : i === current
                   ? status === "written" || status === "released"
-                    ? "bg-success text-white"
+                    ? "bg-success text-on-primary"
                     : "bg-on-surface text-surface"
                   : "bg-surface-container text-on-surface-variant"
           }`}
         >
-          {i < current && !ended ? "✓ " : ""}
+          {/* Bước đã xong chỉ đổi màu (không dấu tích); trình đọc màn hình vẫn nghe "đã xong" */}
+          {i < current && !ended ? <span className="sr-only">{t("doneSr")}</span> : null}
           {s.key === "written" && status === "released" ? crStatus("released") : t(`stages.${s.key}`)}
         </li>
       ))}

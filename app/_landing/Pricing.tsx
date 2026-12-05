@@ -2,7 +2,8 @@ import { useTranslations } from "next-intl";
 import { PLANS, type Plan } from "./content";
 import * as motion from "motion/react-client";
 import { fadeUp, inView, stagger } from "./motion";
-import { ButtonLink, Diamond, SectionHeading, Texture } from "./ui";
+import PlanCta from "./PlanCta";
+import { Diamond, SectionHeading, Texture } from "./ui";
 
 /* Hai gói phẳng: Free nền xám ấm, Pro nền mực đậm để nổi — nhãn "Phổ biến nhất" vàng như hạt kim cương logo. */
 export default function Pricing() {
@@ -53,13 +54,13 @@ function PlanCard({ plan }: { plan: Plan }) {
         {plan.features.map((feature) => (
           <li key={feature} className={`flex items-center gap-2.5 text-[14px] ${featured ? "text-surface/85" : "text-on-surface-medium"}`}>
             <Diamond className="size-1.5" />
-            {t(feature, { count: plan.credits })}
+            {t(feature, { count: plan.credits, projects: plan.maxProjects, members: plan.maxMembers })}
           </li>
         ))}
       </ul>
-      <ButtonLink href="/register" variant={featured ? "primary" : "inverse"} className="mt-8 w-full">
+      <PlanCta paid={plan.id !== "free"} variant={featured ? "primary" : "inverse"}>
         {t(`plans.${plan.id}.cta`)}
-      </ButtonLink>
+      </PlanCta>
     </motion.article>
   );
 }

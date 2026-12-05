@@ -55,6 +55,8 @@ interface TranslateDialogProps {
    */
   baselineId?: string;
   version?: string;
+  /** Chỉ Lead nạp ví; `false` ⇒ báo hết credit kèm dòng nhờ Lead. Mặc định `true`. */
+  canTopUp?: boolean;
 }
 
 type Outcome =
@@ -82,15 +84,15 @@ const outcomeOf = (err: unknown): Outcome => {
 const SPINNER = <span aria-hidden className="w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent ff-spinner shrink-0" />;
 
 const NOTICE_TONE = {
-  success: "bg-success-soft border-success-border text-success",
-  neutral: "bg-surface-container-low border-outline-variant text-on-surface-medium",
-  warning: "bg-accent-gold-soft border-accent-gold-border text-accent-gold-text",
-  error: "bg-error-container border-error-border text-on-error-container",
+  success: "bg-success-soft text-success",
+  neutral: "bg-surface-container-low text-on-surface-medium",
+  warning: "bg-accent-gold-soft text-accent-gold-text",
+  error: "bg-error-container text-on-error-container",
 } as const;
 
 function Notice({ tone, children }: { tone: keyof typeof NOTICE_TONE; children: ReactNode }) {
   return (
-    <div role={tone === "error" ? "alert" : "status"} className={`border rounded-control px-3 py-2 text-body flex flex-col gap-1 ${NOTICE_TONE[tone]}`}>
+    <div role={tone === "error" ? "alert" : "status"} className={`rounded-control px-3 py-2 text-body flex flex-col gap-1 ${NOTICE_TONE[tone]}`}>
       {children}
     </div>
   );
@@ -108,7 +110,7 @@ export default function TranslateDialog({ open, ...props }: TranslateDialogProps
   return <TranslateFlow {...props} />;
 }
 
-function TranslateFlow({ projectId, onClose, onDone, onAlreadyComplete, initialStatus, locale, baselineId, version }: Omit<TranslateDialogProps, "open">) {
+function TranslateFlow({ projectId, onClose, onDone, onAlreadyComplete, initialStatus, locale, baselineId, version, canTopUp = true }: Omit<TranslateDialogProps, "open">) {
   const scope: TranslationScope = { ...(locale ? { locale } : {}), ...(baselineId ? { baselineId } : version ? { version } : {}) };
   const t = useTranslations("app.translateDialog");
   const tc = useTranslations("app.common");
@@ -236,7 +238,7 @@ function TranslateFlow({ projectId, onClose, onDone, onAlreadyComplete, initialS
       }
       body = (
         <>
-          <div className="flex items-start gap-3 bg-surface-container-low border border-outline-variant rounded-control px-4 py-3">
+          <div className="flex items-start gap-3 bg-surface-container-low rounded-control px-4 py-3">
             <Icon name="translate" size={20} className="mt-0.5 text-primary" />
             <div className="flex flex-col gap-0.5">
               <span className="text-heading font-bold text-on-surface">
@@ -322,7 +324,9 @@ function TranslateFlow({ projectId, onClose, onDone, onAlreadyComplete, initialS
           <Notice tone="error">
             <span>
               {outcome.reason === "insufficientCredit"
-                ? t("insufficientCredit")
+                ? canTopUp
+                  ? t("insufficientCredit")
+                  : `${t("insufficientCreditShort")} ${tc("askLeadTopUp")}`
                 : outcome.reason === "unreadable"
                   ? t("unreadable")
                   : userErrorMessage(outcome.reason === "failed" ? outcome.error : null, t("runFailed"))}

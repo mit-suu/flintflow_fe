@@ -8,6 +8,8 @@ import type { ResolveQueueController } from "./useResolveQueue";
 interface ResolveQueueDockProps {
   controller: ResolveQueueController;
   onShowSection: (sectionId: string) => void;
+  /** Dự án import: không có dải "N cờ nên xem" thường trực - chỉ hiện thẻ khi người dùng bấm nút cờ ở đầu tài liệu. */
+  cardOnly?: boolean;
 }
 
 const BAR = "mx-3 mb-2 bg-primary-soft rounded-control px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-body text-on-surface";
@@ -39,13 +41,15 @@ function FlagDots({ red, yellow }: { red: number; yellow: number }) {
  * "N việc chờ bạn quyết · Giải quyết lần lượt" ở vùng ô nhập (slot `inputNotice` của ChatPane). Bấm mở thẻ một việc mỗi
  * lần. Ẩn hẳn khi AI hỏi / thẻ duyệt mở (controller.visible = false), thu một dòng và khoá khi AI đang chạy.
  */
-export default function ResolveQueueDock({ controller: c, onShowSection }: ResolveQueueDockProps) {
+export default function ResolveQueueDock({ controller: c, onShowSection, cardOnly = false }: ResolveQueueDockProps) {
   const t = useTranslations("workspace.resolveQueue");
   if (!c.visible) return null;
 
   const cardOpen = (c.phase === "queue" || c.phase === "single") && c.current !== null;
   // Chế độ 1 (FLF-445): dải nói theo số cờ ("N cờ nên xem"), thẻ là một nhóm cờ
   const pendingText = c.mode1 ? t("mode1.dock.pending", { count: c.flagCount }) : t("dock.pending", { count: c.total });
+
+  if (cardOnly && !cardOpen && c.phase !== "afterSingle") return null;
 
   if (c.locked) {
     return (

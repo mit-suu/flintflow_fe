@@ -28,6 +28,8 @@ import {
   EyeOff,
   FilePlus,
   FileText,
+  Image as ImageIcon,
+  Flag,
   Folder,
   History,
   Languages,
@@ -51,7 +53,6 @@ import {
   Search,
   Share,
   ShieldCheck,
-  Sparkles,
   Trash2,
   Upload,
   User,
@@ -112,6 +113,7 @@ const ICONS = {
   feedback: MessageSquareText,
   file: FileText,
   "file-template": FilePlus,
+  flag: Flag,
   folder: Folder,
   layers: Layers,
   /** Cài đặt sơ đồ trong menu ⋯ của workspace: mỗi mục một icon riêng (ERD, sequence, giao diện màn hình). */
@@ -129,7 +131,6 @@ const ICONS = {
   plus: Plus,
   search: Search,
   spinner: LoaderCircle,
-  sparkle: Sparkles,
   translate: Languages,
   trash: Trash2,
   upload: Upload,
@@ -137,6 +138,7 @@ const ICONS = {
   users: Users,
   wallet: Wallet,
   warning: CircleAlert,
+  image: ImageIcon,
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

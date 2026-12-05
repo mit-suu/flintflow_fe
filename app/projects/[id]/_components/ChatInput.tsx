@@ -20,11 +20,8 @@ interface ChatInputProps {
   placeholder?: string;
   /** Có thẻ câu hỏi ngay trên ⇒ thu ô nhập về một hàng (đính kèm · ô gõ · gửi). */
   compact?: boolean;
-  /** Có ⇒ hiện chip "Sửa tài liệu": bật lên thì nội dung gửi đi là lệnh sửa tài liệu, không phải tin chat. */
-  onToggleEditMode?: () => void;
+  /** Tin sắp gửi đi đường lệnh sửa (CR đang mở / ý định sửa một lần): ẩn nút đính kèm. */
   editMode?: boolean;
-  /** Lý do khoá chip (vd. step đang chạy) — có ⇒ chip mờ, hover ra lý do. */
-  editDisabledReason?: string | null;
   /**
    * Có ⇒ hiện chip "Hỏi kiến thức BA": bật lên thì câu gửi đi là câu hỏi tri thức, trả lời có trích
    * dẫn nguồn. Loại trừ với chip "Sửa tài liệu" — hai chế độ đi hai đường gửi khác nhau.
@@ -37,6 +34,10 @@ interface ChatInputProps {
   toolbarExtra?: ReactNode;
   /** Có ⇒ khi `sending`, nút gửi thành nút dừng và phím Esc dừng lượt AI đang chạy (như Esc của Claude Code). */
   onStop?: () => void;
+  /** FLF-519: chip đính kèm (cờ, "Đang trả lời") nằm TRONG khung ô nhập, trên dòng gõ. */
+  attachments?: ReactNode;
+  /** FLF-519: có chip cờ ⇒ ô gõ trống vẫn gửi được. */
+  allowEmptySend?: boolean;
 }
 
 export default function ChatInput({
@@ -49,14 +50,14 @@ export default function ChatInput({
   onRemoveAttachment,
   placeholder,
   compact = false,
-  onToggleEditMode,
   editMode = false,
-  editDisabledReason = null,
   onToggleKnowledgeMode,
   knowledgeMode = false,
   knowledgeHidden = false,
   toolbarExtra,
   onStop,
+  attachments,
+  allowEmptySend = false,
 }: ChatInputProps) {
   const t = useTranslations("workspace.chatInput");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -90,8 +91,9 @@ export default function ChatInput({
     return () => clearTimeout(timer);
   }, [draft, inputMessage, setInputMessage]);
 
+  const hasContent = Boolean(draft.trim()) || pendingAttachments.length > 0 || allowEmptySend;
   const send = () => {
-    if ((!draft.trim() && pendingAttachments.length === 0) || sending) return;
+    if (!hasContent || sending) return;
     onSendMessage(draft);
     setDraft("");
   };
@@ -153,7 +155,8 @@ export default function ChatInput({
       )}
 
       {/* Input box */}
-      <div className={`rounded-card ${compact ? "px-2 py-1.5 flex items-end gap-1.5" : "p-3 flex flex-col gap-2.5"} bg-surface-container-lowest shadow-[0_1px_2px_rgba(25,24,23,0.04),0_8px_24px_rgba(25,24,23,0.05)] ring-primary/30 focus-within:ring-2 transition-shadow`}>
+      <div className={`rounded-card ${compact ? "px-2 py-1.5 flex items-end gap-1.5" : "p-3 flex flex-col gap-2.5"} bg-surface-container-lowest shadow-[0_1px_2px_rgba(25,24,23,0.04),0_8px_24px_rgba(25,24,23,0.05)] ring-primary/30 focus-within:ring-2 transition-shadow${compact && attachments ? " flex-wrap" : ""}`}>
+        {attachments && <div className={compact ? "order-0 basis-full" : ""}>{attachments}</div>}
         <textarea
           ref={textareaRef}
           id="flintflow-chat-input"
@@ -171,31 +174,6 @@ export default function ChatInput({
         <div className={compact ? "contents" : "@container flex items-center justify-between gap-2 pt-1"}>
           <div className={`flex items-center gap-1.5 min-w-0 ${compact ? "order-1" : ""}`}>
             {!compact && toolbarExtra}
-            {onToggleEditMode && !compact && (
-              <ChatToolbarTip
-                label={t("editMode")}
-                hint={editDisabledReason && !editMode ? editDisabledReason : editMode ? t("editOff") : t("editHint")}
-              >
-                {(describedBy) => (
-                  <button
-                    type="button"
-                    onClick={onToggleEditMode}
-                    disabled={Boolean(editDisabledReason) && !editMode}
-                    aria-pressed={editMode}
-                    aria-label={t("editMode")}
-                    aria-describedby={describedBy}
-                    // Thanh công cụ hẹp ⇒ nút rút về ô vuông chỉ còn icon, nhường chỗ cho nút gửi ở lề phải.
-                    // Khoá ⇒ bỏ sự kiện chuột để khung bọc nhận hover và hiện lý do khoá.
-                    className={`h-8 pl-2 pr-2.5 shrink-0 ${CHIP_ICON_ONLY_CLASS} rounded-control flex items-center gap-1.5 whitespace-nowrap text-body font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:pointer-events-none ${
-                      editMode ? "bg-primary-soft text-primary-hover" : "text-on-surface-muted hover:bg-surface-container-high hover:text-on-surface"
-                    }`}
-                  >
-                    <Icon name="pencil" size={15} weight={editMode ? "bold" : "regular"} />
-                    <span data-chip-label className={CHIP_LABEL_CLASS}>{t("editMode")}</span>
-                  </button>
-                )}
-              </ChatToolbarTip>
-            )}
             {/* Hiện CẢ khi thu gọn, chỉ bỏ nhãn: thu gọn nghĩa là đang có thẻ hỏi của bước, mà "không
                 biết trả lời nên hỏi kiến thức" chính là lúc cần chip này nhất. Ẩn nó đi thì chế độ gửi
                 đang bật không còn tín hiệu nào, và câu trả lời bước sẽ bị gửi thành câu hỏi tri thức. */}
@@ -267,14 +245,10 @@ export default function ChatInput({
                   <button
                     type="button"
                     onClick={send}
-                    disabled={
-                      (!draft.trim() && pendingAttachments.length === 0) ||
-                      sending
-                    }
+                    disabled={!hasContent || sending}
                     aria-label={t("sendLabel")}
                     className={`w-8 h-8 rounded-control flex items-center justify-center text-on-primary transition-[background-color,transform] duration-150 active:scale-95 cursor-pointer disabled:pointer-events-none ${
-                      (draft.trim() || pendingAttachments.length > 0) &&
-                      !sending
+                      hasContent && !sending
                         ? "bg-primary hover:bg-primary-hover"
                         : "bg-surface-container-highest text-on-surface-subtle"
                     }`}

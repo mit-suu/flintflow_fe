@@ -65,6 +65,26 @@ const slotsOf = (blocks: Block[], customId: string | null) => {
   });
 };
 
+/** Một hình (khối ảnh có `diagram`) của một bản giá trị mục: ảnh gốc (`imageRef`) hoặc chỗ vẽ lại (`imageRef = null`). */
+export interface FigureSlot {
+  kind: OriginalDiagramKind;
+  ownerId: string | null;
+  caption: string;
+  imageRef: string | null;
+  /** Khoá chỗ khi hình có danh sách phần tử (FLF-511); BE chỉ tách ảnh theo chỗ với loại hình này. */
+  slot: string | null;
+}
+
+/** Mọi hình của một bản giá trị mục (JSON), theo thứ tự trong mục — dùng cho so sánh 3 cột khi hai người sửa cùng lúc. */
+export const figureSlotsOf = (text: string | null | undefined, path: string): FigureSlot[] =>
+  slotsOf(blocksOf(text), customIdOf(path)).map((s) => ({
+    kind: s.block.diagram!.kind,
+    ownerId: s.block.diagram!.owner_id ?? null,
+    caption: s.caption,
+    imageRef: s.block.image_ref ?? null,
+    slot: s.slot ?? null,
+  }));
+
 /**
  * Hình gốc có trong giá trị cũ mà giá trị mới không còn (theo `image_ref`), cộng chỗ hình MỚI do CR thêm (khối giữ chỗ
  * chưa có trong giá trị cũ, nhận theo chú thích). Mỗi chỗ một mục, kèm khoá chỗ để lấy đúng ảnh.
@@ -96,7 +116,7 @@ export default function OriginalDiagramChange({ loc }: { loc: Pick<CrLocation, "
   const replaced = replacedDiagrams(loc);
   if (!replaced.length) return null;
   return (
-    <div className="rounded-[8px] bg-[#F2F1FB] px-2.5 py-1.5 text-body text-[#3F3894]" aria-label={t("aria")}>
+    <div className="rounded-inner bg-primary-soft px-2.5 py-1.5 text-body text-primary-hover" aria-label={t("aria")}>
       <p className="font-bold">{t("replace")}</p>
       <ul className="list-disc pl-5">
         {replaced.map((r, i) => (
@@ -106,7 +126,7 @@ export default function OriginalDiagramChange({ loc }: { loc: Pick<CrLocation, "
           </li>
         ))}
       </ul>
-      <p className="text-body text-[#6B6862]">{t("decline")}</p>
+      <p className="text-body text-on-surface-variant">{t("decline")}</p>
     </div>
   );
 }

@@ -74,44 +74,19 @@ describe("CrWorkspace - popup chỉ xem (FLF-375: CR làm trong khung chat)", ()
 });
 
 describe("CrWorkspace - CR cũ in_review và huỷ CR", () => {
-  it("CR cũ in_review (nộp trước FLF-330): từ chối group cần lý do ≥ 10 ký tự; mọi group bị từ chối ⇒ đóng CR có lý do", async () => {
+  it("CR cũ in_review (nộp trước khi bỏ duyệt từng nhóm): không còn nút duyệt / từ chối nhóm, chỉ trỏ về khung chat", async () => {
     const { change_request } = await newCr();
     await crSteps(change_request.cr_id, ["clarify", "impact", "propose", "verify"]);
-    // FLF-330: xác nhận là ghi ngay ⇒ trạng thái in_review chỉ còn ở CR nộp theo luồng cũ
     S().crs.get(change_request.cr_id)!.change_request.status = "in_review";
     renderWithIntl(<CrWorkspace projectId={P} crId={change_request.cr_id} />);
 
-    await click("Từ chối");
-    const confirm = screen.getByRole("button", { name: "Xác nhận từ chối" });
-    fireEvent.change(screen.getByLabelText(/Lý do từ chối/), { target: { value: "ngắn" } });
-    expect(confirm).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(/Lý do từ chối/), { target: { value: "Ngoài phạm vi bản 1.0" } });
-    fireEvent.click(confirm);
-
-    await click("Đóng CR");
-    fireEvent.change(screen.getByLabelText("Lý do"), { target: { value: "Stakeholder rút yêu cầu" } });
-    const closeButtons = screen.getAllByRole("button", { name: "Đóng CR" });
-    fireEvent.click(closeButtons[closeButtons.length - 1]);
-    await waitFor(() => expect(S().crs.get(change_request.cr_id)!.change_request.status).toBe("rejected"));
-  });
-
-  it("in_review mà không có nhóm nào để duyệt ⇒ vẫn có lối ra: Đóng CR / Sửa lại CR", async () => {
-    const { change_request } = await newCr();
-    await crSteps(change_request.cr_id, ["clarify", "impact", "propose", "verify"]);
-    // CR nộp trước khi BE chặn (mọi vị trí "không liên quan"): in_review nhưng 0 nhóm
-    S().crs.get(change_request.cr_id)!.change_request.status = "in_review";
-    S().crs.get(change_request.cr_id)!.groups = [];
-    renderWithIntl(<CrWorkspace projectId={P} crId={change_request.cr_id} />);
-
-    expect(await screen.findByText(/Không có nhóm thay đổi nào để duyệt/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Duyệt" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sửa lại CR" })).toBeInTheDocument();
-
-    await click("Đóng CR");
-    fireEvent.change(screen.getByLabelText("Lý do"), { target: { value: "Không có gì phải sửa" } });
-    const closeButtons = screen.getAllByRole("button", { name: "Đóng CR" });
-    fireEvent.click(closeButtons[closeButtons.length - 1]);
-    await waitFor(() => expect(S().crs.get(change_request.cr_id)!.change_request.status).toBe("rejected"));
+    expect(await screen.findByRole("link", { name: "Mở trong khung chat" })).toBeInTheDocument();
+    for (const name of ["Duyệt", "Từ chối", "Đóng CR", "Sửa lại CR"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Đã duyệt/)).not.toBeInTheDocument();
+    // "Chờ duyệt" chỉ còn trong dòng giải thích luồng cũ, không phải trạng thái/nút duyệt nhóm.
+    const legacy = screen.getAllByText(/Chờ duyệt/);
+    expect(legacy).toHaveLength(1);
+    expect(legacy[0]).toHaveTextContent(/luồng cũ.*khung chat/);
   });
 
   it("huỷ CR mở khoá phần tử", async () => {

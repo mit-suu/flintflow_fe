@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import Icon from "@/components/ui/Icon";
 import type { CrLocation, LocationFoundBy, LocationConclusion } from "@/types/change-request";
 import { AssumptionsNote } from "./CrMaterials";
 import OriginalDiagramChange, { diagramLocationTitle, isDiagramLocation } from "./OriginalDiagramChange";
@@ -64,8 +65,8 @@ export default function ProposalCard({ location }: ProposalCardProps) {
 
   return (
     <article
-      // Phẳng, không viền: thẻ nằm trên nền trắng của popup; chỗ kiểm trượt mới có viền đỏ để mắt bắt được
-      className={`rounded-card p-3.5 flex flex-col gap-2 ${failed ? "bg-surface-container-lowest border border-error/40" : "bg-surface-container-low"}`}
+      // Phẳng, không viền: thẻ nằm trên nền trắng của popup; chỗ kiểm trượt đổi sang nền đỏ nhạt để mắt bắt được
+      className={`rounded-card p-3.5 flex flex-col gap-2 ${failed ? "bg-error-container" : "bg-surface-container-low"}`}
       aria-label={t("aria", { id: location.location_id })}
     >
       <header className="flex flex-wrap items-center gap-1.5 text-body">
@@ -106,7 +107,7 @@ export default function ProposalCard({ location }: ProposalCardProps) {
       {location.conclusion === "edit" && p && (isDiagramLocation(location) ? <OriginalDiagramChange loc={location} /> : <ProposalDiff loc={location} />)}
       <OthersPending loc={location} />
       {location.conclusion === "comment" && p?.comment_text && (
-        <p className="text-body text-[#3B4FA8] bg-[#EEF1FB] rounded-[8px] px-2.5 py-1.5">💬 {p.comment_text}</p>
+        <p className="text-body text-info bg-info-soft rounded-inner px-2.5 py-1.5 flex items-start gap-1.5"><Icon name="info" size={14} className="mt-0.5 shrink-0" /><span>{p.comment_text}</span></p>
       )}
       {location.reason && <p className="text-body text-on-surface-muted">{t("reason", { reason: humanizeText(location.reason) })}</p>}
       {location.conclusion !== "not_related" && <AssumptionsNote assumptions={p?.assumptions} />}

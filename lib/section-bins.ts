@@ -29,6 +29,9 @@ const SLOT_BINS: Record<string, SectionBinKey> = {
   features: "functions",
   functional_requirements: "functions",
   security: "nfr",
+  constraints: "nfr",
+  standards: "nfr",
+  distribution: "common",
 };
 
 /** Hàm thuần: ô kho của một mục theo mã mục (`fixed:2.1`, `feature:F01`, `function:FR-3.2.1`, `slot:messages`, `custom:CS01`). */

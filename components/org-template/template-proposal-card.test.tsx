@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl, vietnameseLeftovers } from "@/test/intl";
 import { ApiClientError } from "@/lib/api/client";
@@ -40,13 +40,17 @@ describe("TemplateProposalCard (UC-85)", () => {
   it("hiện mọi tên đã thay và mục bị bỏ; Analyst gửi Lead ⇒ còn dòng chờ duyệt", async () => {
     vi.mocked(api.actOnTemplateProposal).mockResolvedValue({ ...proposal, status: "sent" });
     renderWithIntl(<TemplateProposalCard projectId="p1" orgRole="analyst" />);
-    expect(await screen.findByRole("heading", { name: "Lưu cấu trúc này thành mẫu của tổ chức?" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Lưu khung của dự án này làm mẫu cho tổ chức?" })).toBeInTheDocument();
+    // Dải gọn: chưa bày chi tiết, chỉ báo số tên đã thay; Xem trước mới mở chỗ đổi
+    expect(screen.getByText(/AI đã thay 2 tên riêng/)).toBeInTheDocument();
+    expect(screen.queryByText("9 Lumen Integration")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Xem trước" }));
     expect(screen.getByText("9 Lumen Integration")).toBeInTheDocument();
     expect(screen.getByText("9 {Customer name} Integration")).toBeInTheDocument();
     expect(screen.getByText("Bỏ khỏi mẫu: Internal notes")).toBeInTheDocument();
     // Analyst không lưu thẳng vào thư viện
     expect(screen.queryByRole("button", { name: "Lưu vào thư viện" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Gửi Lead duyệt" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Gửi Lead duyệt" }));
     expect(await screen.findByText("Đã gửi cấu trúc này cho Lead duyệt.")).toBeInTheDocument();
     expect(api.actOnTemplateProposal).toHaveBeenCalledWith("p1", "send");
   });
@@ -65,8 +69,19 @@ describe("TemplateProposalCard (UC-85)", () => {
     vi.mocked(api.actOnTemplateProposal).mockRejectedValue(new ApiClientError(409, "TEMPLATE_PROPOSAL_CONFLICT", "Đề xuất vừa được xử lý ở nơi khác - tải lại để xem."));
     renderWithIntl(<TemplateProposalCard projectId="p1" orgRole="analyst" />);
     fireEvent.click(await screen.findByRole("button", { name: "Không lưu" }));
+    // Không đề xuất lại nữa ⇒ hỏi lại, chưa gọi BE
+    expect(api.actOnTemplateProposal).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Không lưu" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Đề xuất mẫu vừa thay đổi ở phiên khác. Vui lòng tải lại trang.");
-    expect(screen.getByRole("heading", { name: "Lưu cấu trúc này thành mẫu của tổ chức?" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Lưu khung của dự án này làm mẫu cho tổ chức?" })).toBeInTheDocument();
+  });
+
+  it("tải lỗi ⇒ báo lỗi kèm Thử lại, bấm thì tải lại", async () => {
+    vi.mocked(api.getTemplateProposal).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(proposal);
+    renderWithIntl(<TemplateProposalCard projectId="p1" orgRole="lead" />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Không tải được đề xuất lưu mẫu của dự án này.");
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByRole("heading", { name: "Lưu khung của dự án này làm mẫu cho tổ chức?" })).toBeInTheDocument();
   });
 
   it("không có đề xuất ⇒ không hiện gì", async () => {
@@ -78,7 +93,7 @@ describe("TemplateProposalCard (UC-85)", () => {
 
   it("tiếng Anh: không sót chuỗi tiếng Việt", async () => {
     const { container } = renderWithIntl(<TemplateProposalCard projectId="p1" orgRole="lead" />, "en");
-    expect(await screen.findByRole("heading", { name: "Save this structure as an organization template?" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Save this project's structure as an organization template?" })).toBeInTheDocument();
     expect(vietnameseLeftovers(container)).toEqual([]);
   });
 });
@@ -117,6 +132,10 @@ describe("TemplateProposalCard FLF-466 P10 (chat sửa & nhãn guidance/column)"
     vi.mocked(api.chatOnTemplateProposal).mockResolvedValue(revised);
 
     renderWithIntl(<TemplateProposalCard projectId="p1" orgRole="lead" />);
+    // Ô sửa đề xuất chỉ nằm trong hộp Xem trước, không chồng lên ô chat chính
+    expect(await screen.findByRole("button", { name: "Xem trước" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Muốn sửa gì ở đề xuất này?")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Xem trước" }));
     expect(await screen.findByText("Chữ hướng dẫn")).toBeInTheDocument();
     expect(screen.getByText("Tiêu đề cột")).toBeInTheDocument();
 

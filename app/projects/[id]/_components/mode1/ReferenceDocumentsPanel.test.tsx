@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { API_BASE_URL } from "@/lib/api/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -88,7 +88,15 @@ describe("ReferenceDocumentsPanel (FLF-338 - tài liệu tham khảo ⇒ rút y�
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByText(/yêu cầu chờ duyệt/)).toBeNull();
 
+    // Xoá hỏi xác nhận trước; huỷ thì tài liệu còn nguyên
     fireEvent.click(screen.getByRole("button", { name: "Xoá" }));
+    expect(screen.getByRole("dialog", { name: "Xác nhận xoá tài liệu" })).toHaveTextContent("Xoá \"minutes.txt\" khỏi dự án?");
+    fireEvent.click(screen.getByRole("button", { name: "Huỷ" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("minutes.txt")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Xoá" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xoá" }));
     await waitFor(() => expect(screen.queryByText("minutes.txt")).toBeNull());
     expect(MODE1_DOC_ID).toBeTruthy();
   });

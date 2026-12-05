@@ -24,16 +24,25 @@ const proposalFromUrl = (): string | null => {
 export default function TemplateProposalsSection({ orgId, onDecided }: { orgId: string; onDecided: () => void }) {
   const t = useTranslations("app.org.templateProposal");
   const format = useFormatter();
+  const tc = useTranslations("app.common");
   const [items, setItems] = useState<TemplateProposal[]>([]);
   const [open, setOpen] = useState<TemplateProposal | null>(null);
   const [busy, setBusy] = useState<"approve" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  const [listFailed, setListFailed] = useState(false);
+  const [confirmReject, setConfirmReject] = useState(false);
 
   const reload = useCallback(() => {
     listTemplateProposals(orgId)
-      .then(setItems)
-      .catch(() => setItems([]));
+      .then((list) => {
+        setItems(list);
+        setListFailed(false);
+      })
+      .catch(() => {
+        setItems([]);
+        setListFailed(true);
+      });
   }, [orgId]);
 
   useEffect(() => {
@@ -66,7 +75,7 @@ export default function TemplateProposalsSection({ orgId, onDecided }: { orgId: 
     }
   };
 
-  if (!items.length && !open && !result) return null;
+  if (!items.length && !open && !result && !listFailed) return null;
   // Mở từ thông báo một đề xuất đã có người quyết ⇒ hộp chỉ để xem, không còn nút duyệt
   const decidable = open?.status === "sent";
 
@@ -78,7 +87,15 @@ export default function TemplateProposalsSection({ orgId, onDecided }: { orgId: 
           {result}
         </p>
       )}
-      {items.length > 0 ? (
+      {listFailed && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-control bg-error-container px-3 py-2 text-body text-on-error-container">
+          <span className="flex-1 min-w-0">{t("listFailed")}</span>
+          <Button size="sm" variant="secondary" icon="refresh" onClick={reload}>
+            {tc("retry")}
+          </Button>
+        </div>
+      )}
+      {listFailed ? null : items.length > 0 ? (
         <ul className="flex flex-col gap-2">
           {items.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-3 rounded-control bg-surface-container-lowest px-3 py-2.5">
@@ -107,13 +124,13 @@ export default function TemplateProposalsSection({ orgId, onDecided }: { orgId: 
             <p className="text-body text-on-surface-muted leading-[1.6]">{decidable ? t("reviewBody") : t("alreadyDecided")}</p>
             <TemplateProposalDetails proposal={open} headingsOpen />
             {error && (
-              <p role="alert" className="text-body text-on-error-container">
+              <p role="alert" className="rounded-control bg-error-container px-3 py-2 text-body text-on-error-container">
                 {error}
               </p>
             )}
             {decidable && (
               <div className="flex flex-wrap justify-end gap-2">
-                <Button variant="secondary" loading={busy === "reject"} disabled={busy !== null} onClick={() => void decide("reject")}>
+                <Button variant="secondary" loading={busy === "reject"} disabled={busy !== null} onClick={() => setConfirmReject(true)}>
                   {t("reject")}
                 </Button>
                 <Button loading={busy === "approve"} disabled={busy !== null} onClick={() => void decide("approve")}>
@@ -123,6 +140,25 @@ export default function TemplateProposalsSection({ orgId, onDecided }: { orgId: 
             )}
           </div>
         )}
+      </Modal>
+      <Modal open={confirmReject} onClose={() => setConfirmReject(false)} title={t("rejectConfirm.title")}>
+        <div className="flex flex-col gap-5">
+          <p className="text-body text-on-surface-variant leading-relaxed">{t("rejectConfirm.body")}</p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setConfirmReject(false)}>
+              {tc("cancel")}
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setConfirmReject(false);
+                void decide("reject");
+              }}
+            >
+              {t("reject")}
+            </Button>
+          </div>
+        </div>
       </Modal>
     </section>
   );

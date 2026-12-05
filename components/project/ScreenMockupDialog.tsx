@@ -105,6 +105,8 @@ export default function ScreenMockupDialog({ projectId, screens, screenId, curre
   const [showNames, setShowNames] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Bấm Thử lại ⇒ tăng số này để effect ước tính chạy lại */
+  const [estimateTick, setEstimateTick] = useState(0);
 
   const key = `${mode}:${scope}`;
   const current = screens.find((s) => s.screen_id === screenId);
@@ -119,7 +121,7 @@ export default function ScreenMockupDialog({ projectId, screens, screenId, curre
     return () => {
       alive = false;
     };
-  }, [projectId, mode, scope, screenId, key]);
+  }, [projectId, mode, scope, screenId, key, estimateTick]);
   const shown = estimate?.key === key ? estimate.value : undefined;
   const action = shown ? actionOf(shown) : null;
 
@@ -163,7 +165,7 @@ export default function ScreenMockupDialog({ projectId, screens, screenId, curre
             <Icon name="check" size={14} />
           </span>
         )}
-        <span className="h-24 bg-surface-container-lowest m-2 mb-0 rounded-[6px] overflow-hidden">{thumb}</span>
+        <span className="h-24 bg-surface-container-lowest m-2 mb-0 rounded-inner overflow-hidden">{thumb}</span>
         <span className="px-3 py-2.5 flex flex-col gap-0.5">
           <span className="flex items-center gap-2 flex-wrap">
             <span className="text-body font-semibold text-on-surface">{title}</span>
@@ -210,7 +212,7 @@ export default function ScreenMockupDialog({ projectId, screens, screenId, curre
                   aria-checked={scope === s}
                   disabled={starting}
                   onClick={() => setScope(s)}
-                  className={`px-3 h-8 rounded-[6px] text-body cursor-pointer transition-colors ${
+                  className={`px-3 h-8 rounded-inner text-body cursor-pointer transition-colors ${
                     scope === s ? "bg-surface-container-lowest font-semibold text-on-surface shadow-sm" : "text-on-surface-variant hover:text-on-surface"
                   }`}
                 >
@@ -240,7 +242,20 @@ export default function ScreenMockupDialog({ projectId, screens, screenId, curre
             {shown === undefined ? (
               <span className="text-body text-on-surface-variant">{t("estimating")}</span>
             ) : shown === null ? (
-              <span className="text-body text-on-surface-variant">{t("estimateFailed")}</span>
+              <span className="flex flex-wrap items-center gap-3 text-body text-on-surface-variant">
+                {t("estimateFailed")}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon="refresh"
+                  onClick={() => {
+                    setEstimate(null);
+                    setEstimateTick((n) => n + 1);
+                  }}
+                >
+                  {tc("retry")}
+                </Button>
+              </span>
             ) : (
               <>
                 <span className="text-body text-on-surface">

@@ -74,9 +74,9 @@ describe("ChatInput - chip Hỏi kiến thức BA", () => {
     expect(chip()).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("hiện cùng lúc với chip Sửa tài liệu", () => {
-    renderWithIntl(<ChatInput {...props} onToggleEditMode={() => {}} onToggleKnowledgeMode={() => {}} />);
-    expect(screen.getByRole("button", { name: /Sửa tài liệu/ })).toBeInTheDocument();
+  it("không còn chip Sửa tài liệu: lệnh sửa gõ thẳng ở ô chat, chỉ còn chip Hỏi kiến thức BA", () => {
+    renderWithIntl(<ChatInput {...props} onToggleKnowledgeMode={() => {}} />);
+    expect(screen.queryByRole("button", { name: /Sửa tài liệu/ })).not.toBeInTheDocument();
     expect(chip()).toBeInTheDocument();
   });
 });

@@ -463,6 +463,19 @@ const regroup = (detail: CrDetail) => {
   for (const l of detail.locations) l.group_id = detail.groups.find((g) => g.location_ids.includes(l.location_id))?.group_id ?? null;
 };
 
+/** AI "viết lại" một chỗ theo hướng người dùng gõ (mock): giữ đề xuất, đánh dấu sửa tay, hết xung đột; đã đạt ⇒ về kiểm lại. */
+const redraftLocation = (detail: CrDetail, loc: CrLocation, instruction: string) => {
+  loc.conclusion = "edit";
+  loc.reason = `Soạn lại theo hướng: ${instruction}`;
+  loc.proposal = { ...(loc.proposal ?? { old_text: loc.current_text, comment_text: null, spine_ops: [], assumptions: [] }), new_text: `${loc.current_text} (${instruction})`, assumptions: [] };
+  loc.manual = true;
+  loc.verify = null;
+  // FLF-375: soạn lại trên nội dung hiện tại ⇒ hết xung đột (như BE)
+  loc.conflict = null;
+  regroup(detail);
+  if (detail.change_request.status === "ready_to_submit") setCrStatus(detail, "verifying");
+};
+
 const runVerify = (detail: CrDetail) => {
   const cr = detail.change_request;
   cr.paused = null;
@@ -1088,10 +1101,20 @@ export const mode1Handlers = [
       const d = crOr404(params.crId);
       if (d instanceof Response) return d;
       const cr = d.change_request;
-      const text = String((await readJson(request)).text ?? "").trim();
+      const body = await readJson(request);
+      const text = String(body.text ?? "").trim();
       if (!text) return fail(400, "VALIDATION_ERROR", "Cần nội dung tin nhắn");
       if (/\?\s*$/.test(text)) {
         return ok({ ...withCurrent(d), message: { kind: "answer" as const, reply: `Trả lời (mock): ${text}` } });
+      }
+      // Như BE: đang chọn một đề xuất (`location_id`) mà không phải câu hỏi ⇒ hướng sửa cho đúng phần đó (soạn lại như owner-step-draft)
+      const locationId = typeof body.location_id === "string" ? body.location_id : null;
+      if (locationId) {
+        if (!(CR_REDRAFT_STATUSES as readonly string[]).includes(cr.status)) return invalidTransition(cr, "verifying");
+        const loc = d.locations.find((l) => l.location_id === locationId);
+        if (!loc) return fail(404, "CR_LOCATION_NOT_FOUND", `Không có vị trí ${locationId}`);
+        redraftLocation(d, loc, text);
+        return ok({ ...withCurrent(d), message: { kind: "redrafted" as const, location_id: locationId } });
       }
       if (!(CR_AMENDABLE_STATUSES as readonly string[]).includes(cr.status)) return invalidTransition(cr, "clarifying");
       cr.amendments.push({ text, at: now() });
@@ -1251,15 +1274,7 @@ export const mode1Handlers = [
       if (!loc) return fail(404, "CR_LOCATION_NOT_FOUND", `Không có vị trí ${String(params.locId)}`);
       const instruction = String((await readJson(request)).instruction ?? "").trim();
       if (!instruction) return fail(400, "VALIDATION_ERROR", "Cần hướng sửa");
-      loc.conclusion = "edit";
-      loc.reason = `Soạn lại theo hướng: ${instruction}`;
-      loc.proposal = { ...(loc.proposal ?? { old_text: loc.current_text, comment_text: null, spine_ops: [], assumptions: [] }), new_text: `${loc.current_text} (${instruction})`, assumptions: [] };
-      loc.manual = true;
-      loc.verify = null;
-      // FLF-375: soạn lại trên nội dung hiện tại ⇒ hết xung đột (như BE)
-      loc.conflict = null;
-      regroup(d);
-      if (cr.status === "ready_to_submit") setCrStatus(d, "verifying");
+      redraftLocation(d, loc, instruction);
       return okCr(d);
     }),
   ),

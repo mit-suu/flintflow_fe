@@ -1,10 +1,14 @@
 "use client";
 
+import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
 import BrokenLinksNotice from "./BrokenLinksNotice";
+import CancelMigrationButton from "./CancelMigrationButton";
+import RejectedItemsNotice from "./RejectedItemsNotice";
+import type { RejectedItem } from "../../hooks/useTemplateMigration";
 import type { BrokenLink, Migration, OutlineEntry, OutlineStatus } from "@/types/template-migration";
 
 interface SummaryStepProps {
@@ -13,6 +17,8 @@ interface SummaryStepProps {
   busy: boolean;
   /** Liên kết gãy báo bởi 409 `TEMPLATE_MIGRATION_LINKS_BROKEN` lúc áp dụng (ngoài `migration.broken_links` BE tính trước). */
   brokenLinks: string[];
+  /** Phần tử không ghi được báo bởi 409 `TEMPLATE_MIGRATION_SPINE_REJECTED` lúc áp dụng (FLF-526). */
+  rejectedItems?: readonly RejectedItem[];
   onApply: () => void;
   /** Quay về bước Xem lại thay đổi (chỉ khi lần đổi mẫu chưa `ready`). */
   onBack?: () => void;
@@ -29,19 +35,24 @@ const STATUS_STYLE: Record<OutlineStatus, { text: string; dot: string }> = {
 const LEGEND: OutlineStatus[] = ["receives", "needs_content", "dropped"];
 
 /**
- * Bước Áp dụng — dàn tiêu đề của tài liệu sau khi đổi (BE `outline`), theo thứ tự mẫu mới, chỉ tiêu đề; màu tự nói trạng thái, chỉ dòng
- * không in ra hiện nội dung sẽ bỏ. Kèm chi phí (chỉ khi có), cảnh báo đổi ngôn ngữ, liên kết gãy. Áp dụng là bước ghi vào bản nháp.
+ * Bước Áp dụng — dàn tiêu đề của tài liệu sau khi đổi (BE `outline`), theo thứ tự mẫu mới, chỉ tiêu đề; màu tự nói trạng thái. Cây chính chỉ là
+ * tài liệu đúng như sẽ in; mục không in ra gom một nhóm thu gọn ở cuối (BE chèn chúng theo vị trí trong tài liệu cũ, để xen giữa thì cây mới
+ * khó đọc), kèm nội dung sẽ bỏ. Kèm chi phí (chỉ khi có), cảnh báo đổi ngôn ngữ, liên kết gãy. Áp dụng là bước ghi vào bản nháp.
  */
-export default function SummaryStep({ migration, applying, busy, brokenLinks, onApply, onBack, onCancel }: SummaryStepProps) {
+export default function SummaryStep({ migration, applying, busy, brokenLinks, rejectedItems = [], onApply, onBack, onCancel }: SummaryStepProps) {
   const t = useTranslations("mode1.templateMigration.apply");
-  const tRoot = useTranslations("mode1.templateMigration");
   const { credit_estimate: credit, language } = migration;
   const outline = migration.outline ?? [];
   const counts = (s: OutlineStatus) => outline.filter((o) => o.status === s).length;
   const languageName = (code: string) => (code === "vi" || code === "en" ? t(`language.${code}`) : code);
   const links: BrokenLink[] = [...migration.broken_links, ...brokenLinks.filter((m) => !migration.broken_links.some((b) => b.message === m)).map((message) => ({ rule: "apply", path: message, message }))];
   const discarded = migration.decisions.filter((d) => d.choice === "discard").length;
-  const minLevel = Math.min(...outline.map((o) => o.level), 1);
+  const printed = outline.filter((o) => o.status !== "dropped");
+  const dropped = outline.filter((o) => o.status === "dropped");
+  const minLevel = Math.min(...printed.map((o) => o.level), 1);
+  const droppedMinLevel = Math.min(...dropped.map((o) => o.level), 1);
+  const [droppedOpen, setDroppedOpen] = useState(false);
+  const droppedId = useId();
 
   return (
     <div className="flex flex-col gap-4">
@@ -56,10 +67,36 @@ export default function SummaryStep({ migration, applying, busy, brokenLinks, on
       </div>
 
       <ol aria-label={t("title")} className="flex flex-col rounded-card bg-surface-container-low py-2">
-        {outline.map((o, i) => (
+        {printed.map((o, i) => (
           <OutlineRow key={`${i}-${o.heading_text}`} entry={o} indent={o.level - minLevel} />
         ))}
       </ol>
+
+      {dropped.length > 0 && (
+        <section aria-label={t("droppedGroup", { count: dropped.length })} className="flex flex-col rounded-card bg-error-container/40">
+          <button
+            type="button"
+            aria-expanded={droppedOpen}
+            aria-controls={droppedId}
+            onClick={() => setDroppedOpen((v) => !v)}
+            className="flex items-start gap-2 px-3 py-2.5 text-left cursor-pointer rounded-card hover:bg-error-container/60 transition-colors"
+          >
+            <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-error" />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-body font-bold text-on-surface">{t("droppedGroup", { count: dropped.length })}</span>
+              <span className="text-caption text-on-surface-variant">{t("droppedGroupHint")}</span>
+            </span>
+            <Icon name="chevron-down" size={16} className={`mt-0.5 shrink-0 text-on-surface-muted transition-transform duration-200 ${droppedOpen ? "rotate-180" : ""}`} />
+          </button>
+          {droppedOpen && (
+            <ol id={droppedId} aria-label={t("droppedGroup", { count: dropped.length })} className="flex flex-col pb-2">
+              {dropped.map((o, i) => (
+                <OutlineRow key={`${i}-${o.heading_text}`} entry={o} indent={o.level - droppedMinLevel} />
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-surface-container-low px-3 py-2 text-body">
         <span className="font-bold text-on-surface">{t("credit")}</span>
@@ -82,11 +119,10 @@ export default function SummaryStep({ migration, applying, busy, brokenLinks, on
       )}
       {migration.direction === "reverse" && discarded > 0 && <p className="text-caption text-on-surface-muted">{t("linksNote")}</p>}
       <BrokenLinksNotice links={links} />
+      <RejectedItemsNotice items={rejectedItems} />
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
-          {tRoot("cancelMigration")}
-        </Button>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <CancelMigrationButton busy={busy} onConfirm={onCancel} />
         <div className="ml-auto flex flex-wrap gap-3">
           {onBack && (
             <Button variant="secondary" disabled={busy} onClick={onBack}>

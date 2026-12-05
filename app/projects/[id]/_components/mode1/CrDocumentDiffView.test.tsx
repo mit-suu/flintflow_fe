@@ -7,6 +7,7 @@ const getCrDocumentDiff = vi.fn();
 vi.mock("@/lib/api/change-requests", () => ({ getCrDocumentDiff: (...args: unknown[]) => getCrDocumentDiff(...args) }));
 
 import CrDocumentDiffView, { crProposalsKey } from "./CrDocumentDiffView";
+import { _clearCrDocumentDiffCache } from "../../hooks/mode1/useCrDocumentDiff";
 
 const run = (text: string) => [{ text }];
 
@@ -70,7 +71,10 @@ beforeEach(() => {
   if (!("CSS" in globalThis) || !("escape" in CSS)) (globalThis as unknown as { CSS: { escape: (s: string) => string } }).CSS = { escape: (s: string) => s };
 });
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  _clearCrDocumentDiffCache();
+});
 
 const render = (props: Partial<React.ComponentProps<typeof CrDocumentDiffView>> = {}) =>
   renderWithIntl(<CrDocumentDiffView projectId="p1" crId="CR-004" focus={null} onExit={() => undefined} {...props} />);
@@ -123,7 +127,8 @@ describe("CrDocumentDiffView", () => {
     expect(scrolled[0]).toBe(target);
     expect(target.dataset.flash).toBe("true");
     act(() => {
-      vi.advanceTimersByTime(2000);
+      // Viền nháy giữ 4 giây (đủ để mắt tìm ra chỗ vừa cuộn tới) rồi tự tắt
+      vi.advanceTimersByTime(4000);
     });
     expect(target.dataset.flash).toBeUndefined();
   });
@@ -153,6 +158,8 @@ describe("CrDocumentDiffView", () => {
     const first = render();
     expect(await screen.findByText("CR này chưa có thay đổi nào để xem trên tài liệu.")).toBeInTheDocument();
     first.unmount();
+    // kết quả đã dựng được giữ theo đề xuất (mở lại không tải lại) ⇒ xoá để lần sau đi lại BE
+    _clearCrDocumentDiffCache();
     getCrDocumentDiff.mockResolvedValueOnce({ data: null, error: { code: "X", message: "boom" } });
     render();
     expect(await screen.findByRole("alert")).toHaveTextContent("Chưa dựng được");

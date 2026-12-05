@@ -113,7 +113,6 @@ function ChatMessagesSkeleton({ label }: { label: string }) {
  */
 export default function WorkspaceLoading({ projectId, viewer = false }: { projectId: string; /** Đã biết là Viewer (đang chuyển sang trang đọc) ⇒ không vẽ ô nhập. */ viewer?: boolean }) {
   const t = useTranslations("workspace");
-  const tCr = useTranslations("mode1.crChat");
   const boot = useWorkspaceBoot();
   const memory = boot.memory?.id === projectId ? boot.memory : null;
   // Dự án đang ở màn đọc file SRS ⇒ đúng skeleton của màn đó. Snapshot server = cookie server đã đọc ⇒ HTML đầu khớp
@@ -230,10 +229,7 @@ export default function WorkspaceLoading({ projectId, viewer = false }: { projec
             }
             emptyState={<ChatMessagesSkeleton label={t("page.loading")} />}
             readOnlyNotice={canEdit ? undefined : t("page.viewerNotice")}
-            editMode={mode1}
             onEditInstruction={noop}
-            editPlaceholder={mode1 ? tCr("hintNew") : undefined}
-            onToggleEditMode={noop}
             onToggleKnowledgeMode={canEdit ? noop : undefined}
             inputTools={canEdit ? <AiSettingsMenu reviewMode={memory?.review ?? "balanced"} onChangeReviewMode={noop} /> : undefined}
           />
@@ -280,8 +276,9 @@ export function ToolsPanelFrame({
   children: React.ReactNode;
 }) {
   return (
-    <aside className="w-full h-full bg-surface-container flex flex-col overflow-hidden" aria-label={title}>
-      <div className="ff-fade-below [--ff-fade:var(--color-surface-container)] h-12 pl-4 pr-2 bg-surface-container flex items-center justify-between shrink-0">
+    // Nền trắng như tài liệu; viền trái xám mảnh cùng kiểu viền của khung chat (`border-[0.5px] border-outline`)
+    <aside className="w-full h-full bg-surface-container-lowest border-l-[0.5px] border-outline flex flex-col overflow-hidden" aria-label={title}>
+      <div className="ff-fade-below [--ff-fade:var(--color-surface-container-lowest)] h-12 pl-4 pr-2 bg-surface-container-lowest flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <Icon name="folder" size={16} className="text-primary" />
           <h3 className="font-bold text-body text-on-surface truncate">{title}</h3>

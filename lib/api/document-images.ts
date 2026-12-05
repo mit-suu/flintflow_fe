@@ -52,3 +52,20 @@ export const fetchDocumentImage = (projectId: string, token: string): Promise<Bl
     return blob;
   });
 };
+
+/**
+ * Một ảnh của file import cho màn đọc file (`GET /import/source/image?import_id=&part=`), cùng cách tải / nhớ / mã lỗi như ảnh tài liệu:
+ * `415 MEDIA_NOT_EMBEDDABLE` (EMF…, không xem trước được), `404 IMAGE_NOT_FOUND`, `503 IMAGE_UNAVAILABLE` (thử lại được).
+ */
+export const fetchImportImage = (projectId: string, importId: string, part: string): Promise<Blob> => {
+  const key = imageCacheKey(projectId, `import:${importId}:${part}`);
+  const cached = getCachedImage(key);
+  if (cached) return Promise.resolve(cached);
+  return shareInFlight(key, async () => {
+    const res = await authFetch(`/projects/${projectId}/import/source/image?${new URLSearchParams({ import_id: importId, part })}`);
+    if (!res.ok) throw await errorOf(res);
+    const blob = await res.blob();
+    putCachedImage(key, blob);
+    return blob;
+  });
+};

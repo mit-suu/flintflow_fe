@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui";
+import { Button, Icon } from "@/components/ui";
 import { GOOGLE_G_LOGO } from "@/components/GoogleButton";
 import { userErrorMessage } from "@/lib/api/error-messages";
 import { isGoogleAuthEnabled } from "@/lib/google-auth";
@@ -61,14 +61,18 @@ function GoogleConnectCardInner({ className }: GoogleConnectCardProps) {
               {load.kind === "loading" && <span className="text-on-surface-muted">{t("loading")}</span>}
               {load.kind === "error" && <span className="text-error">{userErrorMessage(load.error, t("loadFailed"))}</span>}
               {status?.status === "connected" && (
-                <span className="text-success font-semibold">
-                  ● {t("connected")}
+                <span className="inline-flex items-center gap-1.5 text-success font-semibold">
+                  <Icon name="check-circle" size={16} />
+                  {t("connected")}
                   {status.email && <span className="text-on-surface-muted font-normal"> · {status.email}</span>}
                 </span>
               )}
-              {status?.status === "disconnected" && <span className="text-on-surface-muted">○ {t("disconnected")}</span>}
+              {status?.status === "disconnected" && <span className="text-on-surface-muted">{t("disconnected")}</span>}
               {status?.status === "reconnect_required" && (
-                <span className="text-error font-semibold">⚠ {t("reconnectRequired")}</span>
+                <span className="inline-flex items-center gap-1.5 text-error font-semibold">
+                  <Icon name="warning" size={16} />
+                  {t("reconnectRequired")}
+                </span>
               )}
             </div>
           </div>

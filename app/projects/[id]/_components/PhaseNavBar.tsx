@@ -44,7 +44,7 @@ export const visiblePhases = (steps: StepSummary[]): PhaseId[] =>
  * nhìn là ô lavender.
  */
 export const PHASE_GROUPS = [
-  { letter: "B", nameKey: "groupB", icon: "sparkle" },
+  { letter: "B", nameKey: "groupB", icon: "book" },
   { letter: "S", nameKey: "groupS", icon: "file" },
 ] as const;
 
