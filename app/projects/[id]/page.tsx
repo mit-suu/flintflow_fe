@@ -1678,6 +1678,22 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     crChat.setPrefill({ kind: draft.source, ref: draft.ref, requester: draft.requester, previewId: draft.preview_id, commentId: draft.comment_id, ...(flagChips.length ? { flags: flagChips } : {}) });
     startEditing(flagChips.length ? "" : draft.text);
   };
+  /**
+   * FLF-530: "Tạo change request" trên thẻ hiện sau lệnh sửa vừa gõ trong chat ⇒ chạy luôn lệnh đó như gửi với chip "Sửa tài
+   * liệu" (mở bước tạo CR với nguồn + `ref` gợi ý). Trước đây nút đặt lại câu vào ô chat, người dùng phải bấm Gửi lần nữa.
+   */
+  const createCrFromChatPrefill = (source: ChatCrDraft["source"], ref: string | undefined) => {
+    const instruction = ws.crPrefill?.instruction.trim();
+    if (!instruction) return;
+    if (editDisabledReason) {
+      setToast(editDisabledReason);
+      return;
+    }
+    ws.dismissCrPrefill();
+    setKnowledgeMode(false);
+    crChat.setPrefill({ kind: source, ref });
+    void sendEditInstruction(instruction);
+  };
   useEffect(() => {
     if (!mode1 || !ws.ready || !crDraftQuery) return;
     const draft = readChatCrDraft(new URLSearchParams(crDraftQuery));
@@ -2820,7 +2836,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
         >
           {showOpening && <ChatOpening disabled={aiWorking} onPick={(chip) => void sendFromChat(chip.message, chip.intent)} />}
           {flow2AutoStart && currentStep && <RunOnce onRun={() => void runner.runWholePhase(unitOfStep(currentStep) ?? currentStep)} />}
-          {mode1 && ws.crPrefill && <CrPrefillCard projectId={projectId} prefill={ws.crPrefill} onDismiss={ws.dismissCrPrefill} />}
+          {mode1 && ws.crPrefill && <CrPrefillCard projectId={projectId} prefill={ws.crPrefill} onDismiss={ws.dismissCrPrefill} onCreate={createCrFromChatPrefill} />}
           {mode1 && (
             <CrDocumentViewContext.Provider value={viewCrOnDocument}>
               <CrDocumentHoverContext.Provider value={setCrHoverLoc}>
