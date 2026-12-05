@@ -7,8 +7,9 @@ import Icon from "@/components/ui/Icon";
 import InfoTip from "@/components/ui/info-tip";
 import { CR_MAX_MATERIALS, NEW_CR_SOURCE_KINDS, type CrDetail, type CrLocation } from "@/types/change-request";
 import { canKeepViolations, fromApprovedPreview, inApprovedBatch, isAutoRejectReason, isFailing, isWarningPending, type CrChat, type CrChatPrefill, type CrChatSource } from "../../hooks/mode1/useCrChat";
-import ClarifyPanel from "./ClarifyPanel";
+import ClarifyPanel, { CrAskCard, crAskQuestions } from "./ClarifyPanel";
 import { AssumptionsNote, MaterialAdder, MaterialList } from "./CrMaterials";
+import { UserBubble } from "../AnsweredQuestions";
 import { OthersPending, ProposalDiff, useLocTitle, useLocShortTitle } from "./LocationDisplay";
 import OriginalDiagramChange, { diagramLocationTitle, isDiagramLocation } from "./OriginalDiagramChange";
 import OriginalDiagramGroup from "./OriginalDiagramGroup";
@@ -24,10 +25,7 @@ import type { Flag } from "@/types/spine";
 import { SentFlagLine, useFlagChip } from "./composer-chips";
 import DisclosureChevron, { SUMMARY_RESET_CLASS } from "@/components/ui/disclosure-chevron";
 import CrStepProgress, { stepOfBusy } from "./cr-step-progress";
-
-function UserBubble({ children }: { children: ReactNode }) {
-  return <div className="self-end max-w-[85%] bg-primary-soft text-on-surface rounded-card rounded-br-[4px] px-3 py-2 text-body whitespace-pre-wrap">{children}</div>;
-}
+import { AiWaitLine } from "@/components/ui/ai-activity";
 
 /**
  * FLF-519: câu yêu cầu đầu của CR tạo từ cờ - dòng chip tĩnh "Từ cờ: …" rồi chữ người dùng gõ. Ô gõ để trống thì BE lấy
@@ -759,6 +757,42 @@ function ReadyToSubmit({ c, locations, chat, myUserId }: { c: CrDetail["change_r
   );
 }
 
+/**
+ * FLF-529: câu làm rõ đang hỏi của CR - thẻ hỏi dùng chung của chat thường, đặt trên ô chat (`ChatPane.questionCard`). `null`
+ * khi CR không chờ trả lời (hoặc đang gửi câu trả lời: câu vừa gửi đã hiện trong luồng tin).
+ */
+export function CrAskPanel({ chat }: { chat: CrChat }) {
+  const t = useTranslations("mode1.clarify");
+  const locale = useLocale();
+  const d = chat.detail;
+  if (!d || d.change_request.status !== "awaiting_answers" || d.pending_questions.length === 0 || chat.answering) return null;
+  const c = d.change_request;
+  const editable = !c.paused;
+  const attached = c.materials.filter((m) => m.round === c.clarifications.length).map((m) => ({ key: m.material_id, name: m.name }));
+  const fromFile = attached.length > 0 ? t("fromAttached", { name: attached.map((a) => a.name).join(", ") }) : null;
+  return (
+    <CrAskCard
+      cardKey={`${c.cr_id}:${c.clarifications.length}`}
+      questions={crAskQuestions(c, d.pending_questions, locale, fromFile)}
+      onAnswer={chat.answer}
+      busy={chat.busy !== null}
+      materials={
+        editable ? (
+          <MaterialAdder
+            variant="links"
+            busy={chat.busy === "material"}
+            full={c.materials.length >= CR_MAX_MATERIALS}
+            onAddText={(name, text) => chat.addMaterialText(name, text)}
+            onAddFile={(file) => chat.addMaterialFile(file)}
+          />
+        ) : undefined
+      }
+      attached={attached}
+      onRemoveAttached={editable ? (id) => void chat.removeMaterial(id) : undefined}
+    />
+  );
+}
+
 /** Mã CR + người yêu cầu + tiến trình: ghim ở đầu khung chat (`ChatPane.pinned`), ngoài vùng cuộn. Chưa mở CR ⇒ không có. */
 export function CrThreadHeader({ projectId, chat }: { projectId: string; chat: CrChat }) {
   const t = useTranslations("mode1.crThread");
@@ -778,7 +812,11 @@ export function CrThreadHeader({ projectId, chat }: { projectId: string; chat: C
   );
 }
 
-export default function Mode1CrThread({ projectId, chat, me, myUserId = null, canTopUp = true, flags = [] }: { projectId: string; chat: CrChat; me: string; myUserId?: string | null; canTopUp?: boolean; flags?: readonly Flag[] }) {
+/**
+ * `showGuide`: khung chat còn trống (chưa có tin nào). Câu hướng dẫn chỉ là lời mở đầu - đã có hội thoại phía trên thì không
+ * chèn nó xuống cuối luồng tin.
+ */
+export default function Mode1CrThread({ projectId, chat, me, myUserId = null, canTopUp = true, flags = [], showGuide = true }: { projectId: string; chat: CrChat; me: string; myUserId?: string | null; canTopUp?: boolean; flags?: readonly Flag[]; showGuide?: boolean }) {
   const t = useTranslations("mode1.crThread");
   const { sectionTitle } = useMode1Labels();
   const locTitle = useLocTitle();
@@ -814,9 +852,10 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
         locations={d?.locations.length}
       />
     ) : (
-      <p className="self-start text-body text-on-surface-muted italic" role="status">
-        {quiet ? t("approved.busy") : t(`busy.${chat.busy}`)}
-      </p>
+      // Việc ngoài các bước của CR (ghi bản nháp, huỷ, thêm tài liệu…): cùng dòng chờ AI của khung chat (vệt sáng + đồng hồ)
+      <div role="status" className="self-start">
+        <AiWaitLine label={quiet ? t("approved.busy") : t(`busy.${chat.busy}`)} kind={chat.busy === "submit" || chat.busy === "revert" ? "document" : "generic"} />
+      </div>
     ));
 
   if (!d) {
@@ -846,7 +885,7 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
             </div>
           </AiBubble>
         )}
-        {!chat.sent && chat.pending === null && !chat.loading && (
+        {showGuide && !chat.sent && chat.pending === null && !chat.checking && !chat.loading && (
           <AiBubble label={t("guideLabel")}>
             <p>{t.rich("guide", { em: (c) => <em>{c}</em> })}</p>
           </AiBubble>
@@ -859,7 +898,7 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
                 <p>{t("fromPreview")}</p>
               </AiBubble>
             )}
-            <RequesterCard me={me} busy={busy} onStart={(s) => void chat.startCr(s)} onCancel={chat.cancelPending} prefill={chat.prefill} />
+            <RequesterCard me={me} busy={busy || chat.checking} onStart={(s) => void chat.startCr(s)} onCancel={chat.cancelPending} prefill={chat.prefill} />
           </>
         )}
         {busyLine}
@@ -877,9 +916,8 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
   const conflicts = d.locations.filter((l) => !!l.conflict);
   const jump = (locId: string) => document.getElementById(`cr-loc-${locId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   const materialsEditable = (c.status === "draft" || c.status === "awaiting_answers") && !c.paused;
-  // FLF-519: tài liệu thêm ở vòng đang hỏi hiện ngay trong khung hỏi ("Đã thêm: …"), không lặp ở danh sách tài liệu
+  // FLF-519: tài liệu thêm ở vòng đang hỏi hiện ngay trong thẻ hỏi ("Đã thêm: …"), không lặp ở danh sách tài liệu
   const askRound = c.status === "awaiting_answers" ? c.clarifications.length : -1;
-  const attachedNow = c.materials.filter((m) => m.round === askRound);
   const otherMaterials = c.materials.filter((m) => m.round !== askRound);
   const approved = fromApprovedPreview(d);
   // Thẻ hỏi đang mở: nó là thứ duy nhất cần người dùng lúc này; dữ kiện thiếu và phần liên quan nói lại đúng điều đang hỏi
@@ -895,30 +933,12 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
         <UserBubble key={i}>{a.text}</UserBubble>
       ))}
 
-      {(c.clarifications.length > 0 || d.pending_questions.length > 0) && (
+      {/* Vòng hỏi đã trả lời (và câu vừa gửi): từng cặp hỏi-đáp. Câu đang hỏi nằm ở thẻ hỏi trên ô chat (`CrAskPanel`) */}
+      {c.clarifications.some((r) => r.answers.length > 0) || (chat.answering && d.pending_questions.length > 0) ? (
         <AiBubble label={t("clarifyLabel")} flat>
-          <ClarifyPanel
-            key={`${c.clarifications.length}:${d.pending_questions.join("|")}`}
-            cr={c}
-            pendingQuestions={c.status === "awaiting_answers" ? d.pending_questions : []}
-            busy={chat.busy === "answers"}
-            onAnswer={chat.answer}
-            materials={
-              materialsEditable ? (
-                <MaterialAdder
-                  variant="links"
-                  busy={chat.busy === "material"}
-                  full={c.materials.length >= CR_MAX_MATERIALS}
-                  onAddText={(name, text) => chat.addMaterialText(name, text)}
-                  onAddFile={(file) => chat.addMaterialFile(file)}
-                />
-              ) : undefined
-            }
-            attached={attachedNow.map((m) => ({ key: m.material_id, name: m.name }))}
-            onRemoveAttached={materialsEditable ? (id) => void chat.removeMaterial(id) : undefined}
-          />
+          <ClarifyPanel cr={c} pendingQuestions={c.status === "awaiting_answers" ? d.pending_questions : []} sending={chat.busy === "answers" ? chat.answering : null} />
         </AiBubble>
-      )}
+      ) : null}
       {chat.withdrawAsk && (c.status === "awaiting_answers" || chat.withdrawAfterAnswer) && (
         <WithdrawCard
           crId={c.cr_id}
@@ -1033,6 +1053,8 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
           </AiBubble>
         </div>
       ))}
+      {/* FLF-529: câu vừa gửi hiện ngay, không chờ AI xong */}
+      {chat.outgoing && <UserBubble>{chat.outgoing}</UserBubble>}
       {c.paused && <PausedBanner paused={c.paused} what={t("pausedWhat")} busy={chat.busy === "resume"} canTopUp={canTopUp} onResume={chat.resume} />}
       {!busy && !c.paused && c.status !== "manual_fix" && chat.canContinue && (
         <div>

@@ -87,14 +87,13 @@ import { isFlagInGateScope } from "./_components/gate-helpers";
 import { gateEditRoute } from "./_components/gate-edit-route";
 import { formFactorList } from "./_components/brief-labels";
 import ElicitPanel, { splitQuestions } from "./_components/ElicitPanel";
-import { replyContainsQuestion } from "@/lib/question-options";
 import ChatBubble, { knowledgeShapeOf } from "./_components/ChatBubble";
 import StepProgress from "./_components/StepProgress";
 import ChatOpening from "./_components/ChatOpening";
 import RunPill from "./_components/RunPill";
 import { recordStepStat } from "@/lib/step-stats";
 import CrPrefillCard from "./_components/mode1/CrPrefillCard";
-import Mode1CrThread, { CrThreadHeader } from "./_components/mode1/Mode1CrThread";
+import Mode1CrThread, { CrAskPanel, CrThreadHeader } from "./_components/mode1/Mode1CrThread";
 import { ComposerChips, useFlagChip } from "./_components/mode1/composer-chips";
 import { useLocShortName } from "./_components/mode1/LocationDisplay";
 import CrDocumentDiffView, { crProposalsKey, type CrDocFocus } from "./_components/mode1/CrDocumentDiffView";
@@ -2128,20 +2127,26 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
    */
   const keepAskInHistory = () => {
     if (trailingAskReply !== null || runner.state.questions.length === 0) return;
-    // Câu `inline` mà lời AI đã chứa thì không lưu lại thành dòng câu hỏi riêng
+    // Đúng dạng BE `askTranscript`: giữ mọi câu theo thứ tự (để đáp án đánh số ghép đúng câu), câu mở `inline` mang cờ để bong
+    // bóng không liệt kê lại câu lời AI đã hỏi
     const content = JSON.stringify({
       reply: askReply,
-      questions: runner.state.questions.filter((q) => !(q.inline && replyContainsQuestion(askReply, q.text))).map((q) => ({ question: q.text })),
+      questions: runner.state.questions.map((q) => ({ question: q.text, ...(q.inline && !(q.options ?? []).length ? { inline: true } : {}) })),
     });
     ws.appendLocalMessage(content, runner.state.stepId, "ai");
   };
 
   /**
    * Câu trả lời trên thẻ vào lịch sử ngay: MỘT bong bóng, mỗi đáp án một dòng, chữ gõ ở ô chat (`typed`) nối ngay sau —
-   * câu hỏi đã nằm ở tin AI ngay trên. Đúng dạng BE ghi transcript.
+   * câu hỏi đã nằm ở tin AI ngay trên. Đúng dạng BE ghi transcript: có câu bỏ qua ⇒ dòng `n. đáp án` theo vị trí câu hỏi.
    */
   const showCardAnswers = (answers: readonly StepAnswer[], typed = "") => {
-    const lines = [...answers.map((a) => (Array.isArray(a.answer) ? a.answer.join(", ") : a.answer).trim()), typed.trim()].filter((line) => line !== "");
+    const asked = runner.state.questions;
+    const texts = answers
+      .map((a) => ({ pos: asked.findIndex((q) => q.id === a.question_id), text: (Array.isArray(a.answer) ? a.answer.join(", ") : a.answer).trim() }))
+      .filter((x) => x.text !== "");
+    const numbered = asked.length > 1 && texts.every((x) => x.pos >= 0) && (texts.length !== asked.length || texts.some((x, i) => x.pos !== i));
+    const lines = [...texts.map((x) => (numbered ? `${x.pos + 1}. ${x.text}` : x.text)), typed.trim()].filter((line) => line !== "");
     if (lines.length === 0) return;
     ws.appendLocalMessage(lines.join("\n"), runner.state.stepId);
   };
@@ -2812,9 +2817,12 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
               </>
             ) : undefined
           }
-          questionCardVisible={runner.state.questions.some((q) => (q.options ?? []).length > 0)}
+          questionCardVisible={(crAsking && !crChat.answering) || runner.state.questions.some((q) => (q.options ?? []).length > 0)}
           questionCard={
-            !mode1 && canEdit && onPipelineSession && runner.state.status === "needs_input" ? (
+            // FLF-529: câu làm rõ của CR dùng chung thẻ hỏi và chỗ đặt (trên ô chat) với chat thường
+            mode1 && canEdit && crAsking && !crChat.answering ? (
+              <CrAskPanel chat={crChat} />
+            ) : !mode1 && canEdit && onPipelineSession && runner.state.status === "needs_input" ? (
               <ElicitPanel
                 questions={runner.state.questions}
                 onSubmit={async (answers) => {
@@ -2840,7 +2848,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
           {mode1 && (
             <CrDocumentViewContext.Provider value={viewCrOnDocument}>
               <CrDocumentHoverContext.Provider value={setCrHoverLoc}>
-              <Mode1CrThread projectId={projectId} chat={crChat} me={ws.user?.name ?? ""} myUserId={ws.user?.id ?? null} canTopUp={ws.orgRole === "lead"} flags={flags} />
+              <Mode1CrThread projectId={projectId} chat={crChat} me={ws.user?.name ?? ""} myUserId={ws.user?.id ?? null} canTopUp={ws.orgRole === "lead"} flags={flags} showGuide={(ws.activeSession?.messages.length ?? 0) === 0} />
             </CrDocumentHoverContext.Provider>
             </CrDocumentViewContext.Provider>
           )}

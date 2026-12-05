@@ -7,7 +7,8 @@ import { parseChatQuestion, replyContainsQuestion } from "@/lib/question-options
 import { displayUserText } from "./user-text";
 import { AiWaitLine } from "@/components/ui/ai-activity";
 import KnowledgeAnswer from "./KnowledgeAnswer";
-import DisclosureChevron, { SUMMARY_RESET_CLASS } from "@/components/ui/disclosure-chevron";
+import AnsweredQuestions, { UserBubble } from "./AnsweredQuestions";
+import { questionsOf, type AnsweredView } from "./answered-questions";
 
 type KnowledgeShape = { reply: string; grounded: boolean; citations: KnowledgeCitation[] };
 
@@ -29,8 +30,11 @@ interface ChatBubbleProps {
   isStreaming?: boolean;
   /** Bong bóng hỏi của step đang chạy: nhãn "Chỉ trao đổi" không có nghĩa gì ở đây. */
   hideBadge?: boolean;
-  /** P05: câu hỏi trong tin này đã được trả lời (nội dung câu trả lời) ⇒ thu gọn, không trông như đang chờ. */
-  answered?: string;
+  /**
+   * P05 + FLF-529: câu hỏi trong tin này đã được trả lời ⇒ hiện từng cặp hỏi-đáp (`AnsweredView`), không trông như đang chờ.
+   * `null` = đã trả lời mà không ghép được từng cặp (liệt kê câu đã hỏi, tin trả lời giữ nguyên). Không truyền = chưa trả lời.
+   */
+  answered?: AnsweredView | null;
   /** Bản xem trước này đã có bản mới hơn trong phiên ⇒ không còn "chờ xác nhận" (chỉ bản mới nhất còn dùng được). */
   superseded?: boolean;
 }
@@ -161,6 +165,9 @@ export default function ChatBubble({
   };
 
   const parsed = parseAiMessage(message.content);
+  /** Câu đã hỏi trong tin này (bỏ câu mở lời AI đã hỏi sẵn) - để liệt kê khi đã trả lời mà không ghép được từng cặp. */
+  const answeredQuestions =
+    answered === null ? questionsOf(message.content).filter((q) => !(q.inline && q.options.length === 0 && replyContainsQuestion(parsed.reply, q.question))).map((q) => q.question) : [];
   const badgeOfMessage = hideBadge ? null : writeBadgeOf(message);
   const writeBadge: WriteBadge | null = superseded && badgeOfMessage?.key === "pending" ? { ...badgeOfMessage, key: "superseded" } : badgeOfMessage;
 
@@ -372,16 +379,27 @@ export default function ChatBubble({
             ) : null}
           </div>
 
-          {!isStreaming && parsed.openQuestions.length > 0 && answered !== undefined && (
-            // P05: câu đã trả lời ⇒ thu gọn, chữ mờ, không số thứ tự — không còn trông như câu đang chờ
-            <details className="group text-body text-on-surface-muted">
-              <summary className={`${SUMMARY_RESET_CLASS} flex items-center gap-1 cursor-pointer select-none`}><DisclosureChevron />{t("answered", { answer: answered.length > 80 ? `${answered.slice(0, 77)}…` : answered })}</summary>
-              <ul className="mt-1.5 flex flex-col gap-1 pl-4 list-disc" aria-label={t("openQuestions")}>
-                {parsed.openQuestions.map((question, i) => (
-                  <li key={i}>{question}</li>
-                ))}
-              </ul>
-            </details>
+          {!isStreaming && answered && (
+            // FLF-529: câu đã trả lời ⇒ từng cặp câu hỏi - đáp án (cùng cách hiện với câu làm rõ của change request)
+            <div className="flex flex-col gap-2 text-heading leading-7">
+              {answered.unpaired.length > 0 && (
+                <ul className="flex flex-col gap-1 pl-5 list-disc text-on-surface" aria-label={t("openQuestions")}>
+                  {answered.unpaired.map((question, i) => (
+                    <li key={i}>{question}</li>
+                  ))}
+                </ul>
+              )}
+              <AnsweredQuestions pairs={answered.pairs} />
+              {answered.extra && <UserBubble>{displayUserText(answered.extra, locale)}</UserBubble>}
+            </div>
+          )}
+          {!isStreaming && answered === null && answeredQuestions.length > 0 && (
+            // Đã trả lời mà không ghép được từng cặp (user tự gõ một đoạn chung): liệt kê câu đã hỏi, tin trả lời giữ nguyên bên dưới
+            <ul className="flex flex-col gap-1 pl-5 list-disc text-heading leading-7 text-on-surface" aria-label={t("openQuestions")}>
+              {answeredQuestions.map((question, i) => (
+                <li key={i}>{question}</li>
+              ))}
+            </ul>
           )}
           {!isStreaming && parsed.openQuestions.length > 0 && answered === undefined && (
             <ol className="flex flex-col gap-1.5" aria-label={t("openQuestions")}>

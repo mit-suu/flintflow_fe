@@ -148,9 +148,8 @@ export default function ImportProgress({ projectId, foundTotal, doc, sections: a
   return (
     <ImportImageContext.Provider value={imageCtx}>
     <div className="flex flex-col gap-6">
-      {/* Header một hàng như màn đọc khung: tên file, tiêu đề, câu dẫn bên trái; nút Dừng bên phải (cùng chỗ nút Bắt đầu của màn trước) */}
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
-      <div className="flex min-w-0 max-w-[720px] flex-col gap-2">
+      {/* Header: tên file, tiêu đề, câu dẫn. Nút Dừng nằm ở cột các bước đọc file (ngay dưới bước đang chạy), không ở header */}
+      <header className="flex min-w-0 max-w-[720px] flex-col gap-2">
         <p className="flex items-center gap-2 text-body min-w-0">
           <span className="w-7 h-7 shrink-0 rounded-inner bg-primary-soft text-primary flex items-center justify-center">
             <Icon name="file" size={15} />
@@ -165,15 +164,6 @@ export default function ImportProgress({ projectId, foundTotal, doc, sections: a
         </h2>
         {!doc.paused && <p className="text-body text-on-surface-variant leading-relaxed">{t("canLeave")}</p>}
         <FoundTotals sections={panes} totals={foundTotal} />
-      </div>
-      {canStop && (
-        <div className="flex shrink-0 flex-col items-start gap-1.5 lg:items-end">
-          <Button variant="secondary" icon="pause" onClick={onPause} loading={pausing}>
-            {pausing ? t("stop.busy") : t("stop.label")}
-          </Button>
-          <p className="text-caption text-on-surface-muted lg:text-right">{t("stop.hint")}</p>
-        </div>
-      )}
       </header>
 
       {/* Đang dừng (mọi lý do): một thẻ phẳng, câu theo lý do — phần đã xong giữ nguyên, Tiếp tục chạy tiếp từ chỗ dừng */}
@@ -287,6 +277,14 @@ export default function ImportProgress({ projectId, foundTotal, doc, sections: a
                 <Icon name="refresh" size={14} />
                 {t(doc.reread.kind === "images" ? "reread.images" : "reread.text", { done: doc.reread.done, total: doc.reread.total })}
               </p>
+            )}
+            {canStop && (
+              <div className="flex flex-col items-start gap-1.5 px-3 pt-1 pb-3">
+                <Button variant="secondary" icon="pause" onClick={onPause} loading={pausing}>
+                  {pausing ? t("stop.busy") : t("stop.label")}
+                </Button>
+                <p className="text-caption text-on-surface-muted">{t("stop.hint")}</p>
+              </div>
             )}
           </div>
         </section>
