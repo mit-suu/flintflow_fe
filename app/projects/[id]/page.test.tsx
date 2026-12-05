@@ -137,3 +137,23 @@ describe("WorkspacePage - FLF-318: thêm / xoá use case ở mode 1 đi vòng h�
     mockServer.events.removeAllListeners();
   }, 30_000);
 });
+
+describe("WorkspacePage - FLF-530: thẻ “Muốn sửa tài liệu?” sau lệnh sửa gõ trong chat", () => {
+  it("bấm “Tạo change request” ⇒ mở bước tạo CR ngay với đúng câu vừa gõ, không đặt lại câu vào ô chat bắt bấm Gửi", async () => {
+    await importToGapReview();
+    renderWithIntl(<WorkspacePage />);
+    await waitFor(() => expect(document.getElementById("flintflow-chat-input")).not.toBeNull());
+    await screen.findByLabelText("Hướng dẫn sửa tài liệu");
+    await waitFor(() => expect(screen.queryByLabelText("Đang tải không gian làm việc SRS")).not.toBeInTheDocument());
+    const input = document.getElementById("flintflow-chat-input") as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: "Đổi tên actor Student thành Learner" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    const card = (await screen.findByText("Muốn sửa tài liệu? Hãy tạo change request")).closest("[role=status]") as HTMLElement;
+    fireEvent.click(within(card).getByRole("button", { name: "Tạo change request" }));
+
+    expect(await screen.findByLabelText("Chọn người yêu cầu")).toBeInTheDocument();
+    expect(screen.queryByText("Muốn sửa tài liệu? Hãy tạo change request")).not.toBeInTheDocument();
+    expect(input).toHaveValue("");
+    expect(router.push).not.toHaveBeenCalled();
+  }, 30_000);
+});
