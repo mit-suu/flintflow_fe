@@ -13,10 +13,17 @@ interface Cached {
 let cache: { key: string; value: Cached } | null = null;
 
 /**
- * Chữ gốc của file theo mục (`GET /import/source`) cho màn đọc file. Tải MỘT lần mỗi lần import — không đi theo nhịp poll.
- * Lỗi tải ⇒ `sections = null`: màn vẫn chạy, chỉ thiếu phần chữ gốc.
+ * Chữ gốc của file theo mục (`GET /import/source`) cho màn đọc file. Tải một lần mỗi lần import — không đi theo nhịp poll.
+ * `revision` đổi ⇒ hỏi lại bằng ETag (304 khi nội dung không đổi): file có thể được viết lại trong cùng lần import (Bỏ chữ
+ * lúc Bắt đầu xoá chữ + ảnh vùng bỏ), giữ bản cũ thì màn xin ảnh không còn. Lỗi tải ⇒ `sections = null`: màn vẫn chạy,
+ * chỉ thiếu phần chữ gốc.
  */
-export function useImportSource(projectId: string, importId: string | null, enabled: boolean): { sections: ImportSourceSection[] | null } {
+export function useImportSource(
+  projectId: string,
+  importId: string | null,
+  enabled: boolean,
+  revision = ""
+): { sections: ImportSourceSection[] | null } {
   const key = importId ? `${projectId}:${importId}` : null;
   const [loaded, setLoaded] = useState<{ key: string; sections: ImportSourceSection[] } | null>(null);
 
@@ -38,7 +45,7 @@ export function useImportSource(projectId: string, importId: string | null, enab
     return () => {
       cancelled = true;
     };
-  }, [projectId, key, enabled]);
+  }, [projectId, key, enabled, revision]);
 
   if (!key) return { sections: null };
   if (loaded?.key === key) return { sections: loaded.sections };

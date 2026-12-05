@@ -69,7 +69,10 @@ export default function ImportWorkspace({ projectId, onProjectChanged, pollMs }:
   // FLF-453: `reviewing` paused (hết credit / lỗi AI) có màn riêng (nút Tiếp tục rà soát / Dừng) — không rơi vào đây.
   // Vừa bấm Bắt đầu: hiện màn đọc file ngay, không đợi BE trả lời (BE còn ở trạng thái chờ bấm tới khi lệnh xong)
   const showingProgress = !!doc && !!status && (imp.busy === "start" || RUN_STATUSES.includes(status) || (!!doc.paused && status !== "reviewing"));
-  const source = useImportSource(projectId, doc?.id ?? null, showingProgress);
+  // Lệnh Bắt đầu có vùng Bỏ chữ viết lại file (chữ + ảnh vùng bỏ bị xoá) trước khi trả lời ⇒ hỏi lại khi lệnh xong và mỗi lần
+  // đổi trạng thái; bản tải lúc vừa bấm còn ảnh đã xoá (404). Nội dung không đổi ⇒ BE trả 304 theo ETag.
+  const sourceRevision = imp.busy === "start" ? "starting" : (status ?? "");
+  const source = useImportSource(projectId, doc?.id ?? null, showingProgress, sourceRevision);
   // File từ hộp Tạo dự án đang tải nền ⇒ hiện các bước tích dần; SRS tải xong ⇒ đọc lại lần import để mở màn đọc khung
   const uploads = useProjectUploads(projectId);
   const srsUpload = uploads?.items.find((i) => i.kind === "srs") ?? null;
