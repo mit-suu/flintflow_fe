@@ -819,6 +819,16 @@
         "bodyDeducted": "-{credits, plural, other {#}} credit cho {org}. Lý do: {reason}",
         "bodyAddedGeneric": "+{credits, plural, other {#}} credit. Lý do: {reason}",
         "bodyDeductedGeneric": "-{credits, plural, other {#}} credit. Lý do: {reason}"
+      },
+      "comment_assigned": {
+        "title": "Bạn được giao {comment}",
+        "body": "Trên \"{anchor}\" ({project}): {preview}",
+        "bodyShort": "Bạn được giao xử lý {comment}."
+      },
+      "comment_mentioned": {
+        "title": "Bạn được nhắc tới ở {comment}",
+        "body": "Trên \"{anchor}\" ({project}): {preview}",
+        "bodyShort": "Bạn được nhắc tới ở {comment}."
       }
     },
     "common": {
@@ -1743,7 +1753,8 @@
         "title": "Trang đọc và góp ý",
         "member": "Đọc tài liệu theo từng phiên bản (bản nháp hoặc baseline đã phát hành) và ghim comment vào đúng đoạn. Trang này không sửa nội dung: muốn sửa, quay về không gian làm việc và nhờ AI qua chat.",
         "viewer": "Đọc tài liệu đã phát hành và ghim comment vào đúng đoạn cần góp ý. Nhóm soạn xử lý comment trong không gian làm việc của họ, trạng thái comment cập nhật ngay tại đây."
-      }
+      },
+      "assignFailed": "Không giao được comment. Vui lòng thử lại."
     },
     "chatPane": {
       "title": "Trò chuyện và duyệt",
@@ -3273,7 +3284,41 @@
       "fixByChat": "Nhờ AI sửa",
       "fixByChatTitle": "Mở ô chat sửa với nội dung góp ý điền sẵn; áp xong góp ý tự thành Đã sửa",
       "ownerStep": "Thuộc bước {steps} - xử lý “đã sửa” sẽ mở lại bước này",
-      "showInDocument": "Xem chỗ này trong tài liệu"
+      "showInDocument": "Xem chỗ này trong tài liệu",
+      "fixPick": {
+        "title": "Chọn lượt thay đổi đã sửa theo góp ý này",
+        "loading": "Đang tải các lượt thay đổi…",
+        "empty": "Chưa có lượt sửa nội dung nào sau comment này. Sửa tài liệu trước, hoặc chọn Giữ nguyên.",
+        "more": "+{count} thay đổi khác",
+        "byAt": "{name} · {time}",
+        "system": "Hệ thống",
+        "confirm": "Xác nhận đã sửa",
+        "loadFailed": "Không tải được các lượt thay đổi."
+      },
+      "resolvedFixedBy": "Đã sửa bởi {name} lúc {time}.",
+      "viewChanges": "Xem thay đổi",
+      "hideChanges": "Ẩn thay đổi",
+      "changesLoading": "Đang tải thay đổi…",
+      "changesFailed": "Không tải được thay đổi.",
+      "changesEmpty": "Lượt này không có thay đổi nội dung nào để hiện.",
+      "source": "Nguồn: {id} của {name}: “{excerpt}”",
+      "sourceOpen": "Mở comment {id}",
+      "mention": {
+        "listAria": "Gợi ý thành viên để nhắc tới",
+        "hint": "Gõ @ để nhắc tới thành viên"
+      },
+      "assign": {
+        "label": "Giao cho",
+        "none": "Chưa giao",
+        "failed": "Không giao được comment.",
+        "formerMember": "Thành viên cũ"
+      },
+      "assignFilter": {
+        "label": "Người xử lý",
+        "all": "Tất cả",
+        "mine": "Giao cho tôi",
+        "unassigned": "Chưa giao"
+      }
     },
     "decisions": {
       "topic": {

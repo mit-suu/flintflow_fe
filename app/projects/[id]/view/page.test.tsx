@@ -171,14 +171,14 @@ describe("view/page.tsx - comment ghim vào nội dung (UC-49)", () => {
     const card = await screen.findByRole("listitem", { name: "Comment CM-001" });
     expect(card.textContent).toContain("› Block 1");
 
-    const box = within(card).getByRole("textbox", { name: "Trả lời…" });
+    const box = within(card).getByRole("combobox", { name: "Trả lời…" });
     fireEvent.focus(box);
     fireEvent.change(box, { target: { value: "Đã ghi nhận" } });
     fireEvent.click(within(card).getByRole("button", { name: "Gửi" }));
     // Chờ danh sách trả lời — đừng tìm theo chữ: ô trả lời (textarea) cũng mang đúng chữ đó cho tới khi gửi xong
     const replies = await within(screen.getByRole("listitem", { name: "Comment CM-001" })).findByRole("list", { name: "Trả lời" });
     expect(within(replies).getByText("Đã ghi nhận")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole("textbox", { name: "Trả lời…" })).toHaveValue(""));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Trả lời…" })).toHaveValue(""));
   });
 
   it("Viewer, dự án chưa có baseline ⇒ không có nút 💬, panel nói chỉ comment trên bản đã phát hành", async () => {
@@ -235,8 +235,15 @@ describe("view/page.tsx - comment ghim vào nội dung (UC-49)", () => {
     renderWithIntl(<ReadOnlyDocumentPage />);
 
     const card = await screen.findByRole("listitem", { name: "Comment CM-001" });
+    // "Đã sửa" gắn một lượt thay đổi ghi sau comment: chọn lượt rồi xác nhận
+    mockServer.use(
+      http.get("*/projects/:projectId/comments/:commentId/fix-candidates", () =>
+        HttpResponse.json({ data: [{ txn: "t1", by: null, at: new Date().toISOString(), count: 1, changes: [] }], error: null })
+      )
+    );
     fireEvent.click(within(card).getByRole("button", { name: "Xử lý comment" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Đã sửa" }));
+    fireEvent.click(await within(card).findByRole("button", { name: "Xác nhận đã sửa" }));
     expect(await screen.findByRole("tab", { name: "Đang mở (0)" })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByRole("listitem", { name: "Comment CM-001" })).not.toBeInTheDocument();
     expect(screen.getByText("Không có comment nào đang mở.")).toBeInTheDocument();
@@ -252,7 +259,7 @@ describe("view/page.tsx - comment ghim vào nội dung (UC-49)", () => {
     renderWithIntl(<ReadOnlyDocumentPage />);
     expect(await screen.findByRole("listitem", { name: "Comment CM-001" })).toBeInTheDocument();
 
-    await resolveComment(P, "CM-001", { kind: "fixed" });
+    await resolveComment(P, "CM-001", { kind: "fixed", txn: "t1" });
     fireEvent(window, new Event("focus"));
 
     expect(await screen.findByRole("tab", { name: "Đã đóng (1)" })).toBeInTheDocument();
@@ -286,7 +293,7 @@ describe("view/page.tsx - comment ghim vào nội dung (UC-49)", () => {
   it("link thông báo ?comment= tới comment đã đóng ⇒ tự mở tab Đã đóng", async () => {
     await assembleDocument(P, await version());
     await createComment(P, { version: { source: "draft" }, anchor: { section_id: "fixed:1", block_index: null }, text: "Tầm nhìn còn chung chung" });
-    await resolveComment(P, "CM-001", { kind: "fixed" });
+    await resolveComment(P, "CM-001", { kind: "fixed", txn: "t1" });
     nav.search = "comment=CM-001";
 
     renderWithIntl(<ReadOnlyDocumentPage />);

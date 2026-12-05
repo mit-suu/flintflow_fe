@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Avatar from "@/components/ui/Avatar";
 import Badge from "@/components/ui/Badge";
@@ -8,8 +8,12 @@ import Button from "@/components/ui/Button";
 import DropdownMenu, { type DropdownMenuItem } from "@/components/ui/DropdownMenu";
 import Icon from "@/components/ui/Icon";
 import IconButton from "@/components/ui/IconButton";
+import FilterSelect from "@/components/ui/FilterSelect";
 import { tStep, type Locale } from "@/lib/i18n";
-import { COMMENT_TEXT_MAX, KEEP_REASON_MIN_LENGTH, type CommentPerson, type SrsComment } from "@/types/comment";
+import { COMMENT_TEXT_MAX, KEEP_REASON_MIN_LENGTH, type CommentDraft, type CommentPerson, type SrsComment } from "@/types/comment";
+import type { OrgMember } from "@/types/organization";
+import CommentMentionInput, { hasMention, type Mention, type MentionCandidate } from "./comment-mention-input";
+import { CommentFixChanges } from "./comment-trace";
 
 /**
  * Mảnh giao diện dùng chung của comment ở hai nơi: panel trang đọc (`CommentPanel`) và panel góp ý trong workspace
@@ -37,6 +41,41 @@ export const COMMENT_TEXTAREA =
 
 /** Nút hành động trong thẻ: 32px trên desktop, 40px suốt dải sheet (< 1024px, thường là cảm ứng). */
 export const COMMENT_ACTION = "max-lg:h-10";
+
+/**
+ * Người liên quan tới comment trong panel: thành viên org (gợi ý `@`, danh sách "Giao cho") và user đang đăng nhập. Panel
+ * bọc một lần, thẻ / ô trả lời bên trong đọc lại — khỏi truyền qua từng tầng.
+ */
+export interface CommentPeople {
+  members: OrgMember[];
+  meId: string | null;
+}
+
+export const CommentPeopleContext = createContext<CommentPeople>({ members: [], meId: null });
+
+const memberName = (m: OrgMember): string => m.name || m.email;
+
+/**
+ * Gợi ý `@`: thành viên org. Comment trên bản nháp (`draftOnly`) chỉ gợi ý Lead/Analyst: Viewer không đọc được comment
+ * bản nháp, BE cũng từ chối tag họ.
+ */
+export const useMentionCandidates = (draftOnly: boolean): MentionCandidate[] => {
+  const { members } = useContext(CommentPeopleContext);
+  return useMemo(
+    () => members.filter((m) => !draftOnly || m.role !== "viewer").map((m) => ({ _id: m.userId, name: memberName(m), email: m.email })),
+    [members, draftOnly]
+  );
+};
+
+/**
+ * Ai kết luận được comment: có quyền xử lý (Lead/Analyst) và comment chưa giao, hoặc giao cho chính mình, hoặc mình là
+ * Lead. Người khác không thấy nút (BE vẫn chặn 403).
+ */
+export const useCanHandleComment = (comment: SrsComment, canResolve: boolean, isLead: boolean): boolean => {
+  const { meId } = useContext(CommentPeopleContext);
+  if (!canResolve) return false;
+  return !comment.assignee || isLead || (!!meId && comment.assignee._id === meId);
+};
 
 export const formatCommentTime = (iso: string, locale: Locale): string =>
   new Date(iso).toLocaleString(locale === "en" ? "en-US" : "vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -238,13 +277,109 @@ export function CommentCardShell({
   );
 }
 
-/** Nội dung comment: chữ thân bài, giữ xuống dòng của người viết. */
-export function CommentText({ text }: { text: string }) {
-  return <p className="text-body text-on-surface leading-relaxed whitespace-pre-wrap break-words">{text}</p>;
+const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Tách text thành đoạn thường và đoạn "@Tên" của người được tag (tên dài khớp trước: "@Lan Anh" trước "@Lan"). */
+const splitMentions = (text: string, people: readonly CommentPerson[]): { text: string; mention: boolean }[] => {
+  const names = [...new Set(people.map((p) => p.name || p.email).filter((n): n is string => !!n))].sort((a, b) => b.length - a.length);
+  if (names.length === 0) return [{ text, mention: false }];
+  const re = new RegExp(`(@(?:${names.map(escapeRegExp).join("|")}))`, "g");
+  // `split` với nhóm bắt: phần tử lẻ là đoạn "@Tên" khớp
+  return text
+    .split(re)
+    .map((part, i) => ({ text: part, mention: i % 2 === 1 }))
+    .filter((part) => part.text !== "");
+};
+
+/** Nội dung comment / trả lời: chữ thân bài, giữ xuống dòng; "@Tên" của người được tag tô sáng. */
+export function CommentText({ text, mentions = [], className }: { text: string; mentions?: readonly CommentPerson[]; className?: string }) {
+  return (
+    <p className={className ?? "text-body text-on-surface leading-relaxed whitespace-pre-wrap break-words"}>
+      {splitMentions(text, mentions).map((part, i) =>
+        part.mention ? (
+          <span key={i} className="font-semibold text-primary">
+            {part.text}
+          </span>
+        ) : (
+          part.text
+        )
+      )}
+    </p>
+  );
+}
+
+/**
+ * Người được giao: Lead đổi được ngay trên thẻ (comment còn mở), người khác chỉ đọc "Giao cho: <tên>". Chưa giao và không
+ * phải Lead ⇒ không vẽ gì.
+ */
+export function CommentAssignee({ comment, canAssign, onAssign }: { comment: SrsComment; canAssign: boolean; onAssign?: (assigneeId: string | null) => Promise<void> }) {
+  const t = useTranslations("workspace.comments.assign");
+  const [error, setError] = useState<string | null>(null);
+  const assignee = comment.assignee ?? null;
+  if (canAssign && onAssign && comment.status === "open") {
+    return (
+      <div className="flex flex-col gap-1">
+        <AssigneeSelect
+          value={assignee?._id ?? null}
+          current={assignee}
+          onChange={(value) => {
+            setError(null);
+            onAssign(value).catch((err: unknown) => setError(err instanceof Error && err.message ? err.message : t("failed")));
+          }}
+        />
+        {error && <CommentError>{error}</CommentError>}
+      </div>
+    );
+  }
+  if (!assignee) return null;
+  return (
+    <p className="flex items-center gap-1.5 text-caption text-on-surface-variant">
+      <span>{t("label")}:</span>
+      <Avatar name={assignee.name} email={assignee.email} className="w-5! h-5! text-[10px]!" />
+      <span className="font-semibold text-on-surface">{assignee.name || assignee.email || t("formerMember")}</span>
+    </p>
+  );
+}
+
+/** "Giao cho: <tên> ▾" (chỉ Lead thấy): "Chưa giao" + Lead/Analyst của org — người kết luận được comment. */
+export function AssigneeSelect({ value, current = null, onChange }: { value: string | null; current?: CommentPerson | null; onChange: (assigneeId: string | null) => void }) {
+  const t = useTranslations("workspace.comments.assign");
+  const { members } = useContext(CommentPeopleContext);
+  const options = [
+    { value: "", label: t("none") },
+    ...members.filter((m) => m.role === "lead" || m.role === "analyst").map((m) => ({ value: m.userId, label: memberName(m) })),
+  ];
+  // Người đang được giao đã rời org: vẫn hiện tên hiện tại thay vì "Chưa giao"
+  if (value && !options.some((o) => o.value === value)) options.push({ value, label: current?.name || current?.email || t("formerMember") });
+  return <FilterSelect label={t("label")} align="start" portal value={value ?? ""} options={options} onChange={(v) => onChange(v || null)} className="self-start" />;
+}
+
+/** Ô soạn có gợi ý `@`: giữ text + người được tag; `reset` xoá cả hai sau khi gửi. */
+export function useMentionDraft() {
+  const [text, setText] = useState("");
+  const [mentions, setMentions] = useState<Mention[]>([]);
+  return {
+    text,
+    setText,
+    mentions,
+    setMentions,
+    /** Bản gửi BE: chỉ id người còn "@Tên" trong text. */
+    draft: (): CommentDraft => ({ text: text.trim(), mention_ids: mentions.filter((m) => hasMention(text, m.name)).map((m) => m._id) }),
+    reset: () => {
+      setText("");
+      setMentions([]);
+    },
+  };
 }
 
 /** Chuỗi trả lời: vạch "n trả lời" tách khỏi comment gốc, mỗi trả lời có avatar nhỏ + tên + giờ, chữ thẳng cột với tên. */
-export function CommentReplies({ replies, fallbackName }: { replies: { author: CommentPerson | null; author_role: string; at: string; text: string }[]; fallbackName: string }) {
+export function CommentReplies({
+  replies,
+  fallbackName,
+}: {
+  replies: { author: CommentPerson | null; author_role: string; at: string; text: string; mentions?: CommentPerson[] }[];
+  fallbackName: string;
+}) {
   const t = useTranslations("workspace.comments.thread");
   if (replies.length === 0) return null;
   return (
@@ -257,7 +392,7 @@ export function CommentReplies({ replies, fallbackName }: { replies: { author: C
         {replies.map((r, i) => (
           <li key={i} className="flex flex-col gap-0.5">
             <CommentAuthor person={r.author} role={r.author_role} at={r.at} fallbackName={fallbackName} small />
-            <p className="pl-8 text-body text-on-surface-dark leading-relaxed whitespace-pre-wrap break-words">{r.text}</p>
+            <CommentText text={r.text} mentions={r.mentions} className="pl-8 text-body text-on-surface-dark leading-relaxed whitespace-pre-wrap break-words" />
           </li>
         ))}
       </ul>
@@ -276,15 +411,16 @@ export const validateCommentText = (text: string): "emptyText" | "tooLong" | nul
  * Ô trả lời luôn nằm cuối chuỗi trao đổi (kiểu ClickUp / Google Docs): thu gọn một dòng, bấm vào thì mở ra kèm Gửi / Huỷ.
  * `Ctrl/⌘ + Enter` để gửi, `Esc` để thu lại khi ô trống.
  */
-export function CommentReplyBox({ onSubmit }: { onSubmit: (text: string) => Promise<void> }) {
+export function CommentReplyBox({ onSubmit, draftComment }: { onSubmit: (draft: CommentDraft) => Promise<void>; draftComment: boolean }) {
   const t = useTranslations("workspace.comments.thread");
-  const [text, setText] = useState("");
+  const candidates = useMentionCandidates(draftComment);
+  const { text, setText, mentions, setMentions, draft, reset } = useMentionDraft();
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const collapse = () => {
-    setText("");
+    reset();
     setError(null);
     setExpanded(false);
   };
@@ -294,7 +430,7 @@ export function CommentReplyBox({ onSubmit }: { onSubmit: (text: string) => Prom
     setBusy(true);
     setError(null);
     try {
-      await onSubmit(text.trim());
+      await onSubmit(draft());
       collapse();
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : t("sendFailed"));
@@ -311,9 +447,12 @@ export function CommentReplyBox({ onSubmit }: { onSubmit: (text: string) => Prom
       }}
       className="flex flex-col gap-2"
     >
-      <textarea
+      <CommentMentionInput
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={setText}
+        mentions={mentions}
+        onMentionsChange={setMentions}
+        candidates={candidates}
         onFocus={() => setExpanded(true)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
@@ -436,16 +575,35 @@ export function CommentKeepForm({ id, busy, onCancel, onSave }: { id: string; bu
   );
 }
 
-/** Kết luận của comment đã xử lý (đã sửa / giữ nguyên + lý do) — ai mở lại cũng đọc được vì sao comment đóng. */
-export function CommentResolutionNote({ comment }: { comment: SrsComment }) {
+/**
+ * Kết luận của comment đã xử lý (đã sửa / giữ nguyên + lý do) — ai mở lại cũng đọc được vì sao comment đóng.
+ * "Đã sửa" gắn lượt thay đổi: hiện ai sửa, lúc nào và "Xem thay đổi" mở đúng lượt đó. Comment "Đã sửa" cũ (chưa có liên
+ * kết) chỉ hiện câu chung, không có link.
+ */
+export function CommentResolutionNote({ comment, projectId }: { comment: SrsComment; projectId?: string }) {
   const t = useTranslations("workspace.comments");
-  if (!comment.resolution) return null;
-  const fixed = comment.resolution.kind === "fixed";
+  const locale = useLocale() as Locale;
+  const resolution = comment.resolution;
+  if (!resolution) return null;
+  const fixed = resolution.kind === "fixed";
+  const by = resolution.changed_by?.name || resolution.changed_by?.email || null;
+  const text = !fixed
+    ? t("resolvedKept", { reason: resolution.reason ?? "" })
+    : by && resolution.changed_at
+      ? t("resolvedFixedBy", { name: by, time: formatCommentTime(resolution.changed_at, locale) })
+      : t("resolvedFixed");
   return (
-    <p className="flex items-start gap-1.5 text-caption text-on-surface-variant bg-surface-container-low rounded-inner px-2.5 py-1.5">
-      <Icon name={fixed ? "check-circle" : "info"} size={13} className="shrink-0 mt-px" />
-      <span>{fixed ? t("resolvedFixed") : t("resolvedKept", { reason: comment.resolution.reason ?? "" })}</span>
-    </p>
+    <div className="flex flex-col gap-1.5 text-caption text-on-surface-variant bg-surface-container-low rounded-inner px-2.5 py-1.5">
+      <p className="flex items-start gap-1.5">
+        <Icon name={fixed ? "check-circle" : "info"} size={13} className="shrink-0 mt-px" />
+        <span>{text}</span>
+      </p>
+      {fixed && resolution.txn && projectId && (
+        <div className="pl-[19px]">
+          <CommentFixChanges projectId={projectId} txn={resolution.txn} />
+        </div>
+      )}
+    </div>
   );
 }
 

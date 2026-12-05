@@ -84,6 +84,15 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
     expect(screen.getByTitle("PM Lan")).toBeInTheDocument();
   });
 
+  it("CR có nguồn là comment ⇒ dòng \"Nguồn: CM-xxx của <tên>\" mở comment ở trang đọc; CR khác không có", async () => {
+    const [first, second] = pkg().change_requests;
+    serve(pkg({ change_requests: [{ ...first, source_comment: { comment_id: "CM-012", author: { _id: "u9", name: "Minh", email: null }, excerpt: "Thiếu luồng huỷ" } }, second] }));
+    renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} />);
+    const link = await screen.findByRole("link", { name: "Nguồn: CM-012 của Minh: “Thiếu luồng huỷ”" });
+    expect(link).toHaveAttribute("href", `/projects/${P}/view?comment=CM-012`);
+    expect(screen.getAllByText(/^Nguồn: CM-/)).toHaveLength(1);
+  });
+
   it("FLF-466: nhóm Thay đổi hệ thống dưới danh sách CR; gói chỉ có thay đổi hệ thống vẫn gửi được", async () => {
     serve(
       pkg({

@@ -10,10 +10,13 @@ import IconButton from "@/components/ui/IconButton";
 import Tabs from "@/components/ui/Tabs";
 import { crPrefillHref, titleFromInstruction } from "./mode1/prefill";
 import {
+  AssigneeSelect,
   COMMENT_ACTION,
   COMMENT_CARD,
   COMMENT_TEXTAREA,
+  CommentAssignee,
   CommentCardShell,
+  CommentPeopleContext,
   CommentCounter,
   CommentError,
   CommentKeepForm,
@@ -24,11 +27,17 @@ import {
   CommentResolveMenu,
   CommentStatusBadge,
   CommentText,
+  useCanHandleComment,
+  useMentionCandidates,
+  useMentionDraft,
   useResolveNote,
   validateCommentText,
   PANEL_STICKY,
 } from "./comment-parts";
-import { COMMENT_TEXT_MAX, type CommentPerson, type CommentResolutionInput, type SrsComment } from "@/types/comment";
+import { CommentFixPicker } from "./comment-trace";
+import CommentMentionInput from "./comment-mention-input";
+import { useOrgMembers } from "../hooks/useOrgMembers";
+import { COMMENT_TEXT_MAX, type CommentDraft, type CommentPerson, type CommentResolutionInput, type SrsComment } from "@/types/comment";
 import type { OrgRole } from "@/types/organization";
 
 /** Chỗ đang soạn comment mới — section, hoặc một block trong section. */
@@ -47,6 +56,8 @@ interface CommentPanelProps {
   canCreateCr: boolean;
   /** Lý do không viết comment được ở bản đang đọc (vd Viewer trên bản nháp); `null` = được. */
   commentBlockedReason: string | null;
+  /** Bản đang đọc là bản nháp (comment mới gắn bản nháp). */
+  commentOnDraft: boolean;
   versionLabel: string;
   /** Chỗ ghim còn tồn tại trong bản đang đọc không. */
   anchorExists: (comment: SrsComment) => boolean;
@@ -58,8 +69,10 @@ interface CommentPanelProps {
   onTabChange: (tab: CommentTab) => void;
   onClearFocus: () => void;
   onCancelTarget: () => void;
-  onPost: (text: string) => Promise<void>;
-  onReply: (commentId: string, text: string) => Promise<void>;
+  onPost: (draft: CommentDraft) => Promise<void>;
+  onReply: (commentId: string, draft: CommentDraft) => Promise<void>;
+  /** Lead giao / đổi người xử lý; không truyền ⇒ chỉ hiện người được giao. */
+  onAssign?: (commentId: string, assigneeId: string | null) => Promise<void>;
   onResolve: (commentId: string, resolution: CommentResolutionInput) => Promise<void>;
   /** Cuộn tài liệu tới chỗ ghim của comment (chỉ gọi khi chỗ ghim còn trong bản đang đọc). */
   onLocate?: (comment: SrsComment) => void;
@@ -80,18 +93,27 @@ const personName = (p: CommentPerson | null, formerMember: string): string => p?
 function Composer({
   placeholder,
   submitLabel,
+  canAssign,
+  onDraft,
   onSubmit,
   onCancel,
   autoFocus = false,
 }: {
   placeholder: string;
   submitLabel: string;
-  onSubmit: (text: string) => Promise<void>;
+  /** Lead giao người xử lý ngay lúc tạo. */
+  canAssign: boolean;
+  /** Đang viết trên bản nháp ⇒ chỉ gợi ý tag Lead/Analyst. */
+  onDraft: boolean;
+  onSubmit: (draft: CommentDraft) => Promise<void>;
   onCancel?: () => void;
   autoFocus?: boolean;
 }) {
   const t = useTranslations("workspace.comments.thread");
-  const [text, setText] = useState("");
+  const tMention = useTranslations("workspace.comments.mention");
+  const candidates = useMentionCandidates(onDraft);
+  const { text, setText, mentions, setMentions, draft, reset } = useMentionDraft();
+  const [assigneeId, setAssigneeId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -102,8 +124,9 @@ function Composer({
     setBusy(true);
     setError(null);
     try {
-      await onSubmit(text.trim());
-      setText("");
+      await onSubmit({ ...draft(), ...(assigneeId ? { assignee_id: assigneeId } : {}) });
+      reset();
+      setAssigneeId(null);
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : t("sendFailed"));
     } finally {
@@ -113,9 +136,12 @@ function Composer({
 
   return (
     <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-2">
-      <textarea
+      <CommentMentionInput
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={setText}
+        mentions={mentions}
+        onMentionsChange={setMentions}
+        candidates={candidates}
         rows={3}
         maxLength={COMMENT_TEXT_MAX + 100}
         placeholder={placeholder}
@@ -124,6 +150,8 @@ function Composer({
         autoFocus={autoFocus}
         className={COMMENT_TEXTAREA}
       />
+      <p className="text-caption text-on-surface-muted -mt-1">{tMention("hint")}</p>
+      {canAssign && <AssigneeSelect value={assigneeId} onChange={setAssigneeId} />}
       <div className="flex items-center justify-between gap-2">
         <CommentCounter length={text.trim().length} />
         <div className="flex gap-2">
@@ -151,6 +179,7 @@ function CommentCard({
   highlighted,
   onReply,
   onResolve,
+  onAssign,
   onLocate,
 }: {
   projectId: string;
@@ -159,7 +188,8 @@ function CommentCard({
   canCreateCr: boolean;
   anchorMissing: boolean;
   highlighted: boolean;
-  onReply: (commentId: string, text: string) => Promise<void>;
+  onReply: (commentId: string, draft: CommentDraft) => Promise<void>;
+  onAssign?: (commentId: string, assigneeId: string | null) => Promise<void>;
   onResolve: (commentId: string, resolution: CommentResolutionInput) => Promise<void>;
   onLocate?: (comment: SrsComment) => void;
 }) {
@@ -168,10 +198,14 @@ function CommentCard({
   const formerMember = t("formerMember");
   const resolveNote = useResolveNote(comment);
   const [keeping, setKeeping] = useState(false);
+  /** "Đã sửa" tay: đang chọn lượt thay đổi đã sửa theo comment. */
+  const [fixing, setFixing] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const handler = role === "lead" || role === "analyst";
   const open = comment.status === "open";
+  // Đã giao cho người khác (mình không phải Lead) ⇒ không thấy nút kết luận / tạo CR
+  const canHandle = useCanHandleComment(comment, handler, role === "lead");
 
   const crHref = crPrefillHref(projectId, {
     title: titleFromInstruction(`${comment.comment_id}: ${comment.anchor.label}`),
@@ -186,7 +220,10 @@ function CommentCard({
     setResolveError(null);
     setResolving(true);
     onResolve(comment.comment_id, resolution)
-      .then(() => setKeeping(false))
+      .then(() => {
+        setKeeping(false);
+        setFixing(false);
+      })
       .catch((err: unknown) => setResolveError(err instanceof Error && err.message ? err.message : t("resolveFailed")))
       .finally(() => setResolving(false));
   };
@@ -205,9 +242,20 @@ function CommentCard({
       author={{ person: comment.author, role: comment.author_role, at: comment.created_at, fallbackName: formerMember }}
       badge={<CommentStatusBadge comment={comment} />}
       headerActions={
-        open && handler ? (
+        open && canHandle ? (
           <>
-            <CommentResolveMenu note={resolveNote} busy={resolving} onFixed={() => resolve({ kind: "fixed" })} onKeep={() => setKeeping(true)} />
+            <CommentResolveMenu
+              note={resolveNote}
+              busy={resolving}
+              onFixed={() => {
+                setKeeping(false);
+                setFixing(true);
+              }}
+              onKeep={() => {
+                setFixing(false);
+                setKeeping(true);
+              }}
+            />
             <CommentMoreMenu items={canCreateCr ? [{ label: t("createCr"), icon: "arrow-right", onSelect: () => router.push(crHref) }] : []} />
           </>
         ) : null
@@ -215,14 +263,29 @@ function CommentCard({
       onLocate={onLocate ? () => onLocate(comment) : undefined}
       locateLabel={t("locate")}
     >
-      <CommentText text={comment.text} />
-      <CommentResolutionNote comment={comment} />
+      <CommentAssignee comment={comment} canAssign={role === "lead"} onAssign={onAssign ? (id) => onAssign(comment.comment_id, id) : undefined} />
+      <CommentText text={comment.text} mentions={comment.mentions} />
+      {/* Viewer không đọc được lịch sử thay đổi ⇒ không có "Xem thay đổi" */}
+      <CommentResolutionNote comment={comment} projectId={handler ? projectId : undefined} />
       <CommentReplies replies={comment.replies} fallbackName={formerMember} />
+      {fixing && (
+        <CommentFixPicker
+          projectId={projectId}
+          commentId={comment.comment_id}
+          busy={resolving}
+          onCancel={() => setFixing(false)}
+          onPick={(txn) => resolve({ kind: "fixed", txn })}
+          onKeep={() => {
+            setFixing(false);
+            setKeeping(true);
+          }}
+        />
+      )}
       {keeping && (
         <CommentKeepForm id={comment.comment_id} busy={resolving} onCancel={() => setKeeping(false)} onSave={(reason) => resolve({ kind: "kept", reason })} />
       )}
       {resolveError && <CommentError>{resolveError}</CommentError>}
-      <CommentReplyBox onSubmit={(text) => onReply(comment.comment_id, text)} />
+      <CommentReplyBox draftComment={comment.version.baseline_id === null} onSubmit={(draft) => onReply(comment.comment_id, draft)} />
     </CommentCardShell>
   );
 }
@@ -240,6 +303,7 @@ export default function CommentPanel({
   role,
   canCreateCr,
   commentBlockedReason,
+  commentOnDraft,
   versionLabel,
   anchorExists,
   target,
@@ -252,11 +316,13 @@ export default function CommentPanel({
   onPost,
   onReply,
   onResolve,
+  onAssign,
   onLocate,
   onClose,
   loadError,
 }: CommentPanelProps) {
   const t = useTranslations("workspace.comments.thread");
+  const people = useOrgMembers();
   const counts: Record<CommentTab, number> = { open: 0, closed: 0 };
   for (const c of comments) counts[commentTab(c)] += 1;
   const visible = comments.filter(
@@ -266,6 +332,7 @@ export default function CommentPanel({
   );
 
   return (
+    <CommentPeopleContext.Provider value={people}>
     <aside aria-label={t("title")} className="h-full overflow-y-auto ff-scroll bg-surface-container">
       <div className={`${PANEL_STICKY} px-4 pt-3.5 pb-2 flex flex-col gap-3`}>
         <div className="flex items-center justify-between gap-2 min-h-8">
@@ -302,7 +369,7 @@ export default function CommentPanel({
               <Icon name="comment-add" size={13} className="shrink-0 mt-px" />
               <span className="min-w-0 break-words">{t("pinTarget", { label: target.label, version: versionLabel })}</span>
             </p>
-            <Composer placeholder={t("writePlaceholder")} submitLabel={t("post")} autoFocus onSubmit={onPost} onCancel={onCancelTarget} />
+            <Composer placeholder={t("writePlaceholder")} submitLabel={t("post")} canAssign={role === "lead"} onDraft={commentOnDraft} autoFocus onSubmit={onPost} onCancel={onCancelTarget} />
           </section>
         ) : commentBlockedReason ? (
           <div className="flex items-start gap-2 bg-info-soft text-info rounded-control px-3 py-2.5">
@@ -337,6 +404,7 @@ export default function CommentPanel({
                 highlighted={c.comment_id === highlightId}
                 onReply={onReply}
                 onResolve={onResolve}
+                onAssign={onAssign}
                 onLocate={onLocate}
               />
             ))}
@@ -344,5 +412,6 @@ export default function CommentPanel({
         )}
       </div>
     </aside>
+    </CommentPeopleContext.Provider>
   );
 }

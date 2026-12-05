@@ -64,7 +64,8 @@ describe("DiffPreviewModal", () => {
     expect(confirm).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Người yêu cầu"), { target: { value: "Chị Lan" } });
     expect(confirm).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "meeting_minutes" } });
+    fireEvent.click(screen.getByRole("combobox", { name: "Nguồn" }));
+    fireEvent.mouseDown(screen.getByRole("option", { name: "Biên bản họp" }));
     fireEvent.change(screen.getByLabelText("Tham chiếu nguồn (tuỳ chọn)"), { target: { value: "Biên bản 15/10" } });
     expect(confirm).toBeEnabled();
 
