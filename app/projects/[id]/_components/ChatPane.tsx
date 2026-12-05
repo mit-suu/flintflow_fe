@@ -269,8 +269,9 @@ export default function ChatPane({
   }, [messages, streamingMessage, children, footerHeight, sentByUser, messageCount]);
 
   const dividers = useMemo(() => stepDividers(messages), [messages]);
-  // P05: tin hỏi đã có câu trả lời ngay sau ⇒ thu gọn trong lịch sử
+  // P05 + FLF-529: tin hỏi đã có câu trả lời ngay sau ⇒ hiện từng cặp hỏi-đáp trong tin AI; tin trả lời đã ghép xong thì ẩn
   const answered = useMemo(() => answeredQuestionMessages(messages), [messages]);
+  const pairedAnswers = useMemo(() => new Set([...answered.values()].filter((a) => a.view !== null).map((a) => a.answerIndex)), [answered]);
   // Chỉ bản xem trước mới nhất còn chờ xác nhận — bản cũ hơn đã bị lệnh sau thay, nhãn "Chờ bạn xác nhận" ở đó là sai
   const latestPreviewIdx = useMemo(() => messages.findLastIndex((m) => writeBadgeOf(m)?.key === "pending"), [messages]);
   const last = messages[messages.length - 1];
@@ -383,14 +384,16 @@ export default function ChatPane({
                     <span className="h-px flex-1 bg-outline-variant" />
                   </div>
                 )}
-                <ChatBubble
-                  message={msg}
-                  messageIndex={idx}
-                  onRequestRollback={onRequestRollback}
-                  disabled={sending}
-                  answered={answered.get(idx)}
-                  superseded={idx < latestPreviewIdx}
-                />
+                {!pairedAnswers.has(idx) && (
+                  <ChatBubble
+                    message={msg}
+                    messageIndex={idx}
+                    onRequestRollback={onRequestRollback}
+                    disabled={sending}
+                    answered={answered.has(idx) ? answered.get(idx)!.view : undefined}
+                    superseded={idx < latestPreviewIdx}
+                  />
+                )}
               </div>
             ))}
 

@@ -3874,6 +3874,11 @@
     "noticeTray": {
       "show": "Other notices waiting",
       "hide": "Hide other notices"
+    },
+    "answeredQuestions": {
+      "aria": "Answered questions",
+      "skipped": "Skipped",
+      "kept": "Keep as it is"
     }
   },
   "aiFollow": {
