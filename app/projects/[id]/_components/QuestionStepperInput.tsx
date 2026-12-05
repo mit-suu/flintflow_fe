@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { DiscoveryQuestion } from "@/types/chat";
 import Icon from "@/components/ui/Icon";
@@ -27,6 +27,8 @@ interface QuestionStepperInputProps {
   /** Không truyền ⇒ ẩn nút đóng (vd. step đang chờ trả lời, không bỏ ngang được). */
   onDismiss?: () => void;
   sending?: boolean;
+  /** FLF-529: nội dung thêm ở cuối thẻ, trên hàng nút (CR: link thêm tài liệu + dòng "Đã thêm"). */
+  footer?: ReactNode;
 }
 
 const EMPTY: CardAnswer = { selected: [], custom: "" };
@@ -57,7 +59,7 @@ export const formatAnswers = (answers: (string | string[] | null)[]): string => 
  * Thẻ hỏi kiểu AskUserQuestion: hàng tab theo `header`, lựa chọn đánh số kèm mô tả, dòng "Khác…" luôn có,
  * `preview` monospace cạnh danh sách, tab "Xem lại" trước khi gửi. Câu chọn 1: chọn xong tự sang câu kế.
  */
-export default function QuestionStepperInput({ questions, onSubmit, onChange, allowEmpty = false, onDismiss, sending = false }: QuestionStepperInputProps) {
+export default function QuestionStepperInput({ questions, onSubmit, onChange, allowEmpty = false, onDismiss, sending = false, footer }: QuestionStepperInputProps) {
   const t = useTranslations("workspace.questionStepper");
   // Bộ câu hỏi mới được mount lại qua `key`, nên state tự reset — không cần effect.
   const [tab, setTab] = useState(0);
@@ -312,6 +314,8 @@ export default function QuestionStepperInput({ questions, onSubmit, onChange, al
             </>
           )
         )}
+
+        {footer && !collapsed && <div className="px-2 pt-1">{footer}</div>}
 
         {/* Hành động */}
         <div hidden={collapsed} className={`${collapsed ? "hidden" : "flex"} items-center justify-end gap-2 px-1 pt-0.5 pb-0.5`}>

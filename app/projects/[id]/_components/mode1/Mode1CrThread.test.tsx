@@ -8,7 +8,7 @@ import { MODE1_PROJECT_ID, MODE1_USER_ID, resetMode1MockState } from "@/mocks/mo
 import * as mode1State from "@/mocks/mode1/state";
 import { importToGapReview } from "@/mocks/mode1/flows";
 import { useCrChat } from "../../hooks/mode1/useCrChat";
-import Mode1CrThread from "./Mode1CrThread";
+import Mode1CrThread, { CrAskPanel } from "./Mode1CrThread";
 import { CrDocumentViewContext } from "./cr-document-view-context";
 
 /** Mode 1 v3 phase 8 — change request chạy trong khung chat: mở CR, làm rõ, phần liên quan, đề xuất, gửi Lead. */
@@ -37,6 +37,8 @@ function Harness({ myUserId = MODE1_USER_ID }: { myUserId?: string | null }) {
   return (
     <>
       <Mode1CrThread projectId={P} chat={chat} me="Lan" myUserId={myUserId} />
+      {/* Như trang: thẻ hỏi làm rõ của CR nằm ở chỗ thẻ hỏi trên ô chat */}
+      <CrAskPanel chat={chat} />
       <input aria-label="Ô chat" placeholder={chat.inputHint} value={text} onChange={(e) => setText(e.target.value)} />
       <button
         type="button"
@@ -67,6 +69,12 @@ const say = async (text: string) => {
 };
 const click = async (name: string | RegExp) => fireEvent.click(await screen.findByRole("button", { name }));
 const cr = () => S().crs.get("CR-001")!.change_request;
+/** Trả lời 2 câu làm rõ của mock trên thẻ hỏi dùng chung: chọn từng câu rồi gửi ở màn Xem lại. */
+const answerClarify = async () => {
+  fireEvent.click(await screen.findByRole("radio", { name: /Có, áp cho mọi thiết bị/ }));
+  fireEvent.click(await screen.findByRole("radio", { name: /Không cần thông báo/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Gửi câu trả lời" }));
+};
 
 describe("Mode1CrThread - CR trong khung chat", () => {
   it("lệnh sửa ⇒ chọn người yêu cầu ⇒ AI hỏi (chip gợi ý) ⇒ phần liên quan ⇒ đồng ý đề xuất ⇒ tự kiểm ⇒ gửi Lead", async () => {
@@ -78,13 +86,13 @@ describe("Mode1CrThread - CR trong khung chat", () => {
     await click("Lan · yêu cầu miệng");
 
     // 3.1 xong ⇒ CR mở, 3.2 tự chạy ⇒ AI hỏi kèm gợi ý
-    const q = await screen.findByRole("region", { name: "Trả lời câu hỏi làm rõ" });
+    // Thẻ hỏi dùng chung của chat thường (FLF-529): chọn 1 tự sang câu kế, cuối cùng là màn Xem lại
+    await screen.findByRole("radio", { name: /Có, áp cho mọi thiết bị/ });
     expect(cr()).toMatchObject({ source: { kind: "verbal" }, requester: "Lan", description: "Đăng xuất mọi thiết bị - yêu cầu còn mơ hồ", status: "awaiting_answers" });
     expect(screen.getByPlaceholderText("Trả lời câu hỏi của AI…")).toBeInTheDocument();
-    fireEvent.click(within(q).getByRole("radio", { name: "Có, áp cho mọi thiết bị" }));
-    fireEvent.click(within(q).getByRole("button", { name: "Tiếp" }));
-    fireEvent.click(within(q).getByRole("radio", { name: "Không cần thông báo" }));
-    fireEvent.click(within(q).getByRole("button", { name: "Gửi trả lời" }));
+    await answerClarify();
+    // Câu vừa trả lời hiện ngay thành cặp hỏi-đáp
+    expect(await screen.findByText("Có, áp cho mọi thiết bị")).toBeInTheDocument();
 
     // 3.4 tự chạy ⇒ danh sách phần liên quan; P08 (CR #6): vừa trả lời câu làm rõ ⇒ 3.6 chạy tiếp luôn, không bấm "Tiếp tục"
     const proposals = await screen.findByLabelText("Đề xuất sửa");
@@ -107,11 +115,7 @@ describe("Mode1CrThread - CR trong khung chat", () => {
     renderWithIntl(<Harness />);
     await say("Đăng xuất mọi thiết bị - yêu cầu còn mơ hồ");
     await click("Lan · yêu cầu miệng");
-    const q = await screen.findByRole("region", { name: "Trả lời câu hỏi làm rõ" });
-    fireEvent.click(within(q).getByRole("radio", { name: "Có, áp cho mọi thiết bị" }));
-    fireEvent.click(within(q).getByRole("button", { name: "Tiếp" }));
-    fireEvent.click(within(q).getByRole("radio", { name: "Không cần thông báo" }));
-    fireEvent.click(within(q).getByRole("button", { name: "Gửi trả lời" }));
+    await answerClarify();
     fireEvent.click(within(await screen.findByLabelText("Đề xuất sửa")).getByRole("button", { name: /^Đồng ý (?!tất cả)/ }));
     await click("Xác nhận & ghi vào bản nháp");
     expect(await screen.findByLabelText("Đã ghi vào bản nháp")).toBeInTheDocument();

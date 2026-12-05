@@ -2,7 +2,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test/intl";
 import type { Cr } from "@/types/change-request";
-import ClarifyPanel from "./ClarifyPanel";
+import ClarifyPanel, { CrAskCard, crAskQuestions } from "./ClarifyPanel";
 
 const round = (n: number, answered: boolean) => ({ round: n, questions: [`Câu ${n}?`], answers: answered ? [`Đáp ${n}`] : [], suggestions: [[]] });
 
@@ -17,87 +17,83 @@ const withKinds = (kind: "contradiction" | "ambiguous") => {
   return { ...base, clarifications: [{ ...base.clarifications[0], kinds: [kind] }] } as Cr;
 };
 
-describe("ClarifyPanel (FLF-519)", () => {
-  it("vòng đã trả lời hiện như chat: câu hỏi + câu trả lời, không nhãn vòng, không 'AI hỏi'; không in vòng x/3", () => {
-    renderWithIntl(<ClarifyPanel cr={cr(4, [])} pendingQuestions={["Câu 4?"]} onAnswer={vi.fn()} />);
+/** Thẻ hỏi của CR dựng đúng như `CrAskPanel`: câu hỏi chuyển qua `crAskQuestions`, thẻ là `QuestionStepperInput`. */
+const askCard = (c: Cr, pending: string[], onAnswer = vi.fn(), attached: { key: string; name: string }[] = [], onRemove?: (k: string) => void) => {
+  const fromFile = attached.length ? `Lấy theo tài liệu vừa đính kèm: ${attached.map((a) => a.name).join(", ")}` : null;
+  return <CrAskCard cardKey="k" questions={crAskQuestions(c, pending, "vi", fromFile)} onAnswer={onAnswer} busy={false} attached={attached} onRemoveAttached={onRemove} />;
+};
+
+describe("ClarifyPanel - câu đã trả lời (FLF-529)", () => {
+  it("vòng đã trả lời hiện từng cặp câu hỏi - đáp án; câu đang hỏi không nằm trong luồng tin", () => {
+    renderWithIntl(<ClarifyPanel cr={cr(3, [])} pendingQuestions={["Câu 3?"]} />);
     expect(screen.getByText("Câu 1?")).toBeInTheDocument();
     expect(screen.getByText("Đáp 1")).toBeInTheDocument();
+    expect(screen.getByText("Đáp 2")).toBeInTheDocument();
+    expect(screen.queryByText("Câu 3?")).not.toBeInTheDocument();
     expect(screen.queryByText(/Vòng \d/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/AI hỏi/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/\d\/3/)).not.toBeInTheDocument();
-    expect(screen.getByText("AI cần bạn chọn")).toBeInTheDocument();
-    expect(screen.getByText(/Câu 1\/1/)).toBeInTheDocument();
   });
 
   it("câu trả lời bỏ trống: câu mơ hồ ⇒ 'Bỏ qua', câu mâu thuẫn ⇒ 'Giữ như cũ'", () => {
     const answeredBlank = (kind: "contradiction" | "ambiguous") =>
       ({ cr_id: "CR-001", clarifications: [{ round: 1, questions: ["Q?"], answers: [""], suggestions: [[]], kinds: [kind] }] }) as unknown as Cr;
-    const { unmount } = renderWithIntl(<ClarifyPanel cr={answeredBlank("ambiguous")} pendingQuestions={[]} onAnswer={vi.fn()} />);
+    const { unmount } = renderWithIntl(<ClarifyPanel cr={answeredBlank("ambiguous")} pendingQuestions={[]} />);
     expect(screen.getByText("Bỏ qua")).toBeInTheDocument();
     unmount();
-    renderWithIntl(<ClarifyPanel cr={answeredBlank("contradiction")} pendingQuestions={[]} onAnswer={vi.fn()} />);
+    renderWithIntl(<ClarifyPanel cr={answeredBlank("contradiction")} pendingQuestions={[]} />);
     expect(screen.getByText("Giữ như cũ")).toBeInTheDocument();
   });
 
-  it("đáp án là hàng chọn; 'Khác...' mở ô gõ; câu cuối gửi đúng chữ đã chọn / gõ", () => {
+  it("đang gửi câu trả lời ⇒ câu đang hỏi + đáp án vừa gửi hiện ngay thành cặp", () => {
+    renderWithIntl(<ClarifyPanel cr={cr(1, ["A"])} pendingQuestions={["Câu 1?"]} sending={["A"]} />);
+    expect(screen.getByText("Câu 1?")).toBeInTheDocument();
+    expect(screen.getByText("A")).toBeInTheDocument();
+  });
+
+  it("chưa có vòng nào trả lời và không đang gửi ⇒ không vẽ gì", () => {
+    const { container } = renderWithIntl(<ClarifyPanel cr={cr(1, [])} pendingQuestions={["Câu 1?"]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("crAskQuestions", () => {
+  it("lựa chọn giữ nguyên văn, câu mâu thuẫn là bắt buộc, có tài liệu ⇒ thêm đáp án lấy theo tài liệu", () => {
+    const qs = crAskQuestions(withKinds("contradiction"), ["NFR-27 (Job / Job định kỳ) cần đo gì?"], "vi", "Lấy theo tài liệu: a.docx");
+    expect(qs[0].options.map((o) => o.label)).toEqual(["Giữ như cũ", "Lấy theo tài liệu: a.docx"]);
+    expect(qs[0].required).toBe(true);
+    expect(qs[0].header).toBe("NFR-27");
+    expect(crAskQuestions(withKinds("ambiguous"), ["Màn nào?"], "vi", null)[0]).toMatchObject({ required: false, options: [{ label: "Giữ như cũ" }] });
+  });
+});
+
+describe("CrAskCard - thẻ hỏi dùng chung của chat thường", () => {
+  it("nhiều câu: chọn lựa chọn / gõ Khác… rồi gửi đúng chữ", () => {
     const onAnswer = vi.fn();
-    const two = { cr_id: "CR-001", clarifications: [{ round: 1, questions: ["A?", "B?"], answers: [], suggestions: [["Một", "Hai"], []] }] } as unknown as Cr;
-    renderWithIntl(<ClarifyPanel cr={two} pendingQuestions={["A?", "B?"]} onAnswer={onAnswer} />);
-    fireEvent.click(screen.getByRole("radio", { name: "Hai" }));
-    expect(screen.getByRole("radio", { name: "Hai" })).toHaveAttribute("aria-checked", "true");
+    const two = { cr_id: "CR-001", clarifications: [{ round: 1, questions: ["A?", "B?"], answers: [], suggestions: [["Một", "Hai"], ["X"]] }] } as unknown as Cr;
+    renderWithIntl(askCard(two, ["A?", "B?"], onAnswer));
+    fireEvent.click(screen.getByRole("radio", { name: /Hai/ }));
+    fireEvent.change(screen.getByLabelText("Câu trả lời khác"), { target: { value: "Tự gõ" } });
     fireEvent.click(screen.getByRole("button", { name: "Tiếp" }));
-    expect(screen.getByText("B?")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: "Khác..." }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Câu trả lời khác" }), { target: { value: "Tự gõ" } });
-    fireEvent.click(screen.getByRole("button", { name: "Gửi trả lời" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gửi câu trả lời" }));
     expect(onAnswer).toHaveBeenCalledWith(["Hai", "Tự gõ"]);
   });
 
-  it("Bỏ qua ⇒ câu đó gửi trống (AI giả định)", () => {
-    const onAnswer = vi.fn();
-    renderWithIntl(<ClarifyPanel cr={withKinds("ambiguous")} pendingQuestions={["Màn nào?"]} onAnswer={onAnswer} />);
-    fireEvent.click(screen.getByRole("button", { name: "Bỏ qua" }));
-    expect(onAnswer).toHaveBeenCalledWith([""]);
-  });
-
-  it("câu mâu thuẫn: không có Bỏ qua, nút gửi khoá khi chưa chọn, mở khi đã chọn", () => {
-    renderWithIntl(<ClarifyPanel cr={withKinds("contradiction")} pendingQuestions={["Áp dụng số nào?"]} onAnswer={vi.fn()} />);
+  it("câu mâu thuẫn: không có Bỏ qua, chưa chọn thì khoá Gửi", () => {
+    renderWithIntl(askCard(withKinds("contradiction"), ["Áp dụng số nào?"]));
     expect(screen.queryByRole("button", { name: "Bỏ qua" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Gửi trả lời" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("radio", { name: "Giữ như cũ" }));
-    expect(screen.getByRole("button", { name: "Gửi trả lời" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Gửi câu trả lời" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: /Giữ như cũ/ }));
+    expect(screen.getByRole("button", { name: "Gửi câu trả lời" })).toBeEnabled();
   });
 
   it("có tài liệu vừa đính kèm ⇒ dòng 'Đã thêm' gỡ được + đáp án 'Lấy theo tài liệu vừa đính kèm: <tên>'", () => {
     const onAnswer = vi.fn();
     const onRemove = vi.fn();
-    renderWithIntl(
-      <ClarifyPanel cr={withKinds("contradiction")} pendingQuestions={["Áp dụng số nào?"]} onAnswer={onAnswer} attached={[{ key: "M1", name: "yeu-cau-v2.docx" }]} onRemoveAttached={onRemove} />
-    );
+    renderWithIntl(askCard(withKinds("contradiction"), ["Áp dụng số nào?"], onAnswer, [{ key: "M1", name: "yeu-cau-v2.docx" }], onRemove));
     expect(screen.getByText("yeu-cau-v2.docx")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /Lấy theo tài liệu vừa đính kèm/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Gửi trả lời" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gửi câu trả lời" }));
     expect(onAnswer).toHaveBeenCalledWith(["Lấy theo tài liệu vừa đính kèm: yeu-cau-v2.docx"]);
     fireEvent.click(screen.getByRole("button", { name: "Gỡ tài liệu yeu-cau-v2.docx" }));
     expect(onRemove).toHaveBeenCalledWith("M1");
-  });
-
-  it("câu mâu thuẫn trước mất đáp án (gỡ tài liệu đang làm đáp án) ⇒ Gửi quay lại câu đó, không gửi trống thành 'giữ như cũ'", () => {
-    const onAnswer = vi.fn();
-    const two = {
-      cr_id: "CR-001",
-      clarifications: [{ round: 1, questions: ["Áp dụng số nào?", "Màn nào?"], answers: [], suggestions: [["3 lần"], ["A"]], kinds: ["contradiction", "ambiguous"] }],
-    } as unknown as Cr;
-    const view = (attached: { key: string; name: string }[]) => (
-      <ClarifyPanel cr={two} pendingQuestions={["Áp dụng số nào?", "Màn nào?"]} onAnswer={onAnswer} attached={attached} onRemoveAttached={vi.fn()} />
-    );
-    const { rerender } = renderWithIntl(view([{ key: "M1", name: "v2.docx" }]));
-    fireEvent.click(screen.getByRole("radio", { name: /Lấy theo tài liệu vừa đính kèm/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Tiếp" }));
-    rerender(view([]));
-    fireEvent.click(screen.getByRole("radio", { name: "A" }));
-    fireEvent.click(screen.getByRole("button", { name: "Gửi trả lời" }));
-    expect(onAnswer).not.toHaveBeenCalled();
-    expect(screen.getByText("Áp dụng số nào?")).toBeInTheDocument();
   });
 });

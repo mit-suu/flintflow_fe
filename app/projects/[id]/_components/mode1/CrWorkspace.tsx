@@ -176,8 +176,6 @@ export default function CrWorkspace({ projectId, crId, onChanged, readOnly = fal
           key={`${c.clarifications.length}:${pending_questions.join("|")}`}
           cr={c}
           pendingQuestions={[]}
-          busy={false}
-          onAnswer={() => undefined}
         />
       )}
 

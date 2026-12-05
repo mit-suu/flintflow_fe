@@ -111,6 +111,8 @@ export interface Cr {
   withdraw_suggested?: boolean;
   /** Phase 8: lệnh sửa gộp thêm từ chat (theo thứ tự). */
   amendments: { text: string; at: IsoDateTime }[];
+  /** FLF-529: câu hỏi giữa chừng + câu AI trả lời (BE lưu theo CR; vắng ở BE cũ ⇒ coi như rỗng). */
+  side_messages?: { question: string; reply: string; at: IsoDateTime }[];
   created_at: IsoDateTime;
   updated_at: IsoDateTime;
 }
