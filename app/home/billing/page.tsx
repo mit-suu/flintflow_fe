@@ -29,6 +29,7 @@ import { userErrorMessage } from "@/lib/api/error-messages";
 import { useActiveOrganizationState } from "@/lib/hooks/use-active-org";
 import BillingShell, { BillingTopSkeleton, LEDGER_META, LEDGER_ROW_CLASS, LEDGER_SKELETON_ROWS, LedgerColumnHeader, LedgerRowSkeleton, LedgerToolbar } from "@/components/page-shells/BillingShell";
 import { usePagedList } from "@/lib/hooks/use-paged-list";
+import { creditReturnQuery, safeNeed, safeReturnTo } from "@/components/credits/safe-return-to";
 
 const signedAmount = (tx: CreditTransaction) => {
   if (tx.type === "purchase" || tx.type === "monthly_reset") return `+${tx.amount}`;
@@ -117,6 +118,14 @@ export default function BillingPage() {
   const [projectChoices, setProjectChoices] = useState<FilterChoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  // Mở từ hộp hết credit của dự án: số credit cần + đường quay lại, chuyển tiếp sang trang thanh toán (không lưu sessionStorage)
+  const [creditReturn, setCreditReturn] = useState<{ need: number | null; returnTo: string | null }>({ need: null, returnTo: null });
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    queueMicrotask(() => setCreditReturn({ need: safeNeed(params.get("need")), returnTo: safeReturnTo(params.get("returnTo")) }));
+  }, []);
+  const returnQuery = creditReturnQuery(creditReturn.need, creditReturn.returnTo);
+  const checkoutHref = (intentId: string) => `/home/billing/checkout?intentId=${encodeURIComponent(intentId)}${returnQuery ? `&${returnQuery}` : ""}`;
   // Ví là của tổ chức và chỉ Lead được nạp / đổi gói (UC-59, UC-62). Biết chắc không phải Lead thì ẩn nút mua —
   // trước đây Analyst bấm "Mua ngay" chỉ nhận câu chung chung "Vai trò của bạn không được phép...". Đang tải tổ chức
   // (`orgLoading`) thì giữ skeleton và chặn mọi lời gọi API theo vai trò; xong mà không thuộc org nào (`activeOrg === null`)
@@ -204,7 +213,7 @@ export default function BillingPage() {
     setError(null);
     try {
       const checkout = await createCheckout(pkg.id);
-      router.push(`/home/billing/checkout?intentId=${encodeURIComponent(checkout.intentId)}`);
+      router.push(checkoutHref(checkout.intentId));
     } catch (err) {
       setError(userErrorMessage(err, t("errors.createTx")));
       setBusy(null);
@@ -218,7 +227,7 @@ export default function BillingPage() {
     setError(null);
     try {
       const checkout = await createCheckout(busyKey);
-      router.push(`/home/billing/checkout?intentId=${encodeURIComponent(checkout.intentId)}`);
+      router.push(checkoutHref(checkout.intentId));
     } catch (err) {
       setError(userErrorMessage(err, t("errors.changePlan")));
       setBusy(null);
@@ -401,9 +410,17 @@ export default function BillingPage() {
                   )}
                 </div>
               )}
+              {creditReturn.need !== null && (
+                <div role="note" className="rounded-control bg-primary-soft px-4 py-3 text-body text-on-surface-medium flex items-center gap-3">
+                  <Icon name="info" size={16} className="shrink-0 text-primary" />
+                  <span>{t("projectNeeds", { credits: format.number(creditReturn.need) })}</span>
+                </div>
+              )}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {packages.map((pkg) => {
                   const best = pkg.id === bestPackageId;
+                  // Gói nhỏ nhất đủ số credit dự án cần
+                  const enough = creditReturn.need !== null && pkg.id === packages.filter((p) => p.credits >= creditReturn.need!).sort((a, b) => a.credits - b.credits)[0]?.id;
                   return (
                     <div key={pkg.id} className={`rounded-card p-5 flex flex-col gap-4 ${best ? "bg-primary-soft" : "bg-surface-container-low"}`}>
                       <div className="flex items-center justify-between gap-2">
@@ -411,7 +428,7 @@ export default function BillingPage() {
                         <span className="text-body font-semibold text-on-surface-medium">
                           {t("packageLabel", { credits: format.number(pkg.credits) })}
                         </span>
-                        {best && <Badge tone="primary">{t("bestValue")}</Badge>}
+                        {enough ? <Badge tone="primary">{t("enoughForProject")}</Badge> : best && <Badge tone="primary">{t("bestValue")}</Badge>}
                       </div>
                       <div className="flex items-baseline gap-1.5">
                         <span className="text-metric font-bold text-on-surface tabular-nums">{format.number(pkg.credits)}</span>
@@ -572,7 +589,7 @@ export default function BillingPage() {
                       <div className="text-caption text-on-surface-muted">{t("referenceCodeLabel", { code: tx.referenceCode })}</div>
                     )}
                     {tx.type === "payment" && tx.paymentStatus === "pending" && tx.intentId && (
-                      <Button variant="secondary" size="sm" className="mt-1" onClick={() => router.push(`/home/billing/checkout?intentId=${encodeURIComponent(tx.intentId!)}`)}>
+                      <Button variant="secondary" size="sm" className="mt-1" onClick={() => router.push(checkoutHref(tx.intentId!))}>
                         {t("openQr")}
                       </Button>
                     )}

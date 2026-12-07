@@ -60,10 +60,19 @@ export const useNotificationText = () => {
         const available = num(meta.available);
         if (available === undefined) return stored;
         const needed = num(meta.needed);
-        return {
-          title: t("credit_topup_requested.title"),
-          body: needed === undefined ? t("credit_topup_requested.body", { available: format.number(available) }) : t("credit_topup_requested.bodyNeeded", { available: format.number(available), needed: format.number(needed) }),
-        };
+        const body = needed === undefined ? t("credit_topup_requested.body", { available: format.number(available) }) : t("credit_topup_requested.bodyNeeded", { available: format.number(available), needed: format.number(needed) });
+        // FLF-537: tóm tắt việc đã làm ở dự án (server tính lúc gửi): trước baseline là lượt thay đổi, sau đó là change request
+        const summary = meta.summary && typeof meta.summary === "object" ? (meta.summary as Record<string, unknown>) : null;
+        const project = str(meta.project_name);
+        const turns = num(summary?.turns);
+        const crs = num(summary?.written_crs);
+        const done =
+          project && turns !== undefined
+            ? t("credit_topup_requested.summaryDraft", { project, turns, sections: num(summary?.sections) ?? 0 })
+            : project && crs !== undefined
+              ? t("credit_topup_requested.summaryCrs", { project, count: crs })
+              : "";
+        return { title: t("credit_topup_requested.title"), body: done ? `${body} ${done}` : body };
       }
       case "credit_topped_up": {
         const credits = num(meta.credits);

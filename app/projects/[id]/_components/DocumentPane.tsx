@@ -135,6 +135,11 @@ interface DocumentPaneProps {
   aiWritingSectionIds?: readonly string[];
   /** Mốc bắt đầu lượt chạy (ms epoch) cho đồng hồ của thanh theo dõi. */
   aiWritingSince?: number | null;
+  /**
+   * UC-93: mục của lượt thay đổi đang chọn ở panel "Thay đổi" (hoặc mọi mục đã đổi so với file tải lên) ⇒ tô như mục vừa cập
+   * nhật và cuộn tới mục đầu tiên. Rỗng / không truyền ⇒ không tô.
+   */
+  focusSectionIds?: readonly string[];
   /** "Vẽ lại bằng mockup" (mở hộp chọn kiểu + phạm vi) / "Dùng ảnh gốc" (0 credit) cho màn của mục. */
   onScreenMockup?: (sectionId: string, action: "redraw" | "original") => Promise<void> | void;
   /**
@@ -1045,6 +1050,7 @@ function DocumentPaneView({
   sources,
   aiWritingSectionIds = EMPTY_IDS,
   aiWritingSince = null,
+  focusSectionIds = EMPTY_IDS,
 }: Omit<DocumentPaneProps, "doc" | "refreshToken"> & { doc: UseDocumentResult }) {
   const t = useTranslations("workspace.document");
   const tHook = useTranslations("workspace.hookErrors");
@@ -1086,7 +1092,15 @@ function DocumentPaneView({
   });
   const progress = useUpdateRegions(scrollRef, lastDiff);
   const regionSet = useMemo(() => new Set(lastDiff?.regions ?? []), [lastDiff]);
-  const regionState = (key: string): UpdateState => (regionSet.has(key) ? (progress.settled.has(key) ? "settled" : "fresh") : null);
+  const focusSet = useMemo(() => new Set(focusSectionIds.map(sectionRegionKey)), [focusSectionIds]);
+  const regionState = (key: string): UpdateState =>
+    focusSet.has(key) ? "fresh" : regionSet.has(key) ? (progress.settled.has(key) ? "settled" : "fresh") : null;
+  // Chọn lượt khác ⇒ cuộn tới mục đầu tiên của lượt theo thứ tự tài liệu (mục đã bị xoá thì không có chỗ để cuộn)
+  useEffect(() => {
+    if (focusSet.size === 0) return;
+    const el = [...(scrollRef.current?.querySelectorAll<HTMLElement>("[data-update-region]") ?? [])].find((node) => focusSet.has(node.dataset.updateRegion ?? ""));
+    el?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, [focusSet]);
   const unseenRegions = lastDiff && progress.observed ? lastDiff.regions.filter((key) => !progress.seen.has(key)) : [];
   const [dismissedGeneric, setDismissedGeneric] = useState(0);
   const jumpToUnseen = () => {

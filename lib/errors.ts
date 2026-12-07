@@ -86,7 +86,8 @@ export const friendlyError = (code: string, rawMessage = "", locale: Locale = cu
       return { message: t("regenerateLimit"), actions: [DISMISS] };
 
     case "INSUFFICIENT_CREDIT":
-      return { message: t("insufficientCredit"), actions: [RETRY] };
+      // FLF-537: phần bước đã viết được giữ ⇒ nạp xong là chạy tiếp, không phải làm lại từ đầu
+      return { message: t("insufficientCredit"), actions: [{ kind: "retry", label: t("actions.continue") }] };
 
     case "NEEDS_USER_INPUT":
       return { message: t("needsUserInput"), actions: [RETRY] };

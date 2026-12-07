@@ -285,7 +285,7 @@ export function stepRunnerReducer(state: RunnerState, action: RunnerAction): Run
         case "phase_gate":
           return { ...next, status: state.status, phaseGate: event };
         case "error":
-          return { ...next, ...IDLE_STAGE_FIELDS, error: { code: event.code, message: event.message }, busy: false };
+          return { ...next, ...IDLE_STAGE_FIELDS, error: { code: event.code, message: event.message, ...(event.meta ? { meta: event.meta } : {}) }, busy: false };
         default:
           return next;
       }

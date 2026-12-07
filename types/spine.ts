@@ -5,6 +5,7 @@
  */
 
 import type { SourceComment } from "./comment";
+import type { ChangeSummary } from "./pipeline";
 
 /** Chuỗi ISO 8601. */
 export type IsoDateTime = string;
@@ -464,4 +465,43 @@ export interface Spine {
   baselines: Baseline[];
   /** Lượt nộp baseline đang chờ Lead quyết hoặc vừa bị từ chối. Spine cũ ⇒ `null`. */
   baseline_submission: BaselineSubmission | null;
+}
+
+/** UC-93 `GET /projects/:id/change-turns`: một lượt thay đổi trước baseline đầu tiên (BE gom từ log change). */
+export interface ChangeTurn {
+  turn_id: string;
+  kind: "step" | "edit" | "undo" | "system" | "cr";
+  /** Lượt máy sau khi đọc file: AI rà soát lúc nhập file. */
+  import_review: boolean;
+  step_id: string | null;
+  phase: string | null;
+  /** Màn của vòng đặc tả màn hình (`S07`, `nonscreen`). */
+  loop_key: string | null;
+  started_at: IsoDateTime;
+  at: IsoDateTime;
+  by: string | null;
+  by_name: string | null;
+  cr_id: string | null;
+  txns: string[];
+  sections: string[];
+  counts: { added: number; changed: number; removed: number };
+  summary: ChangeSummary[];
+  undone: boolean;
+}
+
+export interface ChangeTurnsResult {
+  turns: ChangeTurn[];
+  /** Lúc đọc xong file tải lên; `null` khi dự án không nhập file. */
+  import_seed_at: IsoDateTime | null;
+  sections_since_import: string[];
+}
+
+/** `GET /projects/:id/change-turns/:turnId/changes`: change ròng của một lượt. */
+export interface NetChange {
+  seq: number;
+  op: OpKind | (string & {});
+  path: string;
+  before: unknown;
+  value: unknown;
+  at: IsoDateTime;
 }

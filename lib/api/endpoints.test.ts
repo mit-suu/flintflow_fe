@@ -5,7 +5,7 @@ import * as billing from "./billing";
 import * as changeRequests from "./change-requests";
 import * as chat from "./chat";
 import * as comments from "./comments";
-import { ApiClientError, apiCall, authFetch } from "./client";
+import { ApiClientError, apiCall, authFetch, type ApiCallBehavior } from "./client";
 import * as documents from "./documents";
 import * as exportApi from "./export";
 import * as files from "./files";
@@ -34,7 +34,9 @@ const post = (body?: unknown) => ({
   ...(body === undefined ? {} : { body: JSON.stringify(body) }),
 });
 
-type EndpointCase = [name: string, call: () => unknown, path: string, init?: RequestInit];
+type EndpointCase = [name: string, call: () => unknown, path: string, init?: RequestInit, behavior?: ApiCallBehavior];
+/** Nơi gọi tự báo hết credit trong hộp của nó ⇒ không bật hộp hết credit của trang. */
+const OWN_CREDIT = { ownCreditMessage: true } as const;
 
 const cases: EndpointCase[] = [
   ["listProjects", () => projects.listProjects("active"), "/projects?status=active"],
@@ -215,8 +217,8 @@ const cases: EndpointCase[] = [
   ["getDocument", () => exportApi.getDocument("p1", "baseline"), "/projects/p1/document?source=baseline"],
   // ─── FLF-265: dịch tài liệu theo lô (#26, #27) — body strict, bỏ trống ⇒ BE dùng số lô mặc định ───
   ["getTranslationStatus", () => translations.getTranslationStatus("p1"), "/projects/p1/translations/status"],
-  ["runTranslation (số lô mặc định của BE)", () => translations.runTranslation("p1"), "/projects/p1/translations/run", post({})],
-  ["runTranslation (max_batches)", () => translations.runTranslation("p1", 2), "/projects/p1/translations/run", post({ max_batches: 2 })],
+  ["runTranslation (số lô mặc định của BE)", () => translations.runTranslation("p1"), "/projects/p1/translations/run", post({}), OWN_CREDIT],
+  ["runTranslation (max_batches)", () => translations.runTranslation("p1", 2), "/projects/p1/translations/run", post({ max_batches: 2 }), OWN_CREDIT],
   // ─── FLF-334 B: ngôn ngữ đích + đích snapshot của lượt tải bị 409 ───
   ["getTranslationStatus (locale)", () => translations.getTranslationStatus("p1", { locale: "vi" }), "/projects/p1/translations/status?locale=vi"],
   [
@@ -234,12 +236,14 @@ const cases: EndpointCase[] = [
     () => translations.runTranslation("p1", 2, { locale: "vi", version: "2.0" }),
     "/projects/p1/translations/run",
     post({ max_batches: 2, locale: "vi", version: "2.0" }),
+    OWN_CREDIT,
   ],
   [
     "runTranslation (locale + baseline)",
     () => translations.runTranslation("p1", undefined, { locale: "vi", baselineId: "BL002" }),
     "/projects/p1/translations/run",
     post({ locale: "vi", baseline_id: "BL002" }),
+    OWN_CREDIT,
   ],
   ["listBaselines", () => exportApi.listBaselines("p1"), "/projects/p1/baselines"],
   ["listComments", () => comments.listComments("p1"), "/projects/p1/comments?status=open"],
@@ -415,10 +419,12 @@ describe("lib/api wrappers", () => {
     vi.mocked(streamSse).mockClear();
   });
 
-  it.each(cases)("%s gọi đúng endpoint", async (_name, call, path, init) => {
+  it.each(cases)("%s gọi đúng endpoint", async (_name, call, path, init, behavior) => {
     await call();
 
-    if (init) {
+    if (behavior) {
+      expect(apiCall).toHaveBeenCalledWith(path, init, true, behavior);
+    } else if (init) {
       expect(apiCall).toHaveBeenCalledWith(path, init);
     } else {
       expect(apiCall).toHaveBeenCalledWith(path);
