@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { useTranslations } from "next-intl";
+import { reportCreditBlockOnce } from "@/lib/credit-block";
 import type { Paused } from "@/types/import";
 import { useMode1Labels } from "./i18n";
 import Icon from "@/components/ui/Icon";
@@ -32,6 +34,10 @@ export default function PausedBanner({ paused, onResume, busy = false, canTopUp 
   const L = useMode1Labels();
   const credits = paused.reason === "credits";
   const custom = !credits && interrupted;
+  // Hết credit ⇒ hộp hết credit bật một lần cho mỗi lần dừng (theo `at`), phần đã xong giữ nên là Chạy tiếp
+  useEffect(() => {
+    if (credits) reportCreditBlockOnce(`paused:${what}:${paused.at}`, { cost: null, available: null, resumable: true });
+  }, [credits, paused.at, what]);
   return (
     <div
       role="alert"

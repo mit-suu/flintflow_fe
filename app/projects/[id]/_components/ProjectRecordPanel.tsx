@@ -17,6 +17,7 @@ import AssumptionSweepPanel from "./AssumptionSweepPanel";
 import AddendumTriagePanel from "./AddendumTriagePanel";
 import ScreenQueuePanel from "./ScreenQueuePanel";
 import EditHistory from "./EditHistory";
+import DraftChanges, { type DraftChangesProps } from "./DraftChanges";
 import TraceabilityMap from "./TraceabilityMap";
 import SourceChip from "./SourceChip";
 import type { RequirementSourceRef } from "@/types/sources";
@@ -58,6 +59,8 @@ interface ProjectRecordPanelProps {
   sectionName?: (sectionId: string) => string | undefined;
   /** Nguồn tài liệu theo đường dẫn phần tử (page tải một lần, dùng chung với chip trong tài liệu). */
   sources?: ReadonlyMap<string, RequirementSourceRef[]>;
+  /** UC-93: trước baseline đầu tiên, tab Lịch sử là danh sách lượt thay đổi (Lead / Analyst); sau baseline giữ lịch sử sửa. */
+  draftChanges?: DraftChangesProps | null;
 }
 
 function Block({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -95,6 +98,7 @@ export default function ProjectRecordPanel({
   onDecideInChat,
   sectionName = () => undefined,
   sources: sourceMap = EMPTY_SOURCES,
+  draftChanges = null,
 }: ProjectRecordPanelProps) {
   const t = useTranslations("workspace.projectRecord");
   const tQueue = useTranslations("workspace.resolveQueue") as unknown as ResolveQueueT;
@@ -233,7 +237,12 @@ export default function ProjectRecordPanel({
         )}
 
 
-        {tab === "history" && (
+        {tab === "history" && draftChanges && (
+          <Block title={t("draftHistoryTitle")} hint={t("draftHistoryHint")}>
+            <DraftChanges {...draftChanges} />
+          </Block>
+        )}
+        {tab === "history" && !draftChanges && (
           <Block title={t("historyTitle")} hint={t("historyHint")}>
             <EditHistory history={history} loading={historyLoading} onLoad={onLoadHistory} />
           </Block>

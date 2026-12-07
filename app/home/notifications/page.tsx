@@ -1,5 +1,6 @@
 "use client";
 
+import { isInternalPath } from "@/components/credits/safe-return-to";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -95,7 +96,7 @@ export default function NotificationsPage() {
         return;
       }
     }
-    if (notification.link) router.push(notification.link);
+    if (isInternalPath(notification.link)) router.push(notification.link);
   };
 
   const handleMarkAll = async () => {

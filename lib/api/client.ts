@@ -1,4 +1,5 @@
 import { clearAuthToken, logoutAndRedirect } from "../auth";
+import { reportCreditBlock, toCreditBlock } from "../credit-block";
 import { ACCOUNT_SUSPENDED, endSuspendedSession } from "../account-suspended";
 import { isLostOrgError, recoverFromLostOrgAccess } from "../org-access-lost";
 import { localizeApiError } from "./error-messages";
@@ -355,10 +356,16 @@ export const readErrorMessage = async (res: Response, fallback: string): Promise
   }
 };
 
+export interface ApiCallBehavior {
+  /** Nơi gọi tự nói chuyện hết credit trong chính hộp của nó (dịch, vẽ mockup) ⇒ không bật thêm hộp hết credit của trang. */
+  ownCreditMessage?: boolean;
+}
+
 export const apiCall = async <T = unknown>(
   endpoint: string,
   options: RequestInit = {},
-  retry = true
+  retry = true,
+  behavior: ApiCallBehavior = {}
 ): Promise<ApiResponse<T>> => {
   const res = await authFetch(endpoint, options, retry);
 
@@ -376,12 +383,15 @@ export const apiCall = async <T = unknown>(
   }
 
   if (!res.ok || json.error) {
-    throw new ApiClientError(
+    const error = new ApiClientError(
       res.status,
       json.error?.code || "UNKNOWN_ERROR",
       json.error?.message || `HTTP ${res.status}`,
       json.meta
     );
+    // Hết credit ở bất kỳ lời gọi nào ⇒ hộp hết credit của trang (nếu trang có) bật lên; nơi gọi vẫn nhận lỗi như cũ
+    if (!behavior.ownCreditMessage) reportCreditBlock(toCreditBlock(error));
+    throw error;
   }
 
   return json;

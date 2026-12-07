@@ -3,7 +3,7 @@
  * Chốt request/response theo `pipeline-contract.md` ở T12/T16.
  */
 import type { ApplyResult, AssumptionEditRequest, ChangeRequest, PreviewResult } from "@/types/pipeline";
-import type { Change, Spine } from "@/types/spine";
+import type { Change, ChangeTurnsResult, NetChange, Spine } from "@/types/spine";
 import type { Flag, TraceabilityQuery, TraceabilityResponse } from "@/types/flags";
 import { ApiClientError, apiCall, authFetch, readRawErrorMessage } from "./client";
 
@@ -18,6 +18,13 @@ export const listChanges = (projectId: string, range: { from?: number; to?: numb
   const query = params.toString();
   return apiCall<Change[]>(`/projects/${projectId}/changes${query ? `?${query}` : ""}`);
 };
+
+/** UC-93: lượt thay đổi trước baseline đầu tiên (Lead / Analyst). */
+export const listChangeTurns = (projectId: string) => apiCall<ChangeTurnsResult>(`/projects/${projectId}/change-turns`);
+
+/** UC-93: trước → sau của một lượt, một request. */
+export const listChangeTurnChanges = (projectId: string, turnId: string) =>
+  apiCall<NetChange[]>(`/projects/${projectId}/change-turns/${encodeURIComponent(turnId)}/changes`);
 
 export const previewChanges = (projectId: string, request: ChangeRequest) =>
   apiCall<PreviewResult>(`/projects/${projectId}/changes/preview`, {

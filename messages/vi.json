@@ -109,6 +109,7 @@
     "friendlyErrors": {
       "actions": {
         "retry": "Thử lại",
+        "continue": "Chạy tiếp",
         "understood": "Đã hiểu",
         "cancelAndRerun": "Huỷ lượt cũ và chạy lại",
         "gotoStep": "Đi tới “{step}”",
@@ -123,7 +124,7 @@
       "spineVersionConflict": "Tài liệu vừa được cập nhật ở một bước khác. Đã tải bản mới nhất.",
       "callLimit": "Bước này đã dùng hết 8 lượt gọi AI. Hãy chốt phần đã có, hoặc mở lại bước sau khi sửa yêu cầu.",
       "regenerateLimit": "Đã hết 3 lượt soạn lại cho bước này. Nhắn tôi ở ô chat để nói rõ cần đổi gì.",
-      "insufficientCredit": "Không đủ credit để chạy tiếp. Nạp thêm rồi chạy lại bước này.",
+      "insufficientCredit": "Không đủ credit để chạy tiếp. Phần đã viết vẫn được giữ, nạp thêm rồi bấm Chạy tiếp.",
       "needsUserInput": "AI trả kết quả không hợp lệ sau 3 lần thử. Bạn có thể chạy lại, hoặc nói rõ hơn yêu cầu ở ô chat.",
       "systemError": "Hệ thống gặp lỗi khi xử lý bước này. Nội dung đã ghi trước đó vẫn được giữ.",
       "baselineBlocked": "Chưa ký được baseline: còn cờ đỏ chưa xử lý. Xử lý hoặc bỏ qua có lý do từng cờ rồi Accept lại.",
@@ -586,6 +587,8 @@
       "leadOnlyPurchase": "Chỉ Lead của tổ chức mới nạp credit hoặc đổi gói. Khi tổ chức cần thêm credit, hãy báo Lead.",
       "packageLabel": "Gói {credits} credit",
       "bestValue": "Tiết kiệm nhất",
+      "enoughForProject": "Đủ cho dự án",
+      "projectNeeds": "Dự án cần thêm khoảng {credits} credit để làm tiếp.",
       "perCredit": "≈ {price} / credit",
       "creditUnit": {
         "one": "credit",
@@ -615,6 +618,7 @@
     "checkout": {
       "title": "Giao dịch",
       "back": "Quay lại trang thanh toán",
+      "backToProject": "Quay lại dự án",
       "loading": "Đang tải giao dịch…",
       "loadFailed": "Không thể tải giao dịch",
       "notFound": "Không tìm thấy giao dịch",
@@ -644,7 +648,9 @@
       "credit_topup_requested": {
         "title": "Tổ chức cần nạp credit",
         "body": "Một thành viên đang thiếu credit để chạy AI; ví tổ chức còn {available} credit khả dụng. Nạp thêm ở mục Credits & Thanh toán.",
-        "bodyNeeded": "Một thành viên đang thiếu credit để chạy AI (cần thêm khoảng {needed}); ví tổ chức còn {available} credit khả dụng. Nạp thêm ở mục Credits & Thanh toán."
+        "bodyNeeded": "Một thành viên đang thiếu credit để chạy AI (cần thêm khoảng {needed}); ví tổ chức còn {available} credit khả dụng. Nạp thêm ở mục Credits & Thanh toán.",
+        "summaryDraft": "Dự án \"{project}\" đã có {turns, plural, =0 {chưa có lượt thay đổi nào} other {# lượt thay đổi, {sections} mục}}.",
+        "summaryCrs": "Dự án \"{project}\" đã ghi {count, plural, =0 {chưa có yêu cầu thay đổi nào} other {# yêu cầu thay đổi}} từ bản đã duyệt gần nhất."
       },
       "credit_topped_up": {
         "title": "Tổ chức đã được nạp {credits} credit",
@@ -1956,7 +1962,8 @@
       "commentsLoadFailed": "Không tải được danh sách góp ý",
       "commentCreateFailed": "Chưa ghim được góp ý. Vui lòng thử lại.",
       "commentResolveFailed": "Chưa xử lý được góp ý này. Vui lòng thử lại.",
-      "sourcesLoadFailed": "Không tải được nguồn tài liệu"
+      "sourcesLoadFailed": "Không tải được nguồn tài liệu",
+      "changeTurnsLoadFailed": "Không tải được danh sách thay đổi"
     },
     "document": {
       "status": {
@@ -3429,6 +3436,8 @@
       "nothingPending": "Hiện chưa có gì chờ bạn quyết.",
       "historyTitle": "Lịch sử sửa",
       "historyHint": "20 thay đổi gần nhất, mới nhất ở trên.",
+      "draftHistoryTitle": "Thay đổi",
+      "draftHistoryHint": "Mỗi lần chấp nhận một bước, sửa trực tiếp hay hoàn tác là một lượt. Bấm một lượt để xem trên tài liệu.",
       "answerInChat": "Trả lời trong chat",
       "answerInChatPrefill": "Trả lời câu hỏi \"{question}\": ",
       "openQuestionsTitle": "Câu hỏi mở ({count})",
@@ -3446,6 +3455,45 @@
       "chipAria": "Nguồn tài liệu của mục này ({count} đoạn)",
       "popoverLabel": "Nguồn tài liệu",
       "openDocument": "Mở tài liệu"
+    },
+    "outOfCredit": {
+      "title": "Hết credit",
+      "costLine": "Việc vừa rồi cần khoảng {cost} credit, ví tổ chức còn {available}.",
+      "blockedLine": "Ví tổ chức không đủ credit cho việc vừa rồi.",
+      "loadingProgress": "Đang xem đã làm được gì…",
+      "doneDraft": "Đã làm: {turns, plural, =0 {chưa có lượt thay đổi nào} other {# lượt thay đổi, {sections} mục}}.",
+      "doneCrs": "Từ bản đã duyệt gần nhất: {count, plural, =0 {chưa có yêu cầu thay đổi nào} other {# yêu cầu thay đổi đã ghi}}.",
+      "remaining": "Còn lại: khoảng {credits} credit để soạn xong.",
+      "remainingEstimate": "(ước tính, chốt lại sau khi có danh sách màn hình)",
+      "resumeHint": "Phần đã làm vẫn được giữ. Nạp credit xong bấm Chạy tiếp.",
+      "retryHint": "Nạp credit xong bấm Thử lại.",
+      "topUp": "Nạp credit",
+      "upgrade": "Nâng gói",
+      "sendToLead": "Gửi Lead",
+      "sent": "Đã gửi yêu cầu nạp credit cho Lead.",
+      "sendFailed": "Chưa gửi được yêu cầu. Vui lòng thử lại.",
+      "close": "Đóng"
+    },
+    "draftChanges": {
+      "loading": "Đang tải…",
+      "empty": "Chưa có thay đổi nào.",
+      "kind": {
+        "edit": "Sửa trực tiếp",
+        "undo": "Hoàn tác",
+        "importReview": "AI rà soát lúc nhập file",
+        "system": "Hệ thống cập nhật",
+        "cr": "Yêu cầu thay đổi {id}"
+      },
+      "undone": "đã hoàn tác",
+      "otherPhase": "Khác",
+      "nonScreen": "Chức năng không thuộc màn nào",
+      "screenFallback": "Màn hình",
+      "sectionCount": "{count, plural, =0 {không đổi mục nào} other {# mục}}",
+      "more": "+{count} chỗ khác",
+      "sectionGone": "{count, plural, other {# mục đã bị xoá sau đó}}",
+      "detailFailed": "Không tải được chi tiết lượt này.",
+      "showSinceImport": "Hiện mọi thay đổi so với file tải lên ({count} mục)",
+      "hideSinceImport": "Bỏ tô thay đổi so với file tải lên"
     },
     "editHistory": {
       "loading": "Đang tải…",

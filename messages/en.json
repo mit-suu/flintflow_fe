@@ -109,6 +109,7 @@
     "friendlyErrors": {
       "actions": {
         "retry": "Try again",
+        "continue": "Continue",
         "understood": "Got it",
         "cancelAndRerun": "Cancel the old run and rerun",
         "gotoStep": "Go to “{step}”",
@@ -123,7 +124,7 @@
       "spineVersionConflict": "The document was just updated in another step. The latest version has been loaded.",
       "callLimit": "This step has used all 8 AI calls. Accept what you have, or reopen the step after revising the request.",
       "regenerateLimit": "All 3 regenerations for this step are used up. Message me in the chat to say exactly what to change.",
-      "insufficientCredit": "Not enough credit to continue. Top up, then run this step again.",
+      "insufficientCredit": "Not enough credit to continue. What was written is kept; add credits, then select Continue.",
       "needsUserInput": "The AI returned an invalid result after 3 attempts. You can run it again, or describe your request more clearly in the chat.",
       "systemError": "The system hit an error while processing this step. Content written earlier is kept.",
       "baselineBlocked": "Can't sign the baseline: there are unresolved red flags. Resolve each flag or waive it with a reason, then Accept again.",
@@ -586,6 +587,8 @@
       "leadOnlyPurchase": "Only the organization Lead can buy credits or change the plan. When the organization needs more credits, let your Lead know.",
       "packageLabel": "{credits}-credit pack",
       "bestValue": "Best value",
+      "enoughForProject": "Enough for the project",
+      "projectNeeds": "The project needs about {credits} more credits to continue.",
       "perCredit": "≈ {price} per credit",
       "creditUnit": {
         "one": "credit",
@@ -615,6 +618,7 @@
     "checkout": {
       "title": "Transaction",
       "back": "Back to billing",
+      "backToProject": "Back to project",
       "loading": "Loading transaction…",
       "loadFailed": "Could not load the transaction",
       "notFound": "Transaction not found",
@@ -644,7 +648,9 @@
       "credit_topup_requested": {
         "title": "Your organization needs credits",
         "body": "A member is out of credits for AI runs; the organization wallet has {available} credits available. Top up under Credits & Billing.",
-        "bodyNeeded": "A member is out of credits for AI runs (about {needed} more needed); the organization wallet has {available} credits available. Top up under Credits & Billing."
+        "bodyNeeded": "A member is out of credits for AI runs (about {needed} more needed); the organization wallet has {available} credits available. Top up under Credits & Billing.",
+        "summaryDraft": "Project \"{project}\" has {turns, plural, =0 {no changes yet} one {# change, {sections} sections} other {# changes, {sections} sections}}.",
+        "summaryCrs": "Project \"{project}\" has {count, plural, =0 {no change requests} one {# change request} other {# change requests}} logged since the last approved version."
       },
       "credit_topped_up": {
         "title": "{credits} credits were added to the organization",
@@ -1956,7 +1962,8 @@
       "commentsLoadFailed": "Could not load comments",
       "commentCreateFailed": "Could not pin the comment. Please try again.",
       "commentResolveFailed": "Could not resolve this comment. Please try again.",
-      "sourcesLoadFailed": "Could not load document sources"
+      "sourcesLoadFailed": "Could not load document sources",
+      "changeTurnsLoadFailed": "Could not load the list of changes"
     },
     "document": {
       "status": {
@@ -3429,6 +3436,8 @@
       "nothingPending": "Nothing is waiting for your decision right now.",
       "historyTitle": "Edit history",
       "historyHint": "The 20 most recent changes, newest first.",
+      "draftHistoryTitle": "Changes",
+      "draftHistoryHint": "Each accepted step, direct edit or undo is one entry. Select one to see it in the document.",
       "answerInChat": "Answer in chat",
       "answerInChatPrefill": "Answer to the question \"{question}\": ",
       "openQuestionsTitle": "Open questions ({count})",
@@ -3446,6 +3455,45 @@
       "chipAria": "Source documents for this item ({count} paragraphs)",
       "popoverLabel": "Source documents",
       "openDocument": "Open document"
+    },
+    "outOfCredit": {
+      "title": "Out of credits",
+      "costLine": "This task needs about {cost} credits, the organization wallet has {available}.",
+      "blockedLine": "The organization wallet does not have enough credits for this task.",
+      "loadingProgress": "Checking what has been done…",
+      "doneDraft": "Done so far: {turns, plural, =0 {no changes yet} one {# change, {sections} sections} other {# changes, {sections} sections}}.",
+      "doneCrs": "Since the last approved version: {count, plural, =0 {no change requests yet} one {# change request logged} other {# change requests logged}}.",
+      "remaining": "Remaining: about {credits} credits to finish drafting.",
+      "remainingEstimate": "(estimate, refined once the screen list is set)",
+      "resumeHint": "What has been done is kept. After topping up, select Continue.",
+      "retryHint": "After adding credits, select Try again.",
+      "topUp": "Add credits",
+      "upgrade": "Upgrade plan",
+      "sendToLead": "Send to Lead",
+      "sent": "Credit request sent to the Lead.",
+      "sendFailed": "Could not send the request. Please try again.",
+      "close": "Close"
+    },
+    "draftChanges": {
+      "loading": "Loading…",
+      "empty": "No changes yet.",
+      "kind": {
+        "edit": "Direct edit",
+        "undo": "Undo",
+        "importReview": "AI review while importing the file",
+        "system": "System update",
+        "cr": "Change request {id}"
+      },
+      "undone": "undone",
+      "otherPhase": "Other",
+      "nonScreen": "Functions not on any screen",
+      "screenFallback": "Screen",
+      "sectionCount": "{count, plural, =0 {no sections changed} one {# section} other {# sections}}",
+      "more": "+{count} more",
+      "sectionGone": "{count, plural, one {# section was removed later} other {# sections were removed later}}",
+      "detailFailed": "Could not load the details of this entry.",
+      "showSinceImport": "Show all changes since the uploaded file ({count} sections)",
+      "hideSinceImport": "Clear changes since the uploaded file"
     },
     "editHistory": {
       "loading": "Loading…",

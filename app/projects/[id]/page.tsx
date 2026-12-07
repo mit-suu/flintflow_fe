@@ -158,6 +158,9 @@ import { useTurnNotice } from "./hooks/useTurnNotice";
 import DocsAssistantPanel from "./_components/google-docs/DocsAssistantPanel";
 import { isDocsAssistantEnabled } from "@/lib/google-auth";
 import { useSources } from "./hooks/useSources";
+import { useChangeTurns } from "./hooks/useChangeTurns";
+import OutOfCreditHost from "@/components/credits/out-of-credit-dialog";
+import { reportCreditBlock, toCreditBlock } from "@/lib/credit-block";
 import { sourcesByPath } from "./_components/SourceChip";
 import { ReferenceViewerProvider } from "./_components/reference-viewer/ReferenceViewerProvider";
 import type { ReviewOptionKey } from "./_components/review-proposal";
@@ -176,6 +179,7 @@ const viewportWidth = () => window.innerWidth;
 const diagramKey = (d: Pick<Diagram, "kind" | "owner_id">): string => `${d.kind}:${d.owner_id ?? ""}`;
 /** Toast tự tắt sau khoảng này — trước đây nó ở mãi và che nút Gửi của ô chat. */
 const TOAST_MS = 5000;
+const NO_TURN_FOCUS = { turnId: null, sinceImport: false, sections: [] as readonly string[] };
 /** Nút "Vẽ lại sơ đồ" dưới hình của mỗi mục trong DocumentPane — tạm ẩn; đổi thành `true` để hiện lại. */
 const REDRAW_SECTION_ENABLED = false;
 /** Tin AI của lượt hỏi trong lịch sử là `{reply, questions}` (BE ghi kèm câu hỏi) hoặc chữ thường — lấy phần lời đáp. */
@@ -442,6 +446,15 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
   // FLF-443: nguồn tài liệu tải một lần cho chip "Nguồn" (tài liệu + Hồ sơ). Viewer không đọc được nguồn (403) ⇒ không tải
   const requirementSources = useSources(projectId, ws.ready && ws.canEdit ? spineState.version : null);
   const sourceMap = useMemo(() => sourcesByPath(requirementSources.sources), [requirementSources.sources]);
+  // UC-93: trước baseline đầu tiên Lead / Analyst xem lượt thay đổi; chọn lượt ⇒ tài liệu tô các mục của lượt đó
+  const draftChangesEnabled = ws.ready && ws.canEdit && spineState.spine !== null && spineState.spine.baselines.length === 0;
+  // Chỉ tải khi tab Lịch sử đang mở: mỗi lần tài liệu đổi là một lượt đọc cả nhật ký thay đổi
+  const [draftChangesOpen, setDraftChangesOpen] = useState(false);
+  const changeTurnsActive = draftChangesEnabled && draftChangesOpen;
+  const changeTurns = useChangeTurns(projectId, changeTurnsActive ? spineState.version : null, changeTurnsActive);
+  const [turnFocus, setTurnFocus] = useState<{ turnId: string | null; sinceImport: boolean; sections: readonly string[] }>(NO_TURN_FOCUS);
+  const selectTurn = useCallback((turnId: string | null, sections: readonly string[]) => setTurnFocus({ turnId, sinceImport: false, sections }), []);
+  const toggleSinceImport = useCallback((on: boolean, sections: readonly string[]) => setTurnFocus(on ? { turnId: null, sinceImport: true, sections } : NO_TURN_FOCUS), []);
 
   // Panel phải: mỗi lúc một (rail icon). Mode 1 mở sẵn cột cờ & version.
   const [rightPanel, setRightPanel] = useState<WorkspacePanel | null>(mode1 ? "tools" : null);
@@ -978,6 +991,16 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     beforePhaseRun: () => confirmCreditAck(),
     onCreditAckRequired: () => confirmCreditAck(),
   });
+
+  // Lượt chạy bước dừng vì hết credit (luồng SSE hoặc mở lại trang thấy lượt tạm dừng) ⇒ hộp hết credit, phần đã viết giữ
+  // Chỉ báo lúc lỗi chuyển sang hết credit: thăm dò dựng lại cùng lượt tạm dừng không bật lại hộp người dùng vừa đóng
+  const runnerError = runner.state.error;
+  const lastCreditError = useRef(false);
+  useEffect(() => {
+    const block = toCreditBlock(runnerError, true);
+    if (block && !lastCreditError.current) reportCreditBlock(block);
+    lastCreditError.current = block !== null;
+  }, [runnerError]);
 
   // Lớp 5: tới lượt user mà tab đang ẩn thì đổi tiêu đề tab (và báo, nếu user đã cho phép)
   useTurnNotice(runner.state.status === "needs_input" || runner.state.status === "gate_ready", {
@@ -2559,6 +2582,8 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
       </Collapse>
 
       <div className="flex-1 min-w-0 flex flex-col">
+      {/* Hộp hết credit: mọi lời gọi AI bị chặn vì ví không đủ (lỗi API, lỗi của lượt chạy bước) bật hộp này */}
+      {canEdit && <OutOfCreditHost projectId={projectId} canTopUp={ws.orgRole === "lead"} baselined={(spine?.baselines.length ?? 0) > 0} />}
       {/* z-20: menu tài khoản trong header nổi trên dải mờ của các pane bên dưới */}
       {/* Trên khung chat (thanh tiêu đề chat `z-20`): menu ⋯ của header thả xuống phải nằm trên badge "Tài liệu" */}
       <Collapse open={!focusMode} className="relative z-40">
@@ -3126,6 +3151,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
           projectName={documentName}
           sources={canEdit ? sourceMap : undefined}
           baselineVersions={spine?.baselines.map((b) => b.version) ?? []}
+          focusSectionIds={draftChangesEnabled ? turnFocus.sections : undefined}
           flags={flags}
           doc={doc}
           newerVersion={follow.hasNewer && followBusy ? { onApply: applyNewer, ...(staleWriteMessage ? { message: staleWriteMessage } : {}) } : null}
@@ -3334,6 +3360,23 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
                     onDecideInChat={decideInChat}
                     sectionName={panelSectionName}
                     sources={sourceMap}
+                    draftChanges={
+                      draftChangesEnabled
+                        ? {
+                            data: changeTurns.data,
+                            loading: changeTurns.loading,
+                            error: changeTurns.error,
+                            loadDetail: changeTurns.loadDetail,
+                            selected: turnFocus.turnId,
+                            showSinceImport: turnFocus.sinceImport,
+                            onSelect: selectTurn,
+                            onToggleSinceImport: toggleSinceImport,
+                            sectionName: (id) => panelSectionNames.get(id),
+                            screenName: (id) => spine.screens.find((screen) => screen.id === id)?.name,
+                            onActiveChange: setDraftChangesOpen,
+                          }
+                        : null
+                    }
                   />
                 )}
               </>

@@ -1,5 +1,6 @@
 "use client";
 
+import { isInternalPath } from "@/components/credits/safe-return-to";
 import { useEffect, useId, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -113,7 +114,7 @@ export default function WorkspaceNotificationBell({ activity, unseenActivity, on
       setItems((list) => list.map((x) => (x._id === n._id ? { ...x, readAt: new Date().toISOString() } : x)));
       await markNotificationRead(n._id).catch(() => undefined);
     }
-    if (n.link) {
+    if (isInternalPath(n.link)) {
       setOpen(false);
       router.push(n.link);
     }

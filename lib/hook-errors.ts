@@ -19,6 +19,7 @@ export const HOOK_ERROR = {
   commentCreateFailed: "@commentCreateFailed",
   commentResolveFailed: "@commentResolveFailed",
   sourcesLoadFailed: "@sourcesLoadFailed",
+  changeTurnsLoadFailed: "@changeTurnsLoadFailed",
 } as const;
 
 export type HookErrorKey = keyof typeof HOOK_ERROR;

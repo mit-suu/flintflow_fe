@@ -39,4 +39,4 @@ export const runTranslation = (projectId: string, maxBatches?: number, scope: Tr
   apiCall<TranslationRunResult>(`/projects/${projectId}/translations/run`, {
     method: "POST",
     body: JSON.stringify({ ...(maxBatches === undefined ? {} : { max_batches: maxBatches }), ...scopeFields(scope) }),
-  });
+  }, true, { ownCreditMessage: true });
