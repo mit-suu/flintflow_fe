@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { Flag } from "@/types/spine";
 import { userErrorMessage } from "@/lib/api/error-messages";
-import { isRedrawable, type RedrawReport } from "../flag-rules";
+import { isBlockingFlag, isRedrawable, type RedrawReport } from "../flag-rules";
 import { useMode1Labels } from "./i18n";
 import { useFlagCrHref } from "./flag-cr-href";
 
@@ -134,7 +134,8 @@ export default function Mode1FlagsPanel({ projectId, flags, readOnly = false, on
       return next;
     });
   const open = flags.filter((f) => !f.resolved_at && !f.waived_by_user);
-  const red = open.filter((f) => f.level === "red");
+  // Cùng định nghĩa "đang chặn" với BE: cờ đỏ AI đã Giữ nguyên kèm lý do hết chặn (Lead thấy lý do ở khối "đã giữ nguyên")
+  const red = open.filter(isBlockingFlag);
   // Mẫu cố định: mục của mẫu còn trống là việc chính của dự án có sẵn ⇒ liệt kê kèm nút tạo CR như cờ đỏ (cờ vàng, không chặn)
   const emptyTemplate = open.filter((f) => f.level === "yellow" && f.rule_id === "template_section_empty");
   const yellow = open.filter((f) => f.level === "yellow" && f.rule_id !== "template_section_empty");
