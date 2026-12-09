@@ -273,6 +273,39 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
     expect(screen.getByText("“Thiếu bước xác nhận email”")).toBeInTheDocument();
   });
 
+  it("FLF-528: phát hành dùng hết xác nhận cờ nghi sai (cờ vẫn mở) ⇒ panel hỏi lại BE, không còn hiện 'Đã xác nhận'", async () => {
+    const calls = serve(pkg({ status: "pending", submission: { status: "pending", submitted_by: "u1", submitted_at: "2026-10-26T03:00:00.000Z", spine_version: 7, decided_by: null, decided_at: null, reason: null, rejection_comment_ids: [] } }));
+    let acked = true;
+    let ackReads = 0;
+    mockServer.use(
+      http.get(`${API_BASE_URL}/projects/:projectId/flag-acknowledgements`, () => {
+        ackReads += 1;
+        return HttpResponse.json({ data: acked ? [{ flag_id: "FL911", user_id: "u9", note: null, message: "m", at: "2026-12-09T00:00:00.000Z" }] : [], error: null });
+      }),
+      http.post(`${API_BASE_URL}/projects/:projectId/release`, async () => {
+        calls.push({ path: "release", body: null });
+        acked = false; // BE: phát hành xong, xác nhận bị dùng hết
+        return HttpResponse.json({ data: { version: { version: "1.0" }, cr_ids: ["CR-001", "CR-002"], spine_version: 8 }, error: null });
+      })
+    );
+    const suspected = [
+      {
+        id: "FL911", level: "yellow", rule_id: "ai_review", lens: "decision_conflict", section_id: "function:FN001", target_id: "FN001", message: "Chức năng Đăng nhập có thể trái quyết định.",
+        resolved_at: null, waived_by_user: false, kept_reason: null, quotes: ["A"], remediation_step: "S-9.2"
+      }
+    ] as unknown as Flag[];
+    renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} allFlags={suspected} />);
+
+    expect(await screen.findByText("Đã xác nhận")).toBeInTheDocument();
+    const readsBefore = ackReads;
+    fireEvent.click(screen.getByRole("button", { name: "Duyệt cả gói & phát hành" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Xác nhận phát hành" }));
+    await waitFor(() => expect(calls.map((c) => c.path)).toContain("release"));
+    await waitFor(() => expect(ackReads).toBeGreaterThan(readsBefore));
+    await waitFor(() => expect(screen.queryByText("Đã xác nhận")).toBeNull());
+    expect(screen.getByRole("button", { name: /^Xác nhận$/ })).toBeInTheDocument();
+  });
+
   it("chưa từng bị yêu cầu sửa ⇒ không hiện mục vòng trước", async () => {
     serve(pkg());
     renderWithIntl(<ReviewPackagePanel projectId={P} role="analyst" onChanged={vi.fn()} />);
