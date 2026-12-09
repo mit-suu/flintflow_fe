@@ -12,6 +12,7 @@ import { tStep } from "@/lib/i18n";
 import { hookErrorText } from "@/lib/hook-errors";
 import { shownDocumentLanguage } from "@/lib/document-language";
 import { blockHasRealText, isGuidanceOnly } from "@/lib/instruction-text";
+import { isFigureTableListHeading } from "@/lib/figure-table-lists";
 import { useDocument, type DocumentUpdate, type UseDocumentResult } from "../hooks/useDocument";
 import AnchoredPopover from "./AnchoredPopover";
 import DocumentLanguageChip from "./DocumentLanguageChip";
@@ -1302,7 +1303,9 @@ function DocumentPaneView({
 
         {crDocumentView}
         {!crDocumentView && document &&
-          document.sections.map((section, i) => (
+          document.sections.map((section, i) =>
+            // Danh mục hình / bảng: bản Word tự dựng lại, không có gì để soạn ⇒ không hiện, như Record of Changes
+            isFigureTableListHeading(section.heading) ? null : (
             <SectionView
               key={sectionKeys[i]}
               section={section}
@@ -1328,7 +1331,7 @@ function DocumentPaneView({
               screenMockup={screenMockupState(section.id)}
               sources={sources}
             />
-          ))}
+            ))}
       </div>
 
       {footerStatus && <div className="absolute bottom-4 left-4 z-20">{footerStatus}</div>}

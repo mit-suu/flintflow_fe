@@ -9,6 +9,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import { BlockView, depthOf, followsHeading, headingSize, sectionLabel } from "../_components/DocumentPane";
 import type { Block, RenderedDocument, RenderedSection, RocRow } from "@/types/document";
 import { isGuidanceOnly } from "@/lib/instruction-text";
+import { isFigureTableListHeading } from "@/lib/figure-table-lists";
 import type { DocumentLanguage } from "@/types/project";
 
 /**
@@ -127,6 +128,8 @@ export default function ViewDocument({
         </article>
       )}
       {doc.sections.map((rawSection) => {
+        // Danh mục hình / bảng: bản Word tự dựng lại (link + số trang), không có gì để đọc ở đây ⇒ không hiện
+        if (isFigureTableListHeading(rawSection.heading)) return null;
         const section = rocBlock && rawSection.id === ROC_SECTION_ID ? { ...rawSection, blocks: [rocBlock] } : rawSection;
         const depth = depthOf(section);
         const heading = (

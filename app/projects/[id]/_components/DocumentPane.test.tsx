@@ -741,6 +741,23 @@ describe("DocumentPane - Nhờ AI soạn mục riêng của mẫu bắt buộc (
     expect(screen.queryByRole("button", { name: "Nhờ AI soạn" })).not.toBeInTheDocument();
   });
 
+  it("danh mục hình / bảng của mẫu (bản Word tự dựng lại) không hiện, không có Nhờ AI soạn", async () => {
+    const lists = {
+      ...withCustom,
+      sections: [
+        ...withCustom.sections,
+        { id: "custom:CS01", number: "", heading: "Table of Figures", level: 2, status: null, blocks: [] },
+        { id: "custom:CS02", number: "", heading: "Danh mục bảng biểu", level: 2, status: null, blocks: [] },
+      ],
+    } as RenderedDocument;
+    getDocument.mockResolvedValueOnce({ data: lists, error: null, meta: { assembled_at_version: 5, spine_version: 5, stale: false } });
+    renderWithIntl(<DocumentPane projectId="p1" onDraftSection={vi.fn()} />);
+    await screen.findByText("References", { exact: false });
+    expect(screen.queryByText("Table of Figures")).not.toBeInTheDocument();
+    expect(screen.queryByText("Danh mục bảng biểu")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Nhờ AI soạn" })).toHaveLength(1);
+  });
+
   it("mẫu cố định (requiredTemplate): mục riêng là 'Mục của mẫu'; mục mẫu trống map vào mục FlintFlow cũng có Nhờ AI soạn", async () => {
     const mapped = {
       ...withCustom,
