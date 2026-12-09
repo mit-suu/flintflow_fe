@@ -1886,6 +1886,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
   });
   /** Còn nhóm cờ vàng trong hàng và không bị khoá (AI chạy / CR đang hỏi) ⇒ có nút "Giải quyết lần lượt" ở Kiểm & chốt. */
   const yellowResolvable = mode1 && ws.canEdit && resolveQueue.levelGroups.yellow > 0 && queueBlockedReason === null;
+  const redResolvable = mode1 && ws.canEdit && resolveQueue.levelGroups.red > 0 && queueBlockedReason === null;
 
   if (!ws.ready) return <WorkspaceLoading projectId={projectId} />;
 
@@ -3110,6 +3111,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
           // (giải quyết lần lượt trong chat / xem danh sách cờ vàng ở Kiểm & chốt)
           onOpenFlags={mode1 ? openFlags : undefined}
           flagMenu={mode1 && resolveQueue.levelGroups.yellow > 0 ? { groups: resolveQueue.levelGroups.yellow, blockedReason: queueBlockedReason, onResolve: () => resolveQueue.startLevel("yellow") } : undefined}
+          redFlagMenu={mode1 && resolveQueue.levelGroups.red > 0 ? { groups: resolveQueue.levelGroups.red, blockedReason: queueBlockedReason, onResolve: () => resolveQueue.startLevel("red") } : undefined}
           onOpenSectionIssues={mode1 ? openSectionFlags : (sectionId) => openIssues(sectionId)}
           // Góp ý ghim vào mục (UC-49) — Viewer cũng góp ý được (BR-05: comment không đổi nội dung),
           // nhưng chỉ trên bản đã phát hành, nên ở bản nháp chỉ mở cho Lead/Analyst.
@@ -3251,6 +3253,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
                     flagsFocus={flagsFocus}
                     onShowFlag={showFlag}
                     onResolveYellow={yellowResolvable ? () => resolveQueue.startLevel("yellow") : undefined}
+                    onResolveRed={redResolvable ? () => resolveQueue.startLevel("red") : undefined}
                   />
                 )}
                 {/* FLF-395: dự án mode 2 đã có baseline vẫn đổi mẫu được — thẻ chỉ hiện khi có việc (kẹt, hoàn tác, mục thiếu) */}

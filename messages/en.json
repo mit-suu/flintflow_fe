@@ -5512,6 +5512,7 @@
       "yellowTitle": "Yellow flags ({count})",
       "yellowSub": "Not blocking review. Open a section to see its flags.",
       "yellowResolve": "Resolve one by one",
+      "redResolve": "Resolve one by one",
       "yellowNoSection": "General",
       "yellowAria": "Yellow flags",
       "related": "{count, plural, one {# other place mentions it, highlighted in the document} other {# other places mention it, highlighted in the document}}",

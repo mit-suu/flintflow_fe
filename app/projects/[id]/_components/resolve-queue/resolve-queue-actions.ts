@@ -67,13 +67,15 @@ export const GUIDANCE_TARGET_PREFIX = "guidance:";
 
 /** Lựa chọn theo loại việc và chế độ dự án. */
 /**
- * Cờ đỏ chế độ 1: không có "Giữ nguyên" - giữ nguyên thì cờ vẫn chặn gửi duyệt (BR-04) nên nút không giải quyết gì;
- * chưa sửa lúc này thì "Để sau" (đóng thẻ).
+ * Cờ đỏ chế độ 1: cờ đỏ của luật code không có "Giữ nguyên" - giữ nguyên thì cờ vẫn chặn gửi duyệt nên nút không giải quyết gì;
+ * chưa sửa lúc này thì "Để sau" (đóng thẻ). Cờ đỏ do AI (mâu thuẫn nghiệp vụ) thì Giữ nguyên kèm lý do là hết chặn (BR-04),
+ * nên nhóm toàn cờ AI có đủ ba lựa chọn như nhóm cờ vàng.
  */
 const MODE1_RED_CHOICES: ChoiceDef[] = MODE1_FLAG_CHOICES.filter((c) => c.id !== "keep");
 
-export const choicesFor = (kind: PendingKind, mode1: boolean): ChoiceDef[] =>
-  mode1 && kind === "flag_red" ? MODE1_RED_CHOICES : mode1 && kind === "flag_yellow_group" ? MODE1_FLAG_CHOICES : CHOICES[kind];
+/** `aiRed`: mọi cờ của thẻ là cờ đỏ do AI (chỉ cờ đỏ chế độ 1 dùng). */
+export const choicesFor = (kind: PendingKind, mode1: boolean, aiRed = false): ChoiceDef[] =>
+  mode1 && kind === "flag_red" ? (aiRed ? MODE1_FLAG_CHOICES : MODE1_RED_CHOICES) : mode1 && kind === "flag_yellow_group" ? MODE1_FLAG_CHOICES : CHOICES[kind];
 
 /** Thân CR tạo từ nhóm cờ: nguồn Gap report, người yêu cầu do thẻ điền sẵn. */
 export interface FlagGroupCrRequest {
@@ -214,10 +216,13 @@ export async function executeChoice(
         break;
       case "flag_red":
         if (choiceId === "chat") return handlers.startEditing(target.prefill) ? { status: "handoff" } : { status: "failed" };
-        if (choiceId === "keep" && target.flagIds[0] && text.length >= WAIVE_REASON_MIN_LENGTH) {
+        if (choiceId === "keep" && target.flagIds.length === 1 && text.length >= WAIVE_REASON_MIN_LENGTH) {
           await handlers.keepFlag(target.flagIds[0], text);
           return { status: "done" };
         }
+        // Chế độ 1: nhóm cờ đỏ AI, giữ nguyên từng cờ đang chọn kèm cùng một lý do
+        if (choiceId === "keep" && target.flagIds.length > 1 && text.length >= WAIVE_REASON_MIN_LENGTH)
+          return writeSequentially(target.flagIds, text, handlers, "keepFlag");
         break;
       case "flag_yellow_group":
         if (choiceId === "chat") return handlers.startEditing(target.prefill) ? { status: "handoff" } : { status: "failed" };
