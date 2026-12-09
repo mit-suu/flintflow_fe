@@ -128,6 +128,8 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
       setReason("");
       setConciseRecord(false);
       await reload();
+      // Phát hành dùng hết xác nhận cờ nghi sai (cờ vẫn mở): hỏi lại để không còn hiện "Đã xác nhận" cho bản vừa phát hành
+      if (kind === "release") await review.reloadAcknowledgements();
       onChanged();
     } catch (err) {
       setError(L.errorText(err, t("actionFailed")));

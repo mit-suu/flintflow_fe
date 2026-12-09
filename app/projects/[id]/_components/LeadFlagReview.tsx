@@ -28,6 +28,11 @@ export interface LeadFlagReviewState {
   busyId: string | null;
   error: string | null;
   acknowledge: (flagId: string, note: string) => Promise<void>;
+  /**
+   * Hỏi lại BE trạng thái xác nhận. Ký baseline / phát hành dùng hết xác nhận mà tập cờ nghi sai không đổi (cờ vẫn mở), nên
+   * hook không tự biết: nơi gọi phải gọi hàm này sau khi ký / phát hành thành công.
+   */
+  reloadAcknowledgements: () => Promise<void>;
 }
 
 /**
@@ -98,8 +103,12 @@ export function useLeadFlagReview(projectId: string, flags: readonly Flag[], isL
     [projectId, loadAcks, ackFailed]
   );
 
+  const reloadAcknowledgements = useCallback(async () => {
+    if (isLead && suspectedKey !== "") await loadAcks();
+  }, [isLead, suspectedKey, loadAcks]);
+
   const pending = suspected.filter((f) => !acks.has(f.id)).length;
-  return { kept, suspected, acks, pending, memberNames, busyId, error, acknowledge };
+  return { kept, suspected, acks, pending, memberNames, busyId, error, acknowledge, reloadAcknowledgements };
 }
 
 interface BlocksProps {
