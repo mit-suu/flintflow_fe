@@ -613,23 +613,28 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     return seqs.length ? Math.max(...seqs) : null;
   }, [spineState.spine]);
 
+  const { reload: reloadSpine, replace: replaceSpine } = spineState;
+
+  // Waive / Giữ nguyên ghi `flags[]` vào Spine ⇒ `spine_version` tăng, nhưng response chỉ trả cờ. Nâng `versionRef` ngay từ
+  // kết quả đọc lại Spine (chỉ trông vào effect theo `spineState.version` thì lệnh ghi kế tiếp, vd Chốt baseline, chạy
+  // trước effect ⇒ `base_version` cũ hơn một bậc ⇒ 409 SPINE_VERSION_CONFLICT).
   const handleFlagWaive = useCallback(
     async (flagId: string, reason: string) => {
       await waiveFlagFn(flagId, reason);
+      bumpVersion(await reloadSpine());
       void reloadProgress();
     },
-    [waiveFlagFn, reloadProgress]
+    [waiveFlagFn, reloadSpine, bumpVersion, reloadProgress]
   );
-  /** FLF-329: cờ đỏ chỉ có "Giữ nguyên + lý do" — cờ vẫn chặn nên readiness không đổi, vẫn tải lại cho đồng bộ. */
+  /** FLF-329/528: "Giữ nguyên + lý do" ghi Spine, và cờ đỏ AI đã giữ thì hết chặn ⇒ Lead ký ngay, cần `base_version` mới. */
   const handleFlagKeep = useCallback(
     async (flagId: string, reason: string) => {
       await keepFlagFn(flagId, reason);
+      bumpVersion(await reloadSpine());
       void reloadProgress();
     },
-    [keepFlagFn, reloadProgress]
+    [keepFlagFn, reloadSpine, bumpVersion, reloadProgress]
   );
-
-  const { reload: reloadSpine, replace: replaceSpine } = spineState;
 
   const handleFlagRecompute = useCallback(async () => {
     // Lỗi tính lại cờ đã nằm ở `flagsError` của panel; vẫn đọc lại Spine như trước
