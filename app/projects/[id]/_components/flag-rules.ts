@@ -16,6 +16,8 @@ const EXTRA_RULES = [
   "actor_name_shape",
   // Mode 1 §4.13: hình người dùng vẽ sẵn không còn khớp dữ liệu — mở CR để thay bằng sơ đồ vẽ lại
   "original_diagram_stale",
+  // Ảnh use case gốc chưa vẽ đủ use case của mô tả — nhắc, FlintFlow không tự vẽ thêm
+  "original_diagram_incomplete",
   "function_without_uc",
   "usecase_floating",
   "usecase_relation_invalid",
