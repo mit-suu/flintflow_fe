@@ -75,6 +75,35 @@ describe("Mode1FlagsPanel", () => {
     expect(screen.getAllByRole("link", { name: "Tạo CR" })).toHaveLength(2);
   });
 
+  it("FLF-528: cờ đỏ AI đã Giữ nguyên kèm lý do không còn nằm trong cờ đỏ chặn release; cờ đỏ AI chưa giữ và cờ đỏ của Code vẫn chặn", () => {
+    const ai = { rule_id: "ai_review", lens: "requirement_conflict", message: "7 ngày so với 24 giờ" };
+    renderWithIntl(
+      <Mode1FlagsPanel
+        projectId={P}
+        flags={[
+          flag("KEPT", { ...ai, kept_reason: "Phiên 7 ngày chỉ áp cho đăng nhập ghi nhớ thiết bị." }),
+          flag("OPEN", { ...ai, message: "Chat 10 giây so với 3 giây" }),
+          // Cờ đỏ của Code: có lý do giữ nguyên vẫn chặn
+          flag("CODE", { kept_reason: "Ghi chú nhưng luật Code vẫn chặn." }),
+        ]}
+      />
+    );
+    const list = screen.getByRole("region", { name: "Cờ đỏ đang chặn release" });
+    expect(within(list).getByText("Cờ đỏ đang chặn release (2)")).toBeInTheDocument();
+    expect(within(list).queryByText("7 ngày so với 24 giờ")).not.toBeInTheDocument();
+    expect(within(list).getByText("Chat 10 giây so với 3 giây")).toBeInTheDocument();
+    expect(within(list).getByText("Business Rules trống")).toBeInTheDocument();
+  });
+
+  it("FLF-528: chỉ còn cờ đỏ AI đã giữ nguyên ⇒ báo không còn cờ đỏ", () => {
+    renderWithIntl(
+      <Mode1FlagsPanel projectId={P} flags={[flag("KEPT", { rule_id: "ai_review", lens: "requirement_conflict", kept_reason: "Phiên 7 ngày chỉ áp cho đăng nhập ghi nhớ thiết bị." })]} />
+    );
+    const list = screen.getByRole("region", { name: "Cờ đỏ đang chặn release" });
+    expect(within(list).getByText("Không còn cờ đỏ nào.")).toBeInTheDocument();
+    expect(within(list).queryByRole("link", { name: "Tạo CR" })).not.toBeInTheDocument();
+  });
+
   it("cờ đã đóng / cờ vàng không chặn; hết cờ đỏ ⇒ báo không còn", () => {
     renderWithIntl(
       <Mode1FlagsPanel

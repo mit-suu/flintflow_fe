@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import TopBar from "@/components/layout/TopBar";
 import { BackLink as UiBackLink, Skeleton } from "@/components/ui";
 import { useRouter, useSearchParams } from "next/navigation";
+import { safeReturnTo } from "@/components/credits/safe-return-to";
 import { ApiClientError } from "@/lib/api/client";
 import { fetchCheckout, formatVnd, type PaymentIntentDTO } from "../../../../lib/api/billing";
 import { emitNotificationsChanged } from "../../../../lib/api/notifications";
@@ -36,7 +37,7 @@ function BackLink() {
   return <UiBackLink href="/home/billing">{t("back")}</UiBackLink>;
 }
 
-function Checkout({ intentId }: { intentId: string }) {
+function Checkout({ intentId, returnTo }: { intentId: string; returnTo: string | null }) {
   const t = useTranslations("app.checkout");
   const format = useFormatter();
   const locale = useLocale();
@@ -139,9 +140,13 @@ function Checkout({ intentId }: { intentId: string }) {
       </div>
 
       {detail.status === "succeeded" ? (
-        <div className="px-3.5 py-3 rounded-control text-body font-semibold bg-success-soft text-success">
-          {t("succeeded", { credits: format.number(detail.credits) })}
-        </div>
+        <>
+          <div className="px-3.5 py-3 rounded-control text-body font-semibold bg-success-soft text-success">
+            {t("succeeded", { credits: format.number(detail.credits) })}
+          </div>
+          {/* Mở từ hộp hết credit của dự án ⇒ quay lại đúng dự án để bấm Chạy tiếp / Thử lại */}
+          {returnTo && <UiBackLink href={returnTo}>{t("backToProject")}</UiBackLink>}
+        </>
       ) : detail.status === "failed" ? (
         <div className="px-3.5 py-3 rounded-control text-body font-semibold bg-error-container text-on-error-container">
           {t("failed")}
@@ -208,7 +213,9 @@ function Checkout({ intentId }: { intentId: string }) {
 function CheckoutFromQuery() {
   const t = useTranslations("app.checkout");
   const router = useRouter();
-  const intentId = useSearchParams().get("intentId");
+  const searchParams = useSearchParams();
+  const intentId = searchParams.get("intentId");
+  const returnTo = safeReturnTo(searchParams.get("returnTo"));
   const { org: activeOrg, loading: orgLoading, error: orgError } = useActiveOrganizationState();
   const isViewer = !orgLoading && !orgError && activeOrg?.role === "viewer";
   const isAnalyst = !orgLoading && !orgError && activeOrg?.role === "analyst";
@@ -239,7 +246,7 @@ function CheckoutFromQuery() {
   }
 
   // key: đổi intentId thì dựng lại state từ đầu
-  return <Checkout key={intentId} intentId={intentId} />;
+  return <Checkout key={intentId} intentId={intentId} returnTo={returnTo} />;
 }
 
 export default function CheckoutPage() {

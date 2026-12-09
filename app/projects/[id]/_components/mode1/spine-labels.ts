@@ -100,6 +100,7 @@ export const RULE_KEYS = [
   "verification_orphan",
   "import_needs_review",
   "original_diagram_stale",
+  "original_diagram_incomplete",
   "accepted_as_is",
   "goal_not_covered",
   "feature_no_goal",

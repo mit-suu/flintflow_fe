@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import InfoTip from "@/components/ui/info-tip";
 import type { Flag } from "@/types/spine";
-import type { RedrawReport } from "../flag-rules";
+import { isBlockingFlag, type RedrawReport } from "../flag-rules";
 import Mode1FlagsPanel, { type FlagsFocus } from "./Mode1FlagsPanel";
 import ReviewPackagePanel from "./ReviewPackagePanel";
 import AutoPassedChip from "../AutoPassedChip";
@@ -37,6 +37,7 @@ interface Mode1WorkspaceToolsProps {
   flagsFocus?: FlagsFocus | null;
   /** Mở thẻ giải quyết lần lượt cờ vàng trong chat. */
   onResolveYellow?: () => void;
+  onResolveRed?: () => void;
   /** Bấm cờ ⇒ bôi phần tử + chỗ nhắc tới nó trên tài liệu, trả số chỗ nhắc tới. */
   onShowFlag?: (flag: Flag) => Promise<number | null>;
 }
@@ -59,6 +60,7 @@ export default function Mode1WorkspaceTools({
   onShowSection,
   flagsFocus = null,
   onResolveYellow,
+  onResolveRed,
   onShowFlag,
 }: Mode1WorkspaceToolsProps) {
   const t = useTranslations("mode1.workspaceTools");
@@ -71,7 +73,7 @@ export default function Mode1WorkspaceTools({
           {t("flagsTitle")}
           <InfoTip text={tFlags("intro")} />
         </h3>
-        <Mode1FlagsPanel projectId={projectId} flags={flags} readOnly={readOnly} onRedraw={onRedraw} onShowSection={onShowSection} focus={flagsFocus} onResolveYellow={onResolveYellow} onShowFlag={onShowFlag} />
+        <Mode1FlagsPanel projectId={projectId} flags={flags} readOnly={readOnly} onRedraw={onRedraw} onShowSection={onShowSection} focus={flagsFocus} onResolveYellow={onResolveYellow} onResolveRed={onResolveRed} onShowFlag={onShowFlag} />
       </section>
 
       {/* FLF-395: lần đổi mẫu kẹt, hoàn tác, mục thiếu sau đổi mẫu — lối vào "Đổi mẫu" ở menu ⋯ của header */}
@@ -87,7 +89,8 @@ export default function Mode1WorkspaceTools({
         refreshToken={refreshToken}
         role={readOnly ? "viewer" : orgRole}
         migrationMissing={openTemplateEmpty(flags).length}
-        redFlags={flags.filter((f) => f.level === "red" && !f.resolved_at && !f.waived_by_user)}
+        redFlags={flags.filter(isBlockingFlag)}
+        allFlags={flags}
         onChanged={onSpineChanged}
       />
     </div>

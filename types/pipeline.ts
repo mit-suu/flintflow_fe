@@ -220,6 +220,7 @@ export type PipelineErrorCode =
   | "CHANGE_RANGE_INVALID"
   | "NOTHING_TO_UNDO"
   | "BASELINE_BLOCKED"
+  | "SUSPECTED_FLAGS_UNACKNOWLEDGED"
   | "RATE_LIMIT_EXCEEDED"
   | "AI_PROVIDER_ERROR"
   | "NOT_IMPLEMENTED";
@@ -326,7 +327,7 @@ export type StepEvent =
       /** Lời AI ở cổng chốt cuối giai đoạn; vắng ở dự án cũ. */
       message_vi?: string;
     }
-  | { type: "error"; step_id: string; code: PipelineErrorCode; message: string; retryable: boolean };
+  | { type: "error"; step_id: string; code: PipelineErrorCode; message: string; retryable: boolean; meta?: { cost: number; available: number } };
 
 export type PhaseGateEvent = Extract<StepEvent, { type: "phase_gate" }>;
 
@@ -353,7 +354,7 @@ export interface RunState {
    * FLF-332: `ai_error` ⇒ lượt gãy vì AI lỗi (đã tự thử lại, credit đã hoàn), bước **tạm dừng** chờ "Thử lại ngay / Để sau";
    * `/run-state/active` vẫn trả lượt này sau khi mở lại trang. Thiếu/null ⇒ gián đoạn thường.
    */
-  paused_reason?: "ai_error" | null;
+  paused_reason?: "ai_error" | "credits" | null;
   /** BF §3.2: userId + tên người khởi động lượt — câu hỏi đang chờ treo ở người này. Vắng ⇒ dữ liệu cũ, coi như của mình. */
   by?: string | null;
   by_name?: string | null;

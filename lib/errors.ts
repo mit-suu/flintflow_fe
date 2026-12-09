@@ -86,7 +86,8 @@ export const friendlyError = (code: string, rawMessage = "", locale: Locale = cu
       return { message: t("regenerateLimit"), actions: [DISMISS] };
 
     case "INSUFFICIENT_CREDIT":
-      return { message: t("insufficientCredit"), actions: [RETRY] };
+      // FLF-537: phần bước đã viết được giữ ⇒ nạp xong là chạy tiếp, không phải làm lại từ đầu
+      return { message: t("insufficientCredit"), actions: [{ kind: "retry", label: t("actions.continue") }] };
 
     case "NEEDS_USER_INPUT":
       return { message: t("needsUserInput"), actions: [RETRY] };
@@ -98,6 +99,9 @@ export const friendlyError = (code: string, rawMessage = "", locale: Locale = cu
 
     case "BASELINE_BLOCKED":
       return { message: t("baselineBlocked"), actions: [{ kind: "dismiss", label: t("actions.viewFlags") }] };
+
+    case "SUSPECTED_FLAGS_UNACKNOWLEDGED":
+      return { message: t("suspectedUnacknowledged"), actions: [{ kind: "dismiss", label: t("actions.viewFlags") }] };
 
     case "NO_WORKING_DRAFT":
       // FLF-264: tài liệu tự dựng khi đọc ⇒ mã này chỉ còn nghĩa "dự án chưa chạy bước nào", không có việc gì để mời làm

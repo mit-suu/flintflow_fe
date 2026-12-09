@@ -109,6 +109,7 @@
     "friendlyErrors": {
       "actions": {
         "retry": "Try again",
+        "continue": "Continue",
         "understood": "Got it",
         "cancelAndRerun": "Cancel the old run and rerun",
         "gotoStep": "Go to “{step}”",
@@ -123,10 +124,11 @@
       "spineVersionConflict": "The document was just updated in another step. The latest version has been loaded.",
       "callLimit": "This step has used all 8 AI calls. Accept what you have, or reopen the step after revising the request.",
       "regenerateLimit": "All 3 regenerations for this step are used up. Message me in the chat to say exactly what to change.",
-      "insufficientCredit": "Not enough credit to continue. Top up, then run this step again.",
+      "insufficientCredit": "Not enough credit to continue. What was written is kept; add credits, then select Continue.",
       "needsUserInput": "The AI returned an invalid result after 3 attempts. You can run it again, or describe your request more clearly in the chat.",
       "systemError": "The system hit an error while processing this step. Content written earlier is kept.",
-      "baselineBlocked": "Can't sign the baseline: there are unresolved red flags. Resolve each flag or waive it with a reason, then Accept again.",
+      "suspectedUnacknowledged": "Can't sign the baseline: some suspected business errors are not acknowledged by the Lead. Open the Review panel, acknowledge each one, then Accept again.",
+      "baselineBlocked": "Can't sign the baseline: there are unresolved red flags. Fix the content for each flag (a conflict flag can be kept with a reason), then Accept again.",
       "noWorkingDraft": "The project has no content to build a document from yet.",
       "notPipelineSession": "This chat session is for Q&A only - document drafting runs in the main session. Click \"Back to main session\" to continue.",
       "orgRoleForbidden": "The Viewer role can only view documents - it can't run AI steps or edit content. Ask a Lead to change your role if needed.",
@@ -586,6 +588,8 @@
       "leadOnlyPurchase": "Only the organization Lead can buy credits or change the plan. When the organization needs more credits, let your Lead know.",
       "packageLabel": "{credits}-credit pack",
       "bestValue": "Best value",
+      "enoughForProject": "Enough for the project",
+      "projectNeeds": "The project needs about {credits} more credits to continue.",
       "perCredit": "≈ {price} per credit",
       "creditUnit": {
         "one": "credit",
@@ -615,6 +619,7 @@
     "checkout": {
       "title": "Transaction",
       "back": "Back to billing",
+      "backToProject": "Back to project",
       "loading": "Loading transaction…",
       "loadFailed": "Could not load the transaction",
       "notFound": "Transaction not found",
@@ -644,7 +649,9 @@
       "credit_topup_requested": {
         "title": "Your organization needs credits",
         "body": "A member is out of credits for AI runs; the organization wallet has {available} credits available. Top up under Credits & Billing.",
-        "bodyNeeded": "A member is out of credits for AI runs (about {needed} more needed); the organization wallet has {available} credits available. Top up under Credits & Billing."
+        "bodyNeeded": "A member is out of credits for AI runs (about {needed} more needed); the organization wallet has {available} credits available. Top up under Credits & Billing.",
+        "summaryDraft": "Project \"{project}\" has {turns, plural, =0 {no changes yet} one {# change, {sections} sections} other {# changes, {sections} sections}}.",
+        "summaryCrs": "Project \"{project}\" has {count, plural, =0 {no change requests} one {# change request} other {# change requests}} logged since the last approved version."
       },
       "credit_topped_up": {
         "title": "{credits} credits were added to the organization",
@@ -1956,7 +1963,8 @@
       "commentsLoadFailed": "Could not load comments",
       "commentCreateFailed": "Could not pin the comment. Please try again.",
       "commentResolveFailed": "Could not resolve this comment. Please try again.",
-      "sourcesLoadFailed": "Could not load document sources"
+      "sourcesLoadFailed": "Could not load document sources",
+      "changeTurnsLoadFailed": "Could not load the list of changes"
     },
     "document": {
       "status": {
@@ -2071,6 +2079,9 @@
       "notWaivable": "Can't be waived",
       "waivedCount": "Waived ({count})",
       "waiveHeading": "Skip this issue?",
+      "conflictLabel": "Conflict",
+      "keepConflictNote": "Keep as is with a reason: the flag stops blocking and the Lead will see the reason when reviewing.",
+      "keepConflictTitle": "Records why it is kept as is. The flag stops blocking and the Lead will see the reason when reviewing.",
       "keepHeading": "Keep this issue as is?",
       "keepStillBlocks": "The reason is recorded, but a red flag still blocks submitting and baselining until the content is fixed.",
       "keepPlaceholder": "Why is this not fixed yet? The Lead will read this reason when reviewing.",
@@ -2738,6 +2749,7 @@
     "gateFlags": {
       "keepFailed": "Couldn’t keep this issue as is, please try again.",
       "blocking": "Can’t sign the baseline yet - {count, plural, one {# red flag is} other {# red flags are}} still open:",
+      "suspected": "The Lead needs to acknowledge {count, plural, one {# suspected business error} other {# suspected business errors}} before the baseline can be signed (acknowledge each in the Review panel):",
       "goToBlockedLabel": "See what’s blocking: {message}",
       "goToBlocked": "See what’s blocking",
       "red": "Issue to resolve: ",
@@ -3188,6 +3200,7 @@
       "tbd_left": "Requirement still has an open value (TBD)",
       "must_not_shall": "Requirement sentence uses must instead of shall",
       "compound_requirement": "Requirement sentence bundles several things",
+      "usecase_actor_no_permission": "Use case actor has no permission on the screen",
       "statement_stale": "Requirement sentences no longer match the function",
       "unconfirmed_assumption": "Unconfirmed assumption",
       "section_stale_at_baseline": "Section needs rewriting",
@@ -3206,6 +3219,7 @@
       "system_name_missing": "System name missing",
       "actor_name_shape": "Actor name not in the expected form",
       "original_diagram_stale": "Original figure out of sync with data",
+      "original_diagram_incomplete": "Original diagram missing use cases",
       "function_without_uc": "Function not in any use case",
       "usecase_floating": "Use case not linked to an actor",
       "usecase_relation_invalid": "Invalid relation between use cases",
@@ -3367,6 +3381,20 @@
       "editByChat": "Edit via chat",
       "editByChatPrefill": "Change the decision \"{topic}\" (currently \"{answer}\") to "
     },
+    "leadReview": {
+      "loadFailed": "Couldn't load the acknowledgement status. Please try again.",
+      "acknowledgeFailed": "Couldn't acknowledge this flag. Please try again.",
+      "keptTitle": "Conflicts kept as is ({count})",
+      "keptReason": "Reason for keeping: {reason}",
+      "keptBy": "Kept by: {name}",
+      "suspectedTitle": "Suspected business errors to acknowledge ({count})",
+      "suspectedHint": "The AI suspects the following are wrong for the business. Read and acknowledge each one before approving.",
+      "acknowledged": "Acknowledged",
+      "acknowledge": "Acknowledge",
+      "noteLabel": "Acknowledgement note",
+      "notePlaceholder": "Note (optional)",
+      "pendingLeft": "{count, plural, one {# flag} other {# flags}} not acknowledged yet."
+    },
     "baseline": {
       "title": "Lock baseline",
       "confirmApproveTitle": "Approve baseline?",
@@ -3380,6 +3408,8 @@
       "lockingNote": "Locking this version. The request has been sent and can no longer be cancelled - please wait.",
       "blockedHint": "{count, plural, one {# issue} other {# issues}} to resolve before locking",
       "blockedHintSentence": "{count, plural, one {# issue} other {# issues}} to resolve before locking.",
+      "unacknowledgedHint": "{count, plural, one {# suspected business error is} other {# suspected business errors are}} not acknowledged yet",
+      "unacknowledgedSentence": "{count, plural, one {# suspected business error is} other {# suspected business errors are}} not acknowledged yet - acknowledge each one above before approving.",
       "fixAtStep": "Fix at step {step}",
       "pendingForLead": "The Analyst submitted this version at {time} and it is waiting for your approval.",
       "approve": "Approve",
@@ -3429,6 +3459,8 @@
       "nothingPending": "Nothing is waiting for your decision right now.",
       "historyTitle": "Edit history",
       "historyHint": "The 20 most recent changes, newest first.",
+      "draftHistoryTitle": "Changes",
+      "draftHistoryHint": "Each accepted step, direct edit or undo is one entry. Select one to see it in the document.",
       "answerInChat": "Answer in chat",
       "answerInChatPrefill": "Answer to the question \"{question}\": ",
       "openQuestionsTitle": "Open questions ({count})",
@@ -3446,6 +3478,45 @@
       "chipAria": "Source documents for this item ({count} paragraphs)",
       "popoverLabel": "Source documents",
       "openDocument": "Open document"
+    },
+    "outOfCredit": {
+      "title": "Out of credits",
+      "costLine": "This task needs about {cost} credits, the organization wallet has {available}.",
+      "blockedLine": "The organization wallet does not have enough credits for this task.",
+      "loadingProgress": "Checking what has been done…",
+      "doneDraft": "Done so far: {turns, plural, =0 {no changes yet} one {# change, {sections} sections} other {# changes, {sections} sections}}.",
+      "doneCrs": "Since the last approved version: {count, plural, =0 {no change requests yet} one {# change request logged} other {# change requests logged}}.",
+      "remaining": "Remaining: about {credits} credits to finish drafting.",
+      "remainingEstimate": "(estimate, refined once the screen list is set)",
+      "resumeHint": "What has been done is kept. After topping up, select Continue.",
+      "retryHint": "After adding credits, select Try again.",
+      "topUp": "Add credits",
+      "upgrade": "Upgrade plan",
+      "sendToLead": "Send to Lead",
+      "sent": "Credit request sent to the Lead.",
+      "sendFailed": "Could not send the request. Please try again.",
+      "close": "Close"
+    },
+    "draftChanges": {
+      "loading": "Loading…",
+      "empty": "No changes yet.",
+      "kind": {
+        "edit": "Direct edit",
+        "undo": "Undo",
+        "importReview": "AI review while importing the file",
+        "system": "System update",
+        "cr": "Change request {id}"
+      },
+      "undone": "undone",
+      "otherPhase": "Other",
+      "nonScreen": "Functions not on any screen",
+      "screenFallback": "Screen",
+      "sectionCount": "{count, plural, =0 {no sections changed} one {# section} other {# sections}}",
+      "more": "+{count} more",
+      "sectionGone": "{count, plural, one {# section was removed later} other {# sections were removed later}}",
+      "detailFailed": "Could not load the details of this entry.",
+      "showSinceImport": "Show all changes since the uploaded file ({count} sections)",
+      "hideSinceImport": "Clear changes since the uploaded file"
     },
     "editHistory": {
       "loading": "Loading…",
@@ -4084,6 +4155,7 @@
     "PACKAGE_ALREADY_SUBMITTED": "The change package is already awaiting Lead review and cannot be submitted again.",
     "NOTHING_TO_UNDO": "Nothing left to undo.",
     "BASELINE_BLOCKED": "There are unresolved red flags - the baseline can't be recorded yet.",
+    "SUSPECTED_FLAGS_UNACKNOWLEDGED": "Some suspected business errors are not acknowledged - the Lead must acknowledge each one, then try again.",
     "BASELINE_ALREADY_SUBMITTED": "The document is already waiting for the Lead to approve it.",
     "NO_PENDING_SUBMISSION": "Nothing is waiting for approval. Please reload the page.",
     "REJECTION_COMMENTS_OPEN": "Some comments from the Lead's rejection have not been handled yet.",
@@ -5426,6 +5498,7 @@
         "tbd_left": "Requirement still has an open value (TBD)",
         "must_not_shall": "Requirement sentence uses must instead of shall",
         "compound_requirement": "Requirement sentence bundles several things",
+        "usecase_actor_no_permission": "Use case actor has no permission on the screen",
         "statement_stale": "Requirement sentences no longer match the function",
         "usecase_relation_invalid": "Invalid include/extend relation",
         "unconfirmed_assumption": "Unconfirmed assumption",
@@ -5456,6 +5529,7 @@
         "import_title_content_mismatch": "Heading and content differ",
         "verification_orphan": "Verification points to a missing requirement",
         "original_diagram_stale": "Original diagram out of sync with data",
+        "original_diagram_incomplete": "Original diagram missing use cases",
         "accepted_as_is": "Accepted as is",
         "goal_not_covered": "Goal not covered",
         "feature_no_goal": "Feature serves no goal",
@@ -5701,6 +5775,7 @@
         "CR_VALUE_CHANGED": "The item was edited elsewhere after the proposal - rerun the proposal, then check again.",
         "CORE_STEP_REQUIRED": "This step always runs or already has data - it cannot be turned off.",
         "STEP_NOT_IN_PLAN": "The step is not in the project's plan.",
+        "SUSPECTED_FLAGS_UNACKNOWLEDGED": "Some suspected business errors are not acknowledged - acknowledge each one, then approve again.",
         "BASELINE_BLOCKED": "There are unresolved red flags - baseline v1 cannot be signed yet.",
         "RATE_LIMIT_EXCEEDED": "The AI server refused the request (quota exceeded, no billing attached, or calls too fast). Check the AI provider account and try again.",
         "AI_PROVIDER_ERROR": "The AI server failed or returned nothing - try again; if it keeps happening, check the server log.",
@@ -5727,6 +5802,7 @@
       "yellowTitle": "Yellow flags ({count})",
       "yellowSub": "Not blocking review. Open a section to see its flags.",
       "yellowResolve": "Resolve one by one",
+      "redResolve": "Resolve one by one",
       "yellowNoSection": "General",
       "yellowAria": "Yellow flags",
       "related": "{count, plural, one {# other place mentions it, highlighted in the document} other {# other places mention it, highlighted in the document}}",
@@ -5776,6 +5852,7 @@
       "listAria": "Change requests in the package",
       "empty": "No change has been written to the draft since the last release. Every change request the BA confirms lands in this package.",
       "blockedEmpty": "No change to submit yet.",
+      "blockedUnacknowledged": "{count, plural, one {# suspected business error is} other {# suspected business errors are}} not acknowledged - acknowledge each one before approving or releasing.",
       "blockedRed": "{count, plural, one {# red flag} other {# red flags}} still open - resolve via change requests before submitting to the Lead.",
       "blockedTitle": "Can't submit or release yet",
       "blockedFlagsAria": "Blocking red flags",

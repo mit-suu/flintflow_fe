@@ -1158,7 +1158,43 @@ export const handlers = [
     return ok(result);
   }),
 
-  http.get(api("/projects/:projectId/changes"), () => ok(mockChangesLog.slice(-20))),
+  http.get(api("/projects/:projectId/changes"), ({ request }) => {
+    const txn = new URL(request.url).searchParams.get("txn");
+    return ok(txn ? mockChangesLog.filter((c) => c.txn === txn) : mockChangesLog.slice(-20));
+  }),
+
+  // UC-93: mỗi lô trong log mock là một lượt "Sửa trực tiếp" (hoặc lượt của bước khi có `step_id`); `turn_id` = `t<seq đầu>`
+  http.get(api("/projects/:projectId/change-turns"), () => {
+    const txns = [...new Set(mockChangesLog.map((c) => c.txn))];
+    const turns = txns.map((txn) => {
+      const rows = mockChangesLog.filter((c) => c.txn === txn);
+      return {
+        turn_id: `t${rows[0].seq}`,
+        kind: rows[0].step_id ? "step" : rows.some((c) => c.op === "revert") ? "undo" : "edit",
+        import_review: false,
+        step_id: rows[0].step_id,
+        phase: rows[0].step_id ? rows[0].step_id.split(".")[0] : null,
+        loop_key: rows[0].step_id?.split("@")[1] ?? null,
+        started_at: rows[0].at,
+        at: rows[rows.length - 1].at,
+        by: rows[0].by,
+        by_name: null,
+        cr_id: null,
+        txns: [txn],
+        sections: [],
+        counts: { added: 0, changed: rows.length, removed: 0 },
+        summary: [],
+        undone: false,
+      };
+    });
+    return ok({ turns, import_seed_at: null, sections_since_import: [] });
+  }),
+
+  http.get(api("/projects/:projectId/change-turns/:turnId/changes"), ({ params }) => {
+    const first = mockChangesLog.find((c) => `t${c.seq}` === params.turnId);
+    if (!first) return fail(404, "CHANGE_TURN_NOT_FOUND", "Không tìm thấy lượt thay đổi này.");
+    return ok(mockChangesLog.filter((c) => c.txn === first.txn).map(({ seq, op, path, before, value, at }) => ({ seq, op, path, before, value, at })));
+  }),
 
   http.get(api("/projects/:projectId/traceability"), ({ request }) => {
     const url = new URL(request.url);

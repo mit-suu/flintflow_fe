@@ -12,6 +12,7 @@ import { tStep } from "@/lib/i18n";
 import { hookErrorText } from "@/lib/hook-errors";
 import { shownDocumentLanguage } from "@/lib/document-language";
 import { blockHasRealText, isGuidanceOnly } from "@/lib/instruction-text";
+import { isFigureTableListHeading } from "@/lib/figure-table-lists";
 import { useDocument, type DocumentUpdate, type UseDocumentResult } from "../hooks/useDocument";
 import AnchoredPopover from "./AnchoredPopover";
 import DocumentLanguageChip from "./DocumentLanguageChip";
@@ -21,6 +22,7 @@ import type { Block, InlineRun, RenderedSection, SectionStatus, TableCell } from
 import type { Flag } from "@/types/flags";
 import type { DocumentLanguage } from "@/types/project";
 import type { RequirementSourceRef } from "@/types/sources";
+import { isBlockingFlag } from "./flag-rules";
 import SourceChip, { sectionEntityPath } from "./SourceChip";
 import { AiFollowBar } from "@/components/ui/ai-follow-bar";
 import { useAiFollow } from "@/lib/hooks/use-ai-follow";
@@ -88,6 +90,8 @@ interface DocumentPaneProps {
   onOpenFlags?: (level: "red" | "yellow") => void;
   /** Dự án import: nút vàng mở popup (giải quyết lần lượt + xem danh sách); không có ⇒ mở thẳng danh sách. */
   flagMenu?: FlagMenu;
+  /** Popup nút đỏ (dự án import): hàng đợi cờ đỏ, để Giữ nguyên cờ đỏ AI kèm lý do hoặc sửa qua CR. */
+  redFlagMenu?: FlagMenu;
   /** Bấm chấm số trên một mục ⇒ mở panel kiểm tra, lọc theo mục đó. */
   onOpenSectionIssues?: (sectionId: string) => void;
   /** Lỗi của lượt viết lại các mục cũ. */
@@ -135,6 +139,11 @@ interface DocumentPaneProps {
   aiWritingSectionIds?: readonly string[];
   /** Mốc bắt đầu lượt chạy (ms epoch) cho đồng hồ của thanh theo dõi. */
   aiWritingSince?: number | null;
+  /**
+   * UC-93: mục của lượt thay đổi đang chọn ở panel "Thay đổi" (hoặc mọi mục đã đổi so với file tải lên) ⇒ tô như mục vừa cập
+   * nhật và cuộn tới mục đầu tiên. Rỗng / không truyền ⇒ không tô.
+   */
+  focusSectionIds?: readonly string[];
   /** "Vẽ lại bằng mockup" (mở hộp chọn kiểu + phạm vi) / "Dùng ảnh gốc" (0 credit) cho màn của mục. */
   onScreenMockup?: (sectionId: string, action: "redraw" | "original") => Promise<void> | void;
   /**
@@ -1025,6 +1034,7 @@ function DocumentPaneView({
   onOpenIssues,
   onOpenFlags,
   flagMenu,
+  redFlagMenu,
   onOpenSectionIssues,
   rewriteError = null,
   onSectionsLoaded,
@@ -1045,6 +1055,7 @@ function DocumentPaneView({
   sources,
   aiWritingSectionIds = EMPTY_IDS,
   aiWritingSince = null,
+  focusSectionIds = EMPTY_IDS,
 }: Omit<DocumentPaneProps, "doc" | "refreshToken"> & { doc: UseDocumentResult }) {
   const t = useTranslations("workspace.document");
   const tHook = useTranslations("workspace.hookErrors");
@@ -1086,7 +1097,15 @@ function DocumentPaneView({
   });
   const progress = useUpdateRegions(scrollRef, lastDiff);
   const regionSet = useMemo(() => new Set(lastDiff?.regions ?? []), [lastDiff]);
-  const regionState = (key: string): UpdateState => (regionSet.has(key) ? (progress.settled.has(key) ? "settled" : "fresh") : null);
+  const focusSet = useMemo(() => new Set(focusSectionIds.map(sectionRegionKey)), [focusSectionIds]);
+  const regionState = (key: string): UpdateState =>
+    focusSet.has(key) ? "fresh" : regionSet.has(key) ? (progress.settled.has(key) ? "settled" : "fresh") : null;
+  // Chọn lượt khác ⇒ cuộn tới mục đầu tiên của lượt theo thứ tự tài liệu (mục đã bị xoá thì không có chỗ để cuộn)
+  useEffect(() => {
+    if (focusSet.size === 0) return;
+    const el = [...(scrollRef.current?.querySelectorAll<HTMLElement>("[data-update-region]") ?? [])].find((node) => focusSet.has(node.dataset.updateRegion ?? ""));
+    el?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, [focusSet]);
   const unseenRegions = lastDiff && progress.observed ? lastDiff.regions.filter((key) => !progress.seen.has(key)) : [];
   const [dismissedGeneric, setDismissedGeneric] = useState(0);
   const jumpToUnseen = () => {
@@ -1113,7 +1132,7 @@ function DocumentPaneView({
   const openFlags = flags.filter((f) => !f.resolved_at && (f.level === "red" || !f.waived_by_user)); // FLF-329: cờ đỏ giữ nguyên vẫn mở
   const issuesOf = (sectionId: string) => {
     const own = openFlags.filter((f) => f.section_id === sectionId);
-    return { count: own.length, blocking: own.some((f) => f.level === "red") };
+    return { count: own.length, blocking: own.some(isBlockingFlag) };
   };
   // Mẫu sau đổi mẫu có thể có nhiều heading cùng `section_id` (vd. ba mục giao diện cùng §4.1) ⇒ key thêm số thứ tự lần lặp
   const sectionKeys = sectionRenderKeys(document?.sections ?? []);
@@ -1178,7 +1197,7 @@ function DocumentPaneView({
           {issues && onOpenIssues && (
             // Nút đỏ / nút vàng riêng (hết màu nào ẩn nút màu đó); không có gì thì nút "ổn"
             <>
-              {issues.blocking > 0 && <FlagButton level="red" count={issues.blocking} onOpen={onOpenFlags ? () => onOpenFlags("red") : onOpenIssues} />}
+              {issues.blocking > 0 && <FlagButton level="red" count={issues.blocking} menu={redFlagMenu} onOpen={onOpenFlags ? () => onOpenFlags("red") : onOpenIssues} />}
               {issues.suggestions > 0 && (
                 <FlagButton level="yellow" count={issues.suggestions} menu={flagMenu} onOpen={onOpenFlags ? () => onOpenFlags("yellow") : onOpenIssues} />
               )}
@@ -1284,7 +1303,9 @@ function DocumentPaneView({
 
         {crDocumentView}
         {!crDocumentView && document &&
-          document.sections.map((section, i) => (
+          document.sections.map((section, i) =>
+            // Danh mục hình / bảng: bản Word tự dựng lại, không có gì để soạn ⇒ không hiện, như Record of Changes
+            isFigureTableListHeading(section.heading) ? null : (
             <SectionView
               key={sectionKeys[i]}
               section={section}
@@ -1310,7 +1331,7 @@ function DocumentPaneView({
               screenMockup={screenMockupState(section.id)}
               sources={sources}
             />
-          ))}
+            ))}
       </div>
 
       {footerStatus && <div className="absolute bottom-4 left-4 z-20">{footerStatus}</div>}

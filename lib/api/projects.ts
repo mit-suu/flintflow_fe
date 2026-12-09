@@ -137,7 +137,7 @@ export const runScreenMockups = (projectId: string, mode: ScreenMockupMode, scop
   apiCall<ScreenMockupRunView>(`/projects/${projectId}/screen-mockups`, {
     method: "POST",
     body: JSON.stringify({ mode, scope, ...(screenIds?.length ? { screen_ids: screenIds } : {}) }),
-  });
+  }, true, { ownCreditMessage: true });
 
 /** FLF-410: dùng lại ảnh gốc (giữ hình đã vẽ để bật lại không tốn credit). */
 export const disableScreenMockups = (projectId: string, scope: ScreenMockupScope, screenId?: string) =>

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { reportCreditBlockOnce } from "@/lib/credit-block";
 import { useLocale, useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
@@ -113,6 +114,11 @@ export default function ImportProgress({ projectId, foundTotal, doc, sections: a
   const stoppedByUser = doc.paused?.reason === "user";
   /** Loại thẻ dừng: người dùng dừng · hết credit · bước chạy nền bị gián đoạn (máy chủ khởi động lại / job lỗi) · AI lỗi. */
   const pauseKind = !doc.paused ? null : stoppedByUser ? "user" : doc.paused.reason === "credit_notice" ? "creditNotice" : doc.paused.reason === "credits" ? "credits" : doc.status === "baselining" ? "interrupted" : "ai";
+  // Hết credit khi đọc file ⇒ hộp hết credit một lần cho mỗi lần dừng; phần đã đọc giữ nên là Chạy tiếp
+  const creditPausedAt = pauseKind === "credits" ? (doc.paused?.at ?? null) : null;
+  useEffect(() => {
+    if (creditPausedAt) reportCreditBlockOnce(`import:${projectId}:${creditPausedAt}`, { cost: null, available: null, resumable: true });
+  }, [creditPausedAt, projectId]);
   // Dừng có ở bước đọc nội dung và kiểm tra AI (hai bước tốn credit theo lượt), khi đang chạy
   const canStop = !!onPause && (current === "read" || current === "check") && !doc.paused;
   // AI đang đọc: nhiều mục cùng lúc (BE reading), theo thứ tự trong file

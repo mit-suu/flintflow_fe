@@ -4,7 +4,7 @@ import type { PendingItem } from "@/types/pending-queue";
 import type { Spine } from "@/types/spine";
 import type { Locale } from "@/lib/i18n";
 import { assumptionText } from "../brief-labels";
-import { readableMessage } from "../flag-rules";
+import { isAiRedFlag, readableMessage } from "../flag-rules";
 import { CHOICES, GUIDANCE_CHOICES, GUIDANCE_CHOICES_AFTER_BASELINE, GUIDANCE_TARGET_PREFIX, choicesFor, type ChoiceDef, type ChoiceTarget } from "./resolve-queue-actions";
 
 /** Translator của namespace `workspace.resolveQueue` dạng lỏng (key động theo loại việc / lựa chọn). */
@@ -65,7 +65,7 @@ const mode1FlagView = (base: Omit<ItemView, "subject" | "question" | "quoteLines
     flagMessages: Object.fromEntries(flagList.map((f) => [f.id, f.message])),
     prefill: title,
     flagList,
-    choices: choicesFor(base.kind, true),
+    choices: choicesFor(base.kind, true, base.kind === "flag_red" && group.every(isAiRedFlag)),
   };
 };
 

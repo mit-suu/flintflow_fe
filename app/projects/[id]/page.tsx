@@ -158,6 +158,9 @@ import { useTurnNotice } from "./hooks/useTurnNotice";
 import DocsAssistantPanel from "./_components/google-docs/DocsAssistantPanel";
 import { isDocsAssistantEnabled } from "@/lib/google-auth";
 import { useSources } from "./hooks/useSources";
+import { useChangeTurns } from "./hooks/useChangeTurns";
+import OutOfCreditHost from "@/components/credits/out-of-credit-dialog";
+import { reportCreditBlock, toCreditBlock } from "@/lib/credit-block";
 import { sourcesByPath } from "./_components/SourceChip";
 import { ReferenceViewerProvider } from "./_components/reference-viewer/ReferenceViewerProvider";
 import type { ReviewOptionKey } from "./_components/review-proposal";
@@ -176,6 +179,7 @@ const viewportWidth = () => window.innerWidth;
 const diagramKey = (d: Pick<Diagram, "kind" | "owner_id">): string => `${d.kind}:${d.owner_id ?? ""}`;
 /** Toast tự tắt sau khoảng này — trước đây nó ở mãi và che nút Gửi của ô chat. */
 const TOAST_MS = 5000;
+const NO_TURN_FOCUS = { turnId: null, sinceImport: false, sections: [] as readonly string[] };
 /** Nút "Vẽ lại sơ đồ" dưới hình của mỗi mục trong DocumentPane — tạm ẩn; đổi thành `true` để hiện lại. */
 const REDRAW_SECTION_ENABLED = false;
 /** Tin AI của lượt hỏi trong lịch sử là `{reply, questions}` (BE ghi kèm câu hỏi) hoặc chữ thường — lấy phần lời đáp. */
@@ -442,6 +446,15 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
   // FLF-443: nguồn tài liệu tải một lần cho chip "Nguồn" (tài liệu + Hồ sơ). Viewer không đọc được nguồn (403) ⇒ không tải
   const requirementSources = useSources(projectId, ws.ready && ws.canEdit ? spineState.version : null);
   const sourceMap = useMemo(() => sourcesByPath(requirementSources.sources), [requirementSources.sources]);
+  // UC-93: trước baseline đầu tiên Lead / Analyst xem lượt thay đổi; chọn lượt ⇒ tài liệu tô các mục của lượt đó
+  const draftChangesEnabled = ws.ready && ws.canEdit && spineState.spine !== null && spineState.spine.baselines.length === 0;
+  // Chỉ tải khi tab Lịch sử đang mở: mỗi lần tài liệu đổi là một lượt đọc cả nhật ký thay đổi
+  const [draftChangesOpen, setDraftChangesOpen] = useState(false);
+  const changeTurnsActive = draftChangesEnabled && draftChangesOpen;
+  const changeTurns = useChangeTurns(projectId, changeTurnsActive ? spineState.version : null, changeTurnsActive);
+  const [turnFocus, setTurnFocus] = useState<{ turnId: string | null; sinceImport: boolean; sections: readonly string[] }>(NO_TURN_FOCUS);
+  const selectTurn = useCallback((turnId: string | null, sections: readonly string[]) => setTurnFocus({ turnId, sinceImport: false, sections }), []);
+  const toggleSinceImport = useCallback((on: boolean, sections: readonly string[]) => setTurnFocus(on ? { turnId: null, sinceImport: true, sections } : NO_TURN_FOCUS), []);
 
   // Panel phải: mỗi lúc một (rail icon). Mode 1 mở sẵn cột cờ & version.
   const [rightPanel, setRightPanel] = useState<WorkspacePanel | null>(mode1 ? "tools" : null);
@@ -633,23 +646,28 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     return seqs.length ? Math.max(...seqs) : null;
   }, [spineState.spine]);
 
+  const { reload: reloadSpine, replace: replaceSpine } = spineState;
+
+  // Waive / Giữ nguyên ghi `flags[]` vào Spine ⇒ `spine_version` tăng, nhưng response chỉ trả cờ. Nâng `versionRef` ngay từ
+  // kết quả đọc lại Spine (chỉ trông vào effect theo `spineState.version` thì lệnh ghi kế tiếp, vd Chốt baseline, chạy
+  // trước effect ⇒ `base_version` cũ hơn một bậc ⇒ 409 SPINE_VERSION_CONFLICT).
   const handleFlagWaive = useCallback(
     async (flagId: string, reason: string) => {
       await waiveFlagFn(flagId, reason);
+      bumpVersion(await reloadSpine());
       void reloadProgress();
     },
-    [waiveFlagFn, reloadProgress]
+    [waiveFlagFn, reloadSpine, bumpVersion, reloadProgress]
   );
-  /** FLF-329: cờ đỏ chỉ có "Giữ nguyên + lý do" — cờ vẫn chặn nên readiness không đổi, vẫn tải lại cho đồng bộ. */
+  /** FLF-329/528: "Giữ nguyên + lý do" ghi Spine, và cờ đỏ AI đã giữ thì hết chặn ⇒ Lead ký ngay, cần `base_version` mới. */
   const handleFlagKeep = useCallback(
     async (flagId: string, reason: string) => {
       await keepFlagFn(flagId, reason);
+      bumpVersion(await reloadSpine());
       void reloadProgress();
     },
-    [keepFlagFn, reloadProgress]
+    [keepFlagFn, reloadSpine, bumpVersion, reloadProgress]
   );
-
-  const { reload: reloadSpine, replace: replaceSpine } = spineState;
 
   const handleFlagRecompute = useCallback(async () => {
     // Lỗi tính lại cờ đã nằm ở `flagsError` của panel; vẫn đọc lại Spine như trước
@@ -978,6 +996,16 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     beforePhaseRun: () => confirmCreditAck(),
     onCreditAckRequired: () => confirmCreditAck(),
   });
+
+  // Lượt chạy bước dừng vì hết credit (luồng SSE hoặc mở lại trang thấy lượt tạm dừng) ⇒ hộp hết credit, phần đã viết giữ
+  // Chỉ báo lúc lỗi chuyển sang hết credit: thăm dò dựng lại cùng lượt tạm dừng không bật lại hộp người dùng vừa đóng
+  const runnerError = runner.state.error;
+  const lastCreditError = useRef(false);
+  useEffect(() => {
+    const block = toCreditBlock(runnerError, true);
+    if (block && !lastCreditError.current) reportCreditBlock(block);
+    lastCreditError.current = block !== null;
+  }, [runnerError]);
 
   // Lớp 5: tới lượt user mà tab đang ẩn thì đổi tiêu đề tab (và báo, nếu user đã cho phép)
   useTurnNotice(runner.state.status === "needs_input" || runner.state.status === "gate_ready", {
@@ -1566,6 +1594,11 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
         await spineState.reload();
         openIssues();
       }
+      if (err instanceof ApiClientError && err.code === "SUSPECTED_FLAGS_UNACKNOWLEDGED") {
+        // Lead chưa xác nhận hết cờ nghi sai nghiệp vụ (danh sách thật nằm ở khối xác nhận trong panel Kiểm tra) ⇒ tải lại cờ rồi mở panel
+        await spineState.reload();
+        openIssues();
+      }
       if (err instanceof ApiClientError && err.code === "REJECTION_COMMENTS_OPEN") {
         openComments((err.meta as { comment_ids?: string[] } | undefined)?.comment_ids);
       }
@@ -1912,6 +1945,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
   });
   /** Còn nhóm cờ vàng trong hàng và không bị khoá (AI chạy / CR đang hỏi) ⇒ có nút "Giải quyết lần lượt" ở Kiểm & chốt. */
   const yellowResolvable = mode1 && ws.canEdit && resolveQueue.levelGroups.yellow > 0 && queueBlockedReason === null;
+  const redResolvable = mode1 && ws.canEdit && resolveQueue.levelGroups.red > 0 && queueBlockedReason === null;
 
   if (!ws.ready) return <WorkspaceLoading projectId={projectId} />;
 
@@ -2029,6 +2063,11 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
   // 422 BASELINE_BLOCKED khi Accept ở S-9.5: danh sách cờ đang chặn đi kèm trong `meta.flags` (BUG-01)
   const blockingFlags: BlockingFlag[] | undefined =
     runner.state.error?.code === "BASELINE_BLOCKED" && Array.isArray(runner.state.error.meta?.flags)
+      ? (runner.state.error.meta.flags as BlockingFlag[])
+      : undefined;
+  // 422 SUSPECTED_FLAGS_UNACKNOWLEDGED khi Lead Accept ở S-9.5: cờ nghi sai nghiệp vụ chưa xác nhận đi kèm trong `meta.flags`
+  const suspectedFlags: BlockingFlag[] | undefined =
+    runner.state.error?.code === "SUSPECTED_FLAGS_UNACKNOWLEDGED" && Array.isArray(runner.state.error.meta?.flags)
       ? (runner.state.error.meta.flags as BlockingFlag[])
       : undefined;
   // Cờ MỚI của lượt này: BE chỉ báo số cờ đỏ/vàng tăng thêm (`red_delta`/`yellow_delta`), nên lấy chừng ấy cờ mở mới nhất.
@@ -2559,6 +2598,8 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
       </Collapse>
 
       <div className="flex-1 min-w-0 flex flex-col">
+      {/* Hộp hết credit: mọi lời gọi AI bị chặn vì ví không đủ (lỗi API, lỗi của lượt chạy bước) bật hộp này */}
+      {canEdit && <OutOfCreditHost projectId={projectId} canTopUp={ws.orgRole === "lead"} baselined={(spine?.baselines.length ?? 0) > 0} />}
       {/* z-20: menu tài khoản trong header nổi trên dải mờ của các pane bên dưới */}
       {/* Trên khung chat (thanh tiêu đề chat `z-20`): menu ⋯ của header thả xuống phải nằm trên badge "Tài liệu" */}
       <Collapse open={!focusMode} className="relative z-40">
@@ -2967,6 +3008,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
               settledAssumptionIds={settledAssumptionIds}
               onConfirmAssumptions={(ids) => confirmAllAssumptions(ids)}
               blockingFlags={blockingFlags}
+              suspectedFlags={suspectedFlags}
               canSignOff={ws.orgRole === "lead"}
               newFlags={newGateFlags}
               onFixFlag={fixFlagByChat}
@@ -3126,6 +3168,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
           projectName={documentName}
           sources={canEdit ? sourceMap : undefined}
           baselineVersions={spine?.baselines.map((b) => b.version) ?? []}
+          focusSectionIds={draftChangesEnabled ? turnFocus.sections : undefined}
           flags={flags}
           doc={doc}
           newerVersion={follow.hasNewer && followBusy ? { onApply: applyNewer, ...(staleWriteMessage ? { message: staleWriteMessage } : {}) } : null}
@@ -3141,6 +3184,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
           // (giải quyết lần lượt trong chat / xem danh sách cờ vàng ở Kiểm & chốt)
           onOpenFlags={mode1 ? openFlags : undefined}
           flagMenu={mode1 && resolveQueue.levelGroups.yellow > 0 ? { groups: resolveQueue.levelGroups.yellow, blockedReason: queueBlockedReason, onResolve: () => resolveQueue.startLevel("yellow") } : undefined}
+          redFlagMenu={mode1 && resolveQueue.levelGroups.red > 0 ? { groups: resolveQueue.levelGroups.red, blockedReason: queueBlockedReason, onResolve: () => resolveQueue.startLevel("red") } : undefined}
           onOpenSectionIssues={mode1 ? openSectionFlags : (sectionId) => openIssues(sectionId)}
           // Góp ý ghim vào mục (UC-49) — Viewer cũng góp ý được (BR-05: comment không đổi nội dung),
           // nhưng chỉ trên bản đã phát hành, nên ở bản nháp chỉ mở cho Lead/Analyst.
@@ -3283,6 +3327,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
                     flagsFocus={flagsFocus}
                     onShowFlag={showFlag}
                     onResolveYellow={yellowResolvable ? () => resolveQueue.startLevel("yellow") : undefined}
+                    onResolveRed={redResolvable ? () => resolveQueue.startLevel("red") : undefined}
                   />
                 )}
                 {/* FLF-395: dự án mode 2 đã có baseline vẫn đổi mẫu được — thẻ chỉ hiện khi có việc (kẹt, hoàn tác, mục thiếu) */}
@@ -3334,6 +3379,23 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
                     onDecideInChat={decideInChat}
                     sectionName={panelSectionName}
                     sources={sourceMap}
+                    draftChanges={
+                      draftChangesEnabled
+                        ? {
+                            data: changeTurns.data,
+                            loading: changeTurns.loading,
+                            error: changeTurns.error,
+                            loadDetail: changeTurns.loadDetail,
+                            selected: turnFocus.turnId,
+                            showSinceImport: turnFocus.sinceImport,
+                            onSelect: selectTurn,
+                            onToggleSinceImport: toggleSinceImport,
+                            sectionName: (id) => panelSectionNames.get(id),
+                            screenName: (id) => spine.screens.find((screen) => screen.id === id)?.name,
+                            onActiveChange: setDraftChangesOpen,
+                          }
+                        : null
+                    }
                   />
                 )}
               </>
@@ -3382,6 +3444,8 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
               mode1
                 ? undefined
                 : {
+                    projectId,
+                    flags,
                     role: ws.orgRole,
                     submission: spine?.baseline_submission ?? null,
                     blocking: documentIssues.blocking,

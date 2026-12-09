@@ -16,6 +16,8 @@ const EXTRA_RULES = [
   "actor_name_shape",
   // Mode 1 §4.13: hình người dùng vẽ sẵn không còn khớp dữ liệu — mở CR để thay bằng sơ đồ vẽ lại
   "original_diagram_stale",
+  // Ảnh use case gốc chưa vẽ đủ use case của mô tả — nhắc, FlintFlow không tự vẽ thêm
+  "original_diagram_incomplete",
   "function_without_uc",
   "usecase_floating",
   "usecase_relation_invalid",
@@ -44,6 +46,8 @@ const EXTRA_RULES = [
   "must_not_shall",
   "compound_requirement",
   "statement_stale",
+  // Code đỏ: tác nhân của use case không có quyền trên màn nào của use case đó
+  "usecase_actor_no_permission",
 ] as const;
 
 export type FlagRuleTitleKey = FlagRuleId | (typeof EXTRA_RULES)[number];
@@ -152,6 +156,37 @@ export interface IssueCounts {
 // FLF-329 (BR-04): cờ đỏ đã waive / giữ nguyên vẫn mở, vẫn chặn
 const isOpenFlag = (f: Flag) => !f.resolved_at && (f.level === "red" || !f.waived_by_user);
 
+// ─── cờ đỏ do AI + cờ nghi sai nghiệp vụ (cùng luật với BE `flag-blocking.ts`; fixture dùng chung) ─────────────
+
+/** `rule_id` của mọi cờ do AI review đặt. */
+const AI_REVIEW_RULE = "ai_review";
+
+const CONFLICT_LENSES: ReadonlySet<string> = new Set([
+  "decision_conflict",
+  "assumption_conflict",
+  "requirement_conflict",
+  "fr_nfr_conflict",
+  "source_conflict",
+]);
+
+const SUSPECTED_BUSINESS_LENSES: ReadonlySet<string> = new Set([...CONFLICT_LENSES, "security_risk"]);
+
+type FlagLike = Pick<Flag, "level" | "rule_id" | "resolved_at"> & { kept_reason?: string | null; lens?: string | null };
+
+/** Cờ đỏ do AI (mâu thuẫn nghiệp vụ, trích được hai phía). */
+export const isAiRedFlag = (f: Pick<Flag, "level" | "rule_id">): boolean => f.rule_id === AI_REVIEW_RULE && f.level === "red";
+
+/** Cờ đang chặn: mở, đỏ, và không phải cờ đỏ do AI đã Giữ nguyên kèm lý do. Cờ đỏ do Code giữ nguyên hay waive đều vẫn chặn. */
+export const isBlockingFlag = (f: FlagLike): boolean =>
+  f.level === "red" && !f.resolved_at && !(isAiRedFlag(f) && !!f.kept_reason);
+
+/** Cờ đỏ do AI còn mở đã Giữ nguyên kèm lý do: hết chặn, Lead thấy lý do khi duyệt. */
+export const isKeptAiRedFlag = (f: FlagLike): boolean => isAiRedFlag(f) && !f.resolved_at && !!f.kept_reason;
+
+/** Cờ vàng do AI nghi sai nghiệp vụ còn mở: Lead xác nhận từng cờ trước khi duyệt. */
+export const isSuspectedBusinessFlag = (f: FlagLike): boolean =>
+  f.rule_id === AI_REVIEW_RULE && f.level === "yellow" && !f.resolved_at && !!f.lens && SUSPECTED_BUSINESS_LENSES.has(f.lens);
+
 /**
  * Đếm cho chip trạng thái, câu tóm tắt và số trên tab — cùng một định nghĩa ở mọi chỗ. `acceptedSteps`: các bước
  * đã chốt (xem `actionOfFlag`); thiếu thì mọi cờ "rỗng" coi như còn chờ bước sau.
@@ -161,8 +196,8 @@ export const issueCounts = (flags: readonly Flag[], outdated = 0, acceptedSteps?
   const isLater = (f: Flag) => actionOfFlag(f, acceptedSteps) === "run_step";
   const now = open.filter((f) => !isLater(f));
   return {
-    blocking: now.filter((f) => f.level === "red").length,
-    suggestions: now.filter((f) => f.level === "yellow").length + outdated,
+    blocking: now.filter(isBlockingFlag).length,
+    suggestions: now.filter((f) => f.level === "yellow" || isKeptAiRedFlag(f)).length + outdated,
     later: new Set(open.filter(isLater).map((f) => f.section_id)).size,
   };
 };
