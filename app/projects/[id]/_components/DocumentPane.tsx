@@ -89,6 +89,8 @@ interface DocumentPaneProps {
   onOpenFlags?: (level: "red" | "yellow") => void;
   /** Dự án import: nút vàng mở popup (giải quyết lần lượt + xem danh sách); không có ⇒ mở thẳng danh sách. */
   flagMenu?: FlagMenu;
+  /** Popup nút đỏ (dự án import): hàng đợi cờ đỏ, để Giữ nguyên cờ đỏ AI kèm lý do hoặc sửa qua CR. */
+  redFlagMenu?: FlagMenu;
   /** Bấm chấm số trên một mục ⇒ mở panel kiểm tra, lọc theo mục đó. */
   onOpenSectionIssues?: (sectionId: string) => void;
   /** Lỗi của lượt viết lại các mục cũ. */
@@ -1031,6 +1033,7 @@ function DocumentPaneView({
   onOpenIssues,
   onOpenFlags,
   flagMenu,
+  redFlagMenu,
   onOpenSectionIssues,
   rewriteError = null,
   onSectionsLoaded,
@@ -1193,7 +1196,7 @@ function DocumentPaneView({
           {issues && onOpenIssues && (
             // Nút đỏ / nút vàng riêng (hết màu nào ẩn nút màu đó); không có gì thì nút "ổn"
             <>
-              {issues.blocking > 0 && <FlagButton level="red" count={issues.blocking} onOpen={onOpenFlags ? () => onOpenFlags("red") : onOpenIssues} />}
+              {issues.blocking > 0 && <FlagButton level="red" count={issues.blocking} menu={redFlagMenu} onOpen={onOpenFlags ? () => onOpenFlags("red") : onOpenIssues} />}
               {issues.suggestions > 0 && (
                 <FlagButton level="yellow" count={issues.suggestions} menu={flagMenu} onOpen={onOpenFlags ? () => onOpenFlags("yellow") : onOpenIssues} />
               )}

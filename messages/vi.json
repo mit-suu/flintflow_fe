@@ -5800,6 +5800,7 @@
       "yellowTitle": "Cờ vàng ({count})",
       "yellowSub": "Không chặn gửi duyệt. Bấm một mục để xem các cờ của mục đó.",
       "yellowResolve": "Giải quyết lần lượt",
+      "redResolve": "Giải quyết lần lượt",
       "yellowNoSection": "Chung",
       "yellowAria": "Cờ vàng",
       "related": "Còn {count} chỗ khác nhắc tới, đã tô trên tài liệu",

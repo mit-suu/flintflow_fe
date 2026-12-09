@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { mockServer } from "@/mocks/server";
 import { renderWithIntl } from "@/test/intl";
-import { Harness, item, makeHandlers, queueOf } from "./resolve-queue-harness";
+import { FLAGS, Harness, flag, item, makeHandlers, queueOf } from "./resolve-queue-harness";
 
 beforeAll(() => mockServer.listen({ onUnhandledRequest: "error" }));
 beforeEach(() => window.localStorage.clear());
@@ -86,6 +86,29 @@ describe("ResolveQueueDock - chế độ 1", () => {
     await waitFor(() => expect(handlers.keepFlag).toHaveBeenCalledTimes(3));
     expect(handlers.createCrFromFlags).not.toHaveBeenCalled();
     await waitFor(() => expect(handlers.postChatLine).toHaveBeenCalledWith(expect.stringMatching(/\(3 cờ\) → Giữ nguyên$/)));
+  });
+
+  it("FLF-528: nhóm cờ đỏ do AI có Giữ nguyên kèm lý do (hết chặn, BR-04), giữ từng cờ đang chọn", async () => {
+    const aiRed = (id: string, message: string) => ({ ...flag(id, "red", message), rule_id: "ai_review" });
+    const flags = [...FLAGS, aiRed("FA1", "Mâu thuẫn về thời hạn phiên"), aiRed("FA2", "Mâu thuẫn về dung lượng tệp")];
+    const handlers = makeHandlers();
+    const AI = item("flag_red:fixed:2.1", "flag_red", { flag_ids: ["FA1", "FA2"] });
+    renderWithIntl(<Harness mode1 flags={flags} initial={queueOf(AI)} handlers={handlers} />);
+    await start();
+    expect(screen.getByRole("button", { name: /Để AI đề xuất cách sửa cả nhóm/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Giữ nguyên, kèm lý do/ }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Khách hàng xác nhận hai con số khác nhau là chủ ý" } });
+    fireEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
+    await waitFor(() => expect(handlers.keepFlag).toHaveBeenCalledTimes(2));
+    expect(handlers.keepFlag).toHaveBeenCalledWith("FA1", "Khách hàng xác nhận hai con số khác nhau là chủ ý");
+    expect(handlers.keepFlag).toHaveBeenCalledWith("FA2", "Khách hàng xác nhận hai con số khác nhau là chủ ý");
+  });
+
+  it("FLF-528: cờ đỏ của luật code không có Giữ nguyên ở chế độ 1 (giữ nguyên vẫn chặn)", async () => {
+    renderWithIntl(<Harness mode1 initial={queueOf(RED)} handlers={makeHandlers()} />);
+    await start();
+    expect(screen.getByRole("button", { name: /Để AI đề xuất cách sửa cả nhóm/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Giữ nguyên, kèm lý do/ })).not.toBeInTheDocument();
   });
 
   it("gói đang chờ Lead ⇒ báo lý do, không tạo CR", async () => {
