@@ -15,7 +15,7 @@ import {
 } from "./resolve-queue-actions";
 import { pruneKeys, readQueueMemory, writeQueueMemory } from "./resolve-queue-storage";
 import { addSplit, applySplits, buildItemView, pruneSplits, shortText, type ItemView, type ResolveQueueT } from "./resolve-queue-view";
-import { flagGroupTitle } from "../flag-rules";
+import { flagGroupTitle, isBlockingFlag } from "../flag-rules";
 import { CR_MAX_FLAG_IDS, CR_PROPOSE_BATCH, type CrCostActionType } from "@/types/change-request";
 
 /** `closed`: chỉ có dải; `queue`: đi lần lượt; `single`: một việc lẻ mở từ tab; `afterSingle`: hỏi tiếp lần lượt hay để sau. */
@@ -120,7 +120,7 @@ const withKey = (set: ReadonlySet<string>, key: string): Set<string> => new Set(
 const flagLevelCounts = (views: readonly { flagIds: string[] }[], flags: readonly Flag[]): { redFlagCount: number; yellowFlagCount: number } => {
   const ids = new Set(views.flatMap((view) => view.flagIds));
   const inQueue = flags.filter((f) => ids.has(f.id));
-  return { redFlagCount: inQueue.filter((f) => f.level === "red").length, yellowFlagCount: inQueue.filter((f) => f.level === "yellow").length };
+  return { redFlagCount: inQueue.filter(isBlockingFlag).length, yellowFlagCount: inQueue.filter((f) => f.level === "yellow").length };
 };
 
 export function useResolveQueue(args: UseResolveQueueArgs): ResolveQueueController {

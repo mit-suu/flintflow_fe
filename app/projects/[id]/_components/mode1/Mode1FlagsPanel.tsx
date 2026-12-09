@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { Flag } from "@/types/spine";
 import { userErrorMessage } from "@/lib/api/error-messages";
-import { isRedrawable, type RedrawReport } from "../flag-rules";
+import { isBlockingFlag, isRedrawable, type RedrawReport } from "../flag-rules";
 import { useMode1Labels } from "./i18n";
 import { useFlagCrHref } from "./flag-cr-href";
 
@@ -28,6 +28,7 @@ interface Mode1FlagsPanelProps {
   focus?: FlagsFocus | null;
   /** Mở thẻ giải quyết lần lượt cờ vàng trong chat; không truyền ⇒ không có nút. */
   onResolveYellow?: () => void;
+  onResolveRed?: () => void;
   /** Bấm cờ ⇒ bôi phần tử bị cờ + chỗ nhắc tới nó trên tài liệu; trả số chỗ nhắc tới (ngoài chính nó), `null` = không biết. */
   onShowFlag?: (flag: Flag) => Promise<number | null>;
 }
@@ -94,7 +95,7 @@ const groupBySection = (list: readonly Flag[]): { sectionId: string; flags: Flag
  * waive — cờ đỏ chỉ đóng bằng change request, và chặn release (6.1). Mỗi cờ đỏ có nút mở **form 3.1** điền sẵn nguồn
  * gap report; CR đi đủ 3.2 → 3.14 (mục trống ⇒ C-3 dựng vị trí thêm mới).
  */
-export default function Mode1FlagsPanel({ projectId, flags, readOnly = false, onRedraw, onShowSection, focus = null, onResolveYellow, onShowFlag }: Mode1FlagsPanelProps) {
+export default function Mode1FlagsPanel({ projectId, flags, readOnly = false, onRedraw, onShowSection, focus = null, onResolveYellow, onResolveRed, onShowFlag }: Mode1FlagsPanelProps) {
   const t = useTranslations("mode1.flagsPanel");
   const tf = useTranslations("workspace.flags");
   const L = useMode1Labels();
@@ -134,7 +135,8 @@ export default function Mode1FlagsPanel({ projectId, flags, readOnly = false, on
       return next;
     });
   const open = flags.filter((f) => !f.resolved_at && !f.waived_by_user);
-  const red = open.filter((f) => f.level === "red");
+  // Cùng định nghĩa "đang chặn" với BE: cờ đỏ AI đã Giữ nguyên kèm lý do hết chặn (Lead thấy lý do ở khối "đã giữ nguyên")
+  const red = open.filter(isBlockingFlag);
   // Mẫu cố định: mục của mẫu còn trống là việc chính của dự án có sẵn ⇒ liệt kê kèm nút tạo CR như cờ đỏ (cờ vàng, không chặn)
   const emptyTemplate = open.filter((f) => f.level === "yellow" && f.rule_id === "template_section_empty");
   const yellow = open.filter((f) => f.level === "yellow" && f.rule_id !== "template_section_empty");
@@ -223,6 +225,11 @@ export default function Mode1FlagsPanel({ projectId, flags, readOnly = false, on
       <section ref={redRef} className="scroll-mt-4 flex flex-col gap-2" aria-label={t("redAria")}>
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-caption font-bold uppercase tracking-wide text-on-surface-muted">{t("redTitle", { count: red.length })}</h4>
+          {onResolveRed && !readOnly && (
+            <button type="button" onClick={onResolveRed} className="ml-auto text-caption font-bold text-primary hover:underline cursor-pointer">
+              {t("redResolve")}
+            </button>
+          )}
           {canRedraw && redrawable.length > 1 && (
             <button
               type="button"

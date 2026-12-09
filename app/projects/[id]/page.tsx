@@ -646,23 +646,28 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     return seqs.length ? Math.max(...seqs) : null;
   }, [spineState.spine]);
 
+  const { reload: reloadSpine, replace: replaceSpine } = spineState;
+
+  // Waive / Giữ nguyên ghi `flags[]` vào Spine ⇒ `spine_version` tăng, nhưng response chỉ trả cờ. Nâng `versionRef` ngay từ
+  // kết quả đọc lại Spine (chỉ trông vào effect theo `spineState.version` thì lệnh ghi kế tiếp, vd Chốt baseline, chạy
+  // trước effect ⇒ `base_version` cũ hơn một bậc ⇒ 409 SPINE_VERSION_CONFLICT).
   const handleFlagWaive = useCallback(
     async (flagId: string, reason: string) => {
       await waiveFlagFn(flagId, reason);
+      bumpVersion(await reloadSpine());
       void reloadProgress();
     },
-    [waiveFlagFn, reloadProgress]
+    [waiveFlagFn, reloadSpine, bumpVersion, reloadProgress]
   );
-  /** FLF-329: cờ đỏ chỉ có "Giữ nguyên + lý do" — cờ vẫn chặn nên readiness không đổi, vẫn tải lại cho đồng bộ. */
+  /** FLF-329/528: "Giữ nguyên + lý do" ghi Spine, và cờ đỏ AI đã giữ thì hết chặn ⇒ Lead ký ngay, cần `base_version` mới. */
   const handleFlagKeep = useCallback(
     async (flagId: string, reason: string) => {
       await keepFlagFn(flagId, reason);
+      bumpVersion(await reloadSpine());
       void reloadProgress();
     },
-    [keepFlagFn, reloadProgress]
+    [keepFlagFn, reloadSpine, bumpVersion, reloadProgress]
   );
-
-  const { reload: reloadSpine, replace: replaceSpine } = spineState;
 
   const handleFlagRecompute = useCallback(async () => {
     // Lỗi tính lại cờ đã nằm ở `flagsError` của panel; vẫn đọc lại Spine như trước
@@ -1589,6 +1594,11 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
         await spineState.reload();
         openIssues();
       }
+      if (err instanceof ApiClientError && err.code === "SUSPECTED_FLAGS_UNACKNOWLEDGED") {
+        // Lead chưa xác nhận hết cờ nghi sai nghiệp vụ (danh sách thật nằm ở khối xác nhận trong panel Kiểm tra) ⇒ tải lại cờ rồi mở panel
+        await spineState.reload();
+        openIssues();
+      }
       if (err instanceof ApiClientError && err.code === "REJECTION_COMMENTS_OPEN") {
         openComments((err.meta as { comment_ids?: string[] } | undefined)?.comment_ids);
       }
@@ -1935,6 +1945,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
   });
   /** Còn nhóm cờ vàng trong hàng và không bị khoá (AI chạy / CR đang hỏi) ⇒ có nút "Giải quyết lần lượt" ở Kiểm & chốt. */
   const yellowResolvable = mode1 && ws.canEdit && resolveQueue.levelGroups.yellow > 0 && queueBlockedReason === null;
+  const redResolvable = mode1 && ws.canEdit && resolveQueue.levelGroups.red > 0 && queueBlockedReason === null;
 
   if (!ws.ready) return <WorkspaceLoading projectId={projectId} />;
 
@@ -2052,6 +2063,11 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
   // 422 BASELINE_BLOCKED khi Accept ở S-9.5: danh sách cờ đang chặn đi kèm trong `meta.flags` (BUG-01)
   const blockingFlags: BlockingFlag[] | undefined =
     runner.state.error?.code === "BASELINE_BLOCKED" && Array.isArray(runner.state.error.meta?.flags)
+      ? (runner.state.error.meta.flags as BlockingFlag[])
+      : undefined;
+  // 422 SUSPECTED_FLAGS_UNACKNOWLEDGED khi Lead Accept ở S-9.5: cờ nghi sai nghiệp vụ chưa xác nhận đi kèm trong `meta.flags`
+  const suspectedFlags: BlockingFlag[] | undefined =
+    runner.state.error?.code === "SUSPECTED_FLAGS_UNACKNOWLEDGED" && Array.isArray(runner.state.error.meta?.flags)
       ? (runner.state.error.meta.flags as BlockingFlag[])
       : undefined;
   // Cờ MỚI của lượt này: BE chỉ báo số cờ đỏ/vàng tăng thêm (`red_delta`/`yellow_delta`), nên lấy chừng ấy cờ mở mới nhất.
@@ -2992,6 +3008,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
               settledAssumptionIds={settledAssumptionIds}
               onConfirmAssumptions={(ids) => confirmAllAssumptions(ids)}
               blockingFlags={blockingFlags}
+              suspectedFlags={suspectedFlags}
               canSignOff={ws.orgRole === "lead"}
               newFlags={newGateFlags}
               onFixFlag={fixFlagByChat}
@@ -3167,6 +3184,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
           // (giải quyết lần lượt trong chat / xem danh sách cờ vàng ở Kiểm & chốt)
           onOpenFlags={mode1 ? openFlags : undefined}
           flagMenu={mode1 && resolveQueue.levelGroups.yellow > 0 ? { groups: resolveQueue.levelGroups.yellow, blockedReason: queueBlockedReason, onResolve: () => resolveQueue.startLevel("yellow") } : undefined}
+          redFlagMenu={mode1 && resolveQueue.levelGroups.red > 0 ? { groups: resolveQueue.levelGroups.red, blockedReason: queueBlockedReason, onResolve: () => resolveQueue.startLevel("red") } : undefined}
           onOpenSectionIssues={mode1 ? openSectionFlags : (sectionId) => openIssues(sectionId)}
           // Góp ý ghim vào mục (UC-49) — Viewer cũng góp ý được (BR-05: comment không đổi nội dung),
           // nhưng chỉ trên bản đã phát hành, nên ở bản nháp chỉ mở cho Lead/Analyst.
@@ -3309,6 +3327,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
                     flagsFocus={flagsFocus}
                     onShowFlag={showFlag}
                     onResolveYellow={yellowResolvable ? () => resolveQueue.startLevel("yellow") : undefined}
+                    onResolveRed={redResolvable ? () => resolveQueue.startLevel("red") : undefined}
                   />
                 )}
                 {/* FLF-395: dự án mode 2 đã có baseline vẫn đổi mẫu được — thẻ chỉ hiện khi có việc (kẹt, hoàn tác, mục thiếu) */}
@@ -3425,6 +3444,8 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
               mode1
                 ? undefined
                 : {
+                    projectId,
+                    flags,
                     role: ws.orgRole,
                     submission: spine?.baseline_submission ?? null,
                     blocking: documentIssues.blocking,

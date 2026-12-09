@@ -9,11 +9,16 @@ import RejectBaselineModal from "./RejectBaselineModal";
 import { workspaceStepLabel } from "./phase-labels";
 import type { SrsComment } from "@/types/comment";
 import type { BlockingFlag } from "./gate-helpers";
+import { KeptConflictsBlock, SuspectedFlagsBlock, useLeadFlagReview } from "./LeadFlagReview";
+import type { Flag } from "@/types/spine";
 import type { BaselineSubmission } from "@/types/spine";
 import type { OrgRole } from "@/types/organization";
 import type { Locale } from "@/lib/i18n";
 
 interface BaselineApprovalPanelProps {
+  projectId: string;
+  /** Mọi cờ của dự án: Lead thấy mâu thuẫn đã giữ nguyên và xác nhận từng cờ nghi sai nghiệp vụ trước khi duyệt. */
+  flags: Flag[];
   role: OrgRole | null;
   submission: BaselineSubmission | null;
   /** Số vấn đề phải xử lý trước khi chốt (cờ đỏ + mục cần viết lại) — từ `issueCounts`. */
@@ -90,6 +95,8 @@ function ConfirmApproveModal({
 }
 
 export default function BaselineApprovalPanel({
+  projectId,
+  flags,
   role,
   submission,
   blocking,
@@ -106,6 +113,7 @@ export default function BaselineApprovalPanel({
   const locale = useLocale();
   const [rejecting, setRejecting] = useState(false);
   const [approving, setApproving] = useState(false);
+  const review = useLeadFlagReview(projectId, flags, role === "lead");
 
   // Viewer không chốt cũng không gửi (BE chặn bằng viewerReadOnly / requireRole)
   if (role !== "lead" && role !== "analyst") return null;
@@ -115,9 +123,11 @@ export default function BaselineApprovalPanel({
   const rejectionIds = submission?.rejection_comment_ids ?? [];
   const unresolved = rejectionIds.filter((id) => comments.find((c) => c.comment_id === id)?.status === "open");
 
-  const blocked = blocking > 0;
-  const blockedHint = t("blockedHint", { count: blocking });
-  const blockedSentence = t("blockedHintSentence", { count: blocking });
+  // Lead còn cờ nghi sai nghiệp vụ chưa xác nhận ⇒ chưa duyệt / ký được (BE cũng chặn bằng SUSPECTED_FLAGS_UNACKNOWLEDGED)
+  const unacknowledged = isLead ? review.pending : 0;
+  const blocked = blocking > 0 || unacknowledged > 0;
+  const blockedHint = blocking > 0 ? t("blockedHint", { count: blocking }) : t("unacknowledgedHint", { count: unacknowledged });
+  const blockedSentence = blocking > 0 ? t("blockedHintSentence", { count: blocking }) : t("unacknowledgedSentence", { count: unacknowledged });
 
   return (
     <section className="bg-surface-container-high rounded-card p-3 flex flex-col gap-2">
@@ -141,6 +151,9 @@ export default function BaselineApprovalPanel({
           ))}
         </ul>
       )}
+
+      {isLead && <KeptConflictsBlock state={review} />}
+      {isLead && <SuspectedFlagsBlock state={review} />}
 
       {submission?.status === "pending" ? (
         isLead ? (

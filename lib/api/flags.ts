@@ -1,7 +1,7 @@
 /**
  * Cờ đỏ/vàng và waiver — theo danh sách endpoint T08/T09; chốt payload ở T16.
  */
-import type { Flag, ListFlagsQuery } from "@/types/flags";
+import type { Flag, FlagAcknowledgement, ListFlagsQuery } from "@/types/flags";
 import { apiCall } from "./client";
 
 export const listFlags = (projectId: string, query: ListFlagsQuery = {}) => {
@@ -43,3 +43,14 @@ export const revertGuidanceRemoval = (projectId: string, recordId: string) =>
 /** Cùng cờ: Giữ nguyên - đoạn là nội dung, không cần lý do, cờ đóng. */
 export const keepGuidance = (projectId: string, flagId: string) =>
   apiCall<Flag>(`/projects/${projectId}/flags/${flagId}/keep-guidance`, { method: "POST" });
+
+/** Xác nhận đã đọc một cờ nghi sai nghiệp vụ (FLF-528): chỉ Lead, mỗi cờ một lần gọi — không có bản xác nhận tất cả. */
+export const acknowledgeFlag = (projectId: string, flagId: string, note?: string | null) =>
+  apiCall<FlagAcknowledgement>(`/projects/${projectId}/flags/${flagId}/acknowledge`, {
+    method: "POST",
+    body: JSON.stringify(note ? { note } : {}),
+  });
+
+/** Các xác nhận còn hiệu lực của phiên duyệt hiện tại (mọi vai trò đọc được). */
+export const listFlagAcknowledgements = (projectId: string) =>
+  apiCall<FlagAcknowledgement[]>(`/projects/${projectId}/flag-acknowledgements`);
