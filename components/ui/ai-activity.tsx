@@ -104,6 +104,8 @@ interface ActivityRowProps {
   badge?: string;
   /** Phần tử cuối dòng (vd đồng hồ của lượt chạy). */
   trailing?: ReactNode;
+  /** Nội dung thụt dòng dưới việc, sau `details` (vd chữ phụ có nút mở danh sách). */
+  extra?: ReactNode;
   className?: string;
 }
 
@@ -127,7 +129,7 @@ const NODE_TONE: Record<ActivityRowStatus, string> = {
  * vạch 1px (đã xong ⇒ vạch tím nhạt), chữ bên phải. Đang làm: spinner + chữ ánh sáng + chữ phụ khi lâu; xong: dấu tích bật
  * nhẹ; chưa tới: chấm mờ. Dòng mới mờ dần + trượt 4px lúc xuất hiện.
  */
-export function ActivityRow({ status, children, title, details = [], hint, badge, trailing, className = "" }: ActivityRowProps) {
+export function ActivityRow({ status, children, title, details = [], hint, badge, trailing, extra, className = "" }: ActivityRowProps) {
   const t = useTranslations("aiActivity.status");
   const reduced = useReducedMotion();
   return (
@@ -201,6 +203,7 @@ export function ActivityRow({ status, children, title, details = [], hint, badge
             ))}
           </ul>
         )}
+        {extra}
       </div>
     </motion.li>
   );

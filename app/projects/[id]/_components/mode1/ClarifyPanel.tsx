@@ -23,15 +23,21 @@ export default function ClarifyPanel({ cr, pendingQuestions, sending }: {
   /** Câu trả lời vừa gửi mà BE chưa trả về - hiện ngay thành cặp hỏi-đáp. */
   sending?: readonly string[] | null;
 }) {
-  const answered = cr.clarifications.filter((c) => c.answers.length > 0);
-  // Câu mâu thuẫn bỏ trống: BE hiểu là giữ tài liệu như cũ (NO_ANSWER_KEEP); câu khác bỏ trống: AI giả định
+  const answered = cr.clarifications.filter(roundAnswered);
   const pairs: AnsweredPair[] = answered.flatMap((round) =>
-    round.questions.map((question, i) => ({ question, answer: round.answers[i] ?? "", blank: round.kinds?.[i] === "contradiction" ? ("kept" as const) : ("skipped" as const) })),
+    round.free_reply?.trim()
+      ? // FLF-546: người dùng gõ tự do trong ô chat thay cho trả lời từng câu ⇒ các câu của vòng rồi đúng chữ đã gõ, một lần
+        round.questions.map((question, i, all) => (i === all.length - 1 ? { question, answer: round.free_reply! } : { question, answer: "", bubble: false }))
+      : // Câu mâu thuẫn bỏ trống: BE hiểu là giữ tài liệu như cũ (NO_ANSWER_KEEP); câu khác bỏ trống: AI giả định
+        round.questions.map((question, i) => ({ question, answer: round.answers[i] ?? "", blank: round.kinds?.[i] === "contradiction" ? ("kept" as const) : ("skipped" as const) })),
   );
   if (sending && pendingQuestions.length > 0) pairs.push(...pendingQuestions.map((question, i) => ({ question, answer: sending[i] ?? "" })));
   if (pairs.length === 0) return null;
   return <AnsweredQuestions pairs={pairs} />;
 }
+
+/** Vòng hỏi đã được trả lời: từng câu (thẻ hỏi) hoặc gõ tự do trong ô chat (`free_reply`). */
+export const roundAnswered = (round: Cr["clarifications"][number]): boolean => round.answers.length > 0 || !!round.free_reply?.trim();
 
 /** Câu đang hỏi của CR ⇒ dạng câu hỏi của thẻ hỏi dùng chung. `fromFile`: đáp án "lấy theo tài liệu vừa đính kèm". */
 export const crAskQuestions = (cr: Cr, pendingQuestions: readonly string[], locale: string, fromFile: string | null): DiscoveryQuestion[] => {

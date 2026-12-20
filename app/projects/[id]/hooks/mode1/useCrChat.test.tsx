@@ -85,31 +85,28 @@ describe("useCrChat - trả lời làm rõ là lời rút lại (FLF-439)", () =
     api.runCrAction.mockReset().mockResolvedValue({ data: asking });
   });
 
-  it("'không đổi nữa' ⇒ chưa gửi câu trả lời, hỏi huỷ CR; Huỷ ⇒ cancelCr kèm lý do là câu đã gõ", async () => {
+  it("gõ lời rút lại ⇒ gửi qua tin nhắn để AI đọc (không đoán bằng từ khoá); AI báo withdraw_suggested ⇒ hỏi huỷ; Huỷ ⇒ cancelCr kèm câu đã gõ", async () => {
+    const suggested = { ...asking, change_request: { ...asking.change_request, status: "impact_review", withdraw_suggested: true }, pending_questions: [] };
+    api.sendCrMessage.mockResolvedValue({ data: { ...suggested, message: { kind: "clarified" } } });
     const { result } = renderHookWithIntl(() => useCrChat("p1", true, undefined, "u1"));
     await waitFor(() => expect(result.current.detail).not.toBeNull());
 
-    await act(async () => result.current.send("không đổi nữa"));
+    await act(async () => result.current.send("thôi không sửa nữa"));
+    expect(api.sendCrMessage).toHaveBeenCalledWith("p1", "CR-001", "thôi không sửa nữa");
     expect(api.answerClarifications).not.toHaveBeenCalled();
-    expect(result.current.withdrawAsk).toEqual(["không đổi nữa"]);
+    await waitFor(() => expect(result.current.withdrawAsk).toEqual(["thôi không sửa nữa"]));
+    expect(api.runCrAction).not.toHaveBeenCalled();
 
     await act(async () => result.current.confirmWithdraw());
-    await waitFor(() => expect(api.cancelCr).toHaveBeenCalledWith("p1", "CR-001", expect.stringContaining("không đổi nữa")));
+    await waitFor(() => expect(api.cancelCr).toHaveBeenCalledWith("p1", "CR-001", expect.stringContaining("thôi không sửa nữa")));
     await waitFor(() => expect(result.current.withdrawAsk).toBeNull());
   });
 
-  it("'Không, gửi làm câu trả lời' ⇒ gửi đúng câu đó; câu trả lời thật ('không đổi') gửi thẳng, không hỏi", async () => {
+  it("thẻ câu hỏi: câu có chữ 'không sửa' vẫn gửi thẳng làm câu trả lời, không hỏi trước (AI mới quyết)", async () => {
     const { result } = renderHookWithIntl(() => useCrChat("p1", true, undefined, "u1"));
     await waitFor(() => expect(result.current.detail).not.toBeNull());
-
     act(() => result.current.answer(["không sửa gì nữa"]));
-    await waitFor(() => expect(result.current.withdrawAsk).toEqual(["không sửa gì nữa"]));
-    act(() => result.current.answerAnyway());
     await waitFor(() => expect(api.answerClarifications).toHaveBeenCalledWith("p1", "CR-001", ["không sửa gì nữa"]));
-    expect(result.current.withdrawAsk).toBeNull();
-
-    await act(async () => result.current.send("không đổi"));
-    await waitFor(() => expect(api.answerClarifications).toHaveBeenLastCalledWith("p1", "CR-001", ["không đổi"]));
     expect(result.current.withdrawAsk).toBeNull();
     expect(api.cancelCr).not.toHaveBeenCalled();
   });
@@ -130,6 +127,46 @@ describe("useCrChat - trả lời làm rõ là lời rút lại (FLF-439)", () =
     expect(api.answerClarifications).toHaveBeenCalledTimes(1);
     expect(result.current.withdrawAsk).toBeNull();
     expect(result.current.withdrawAfterAnswer).toBe(false);
+  });
+});
+
+describe("useCrChat - gõ tự do lúc AI đang hỏi (FLF-546)", () => {
+  const askingTwo = {
+    ...asking,
+    change_request: { ...asking.change_request, clarifications: [{ round: 1, questions: ["Đổi phần nào?", "Mức nào?"], answers: [], suggestions: [[], []] }] },
+    pending_questions: ["Đổi phần nào?", "Mức nào?"],
+  } as unknown as CrDetail;
+
+  beforeEach(() => {
+    api.listCrs.mockResolvedValue({ data: [{ cr_id: "CR-001", status: "awaiting_answers", created_by: "u1" }] });
+    api.getCr.mockResolvedValue({ data: askingTwo });
+    api.answerClarifications.mockReset();
+    api.runCrAction.mockReset().mockResolvedValue({ data: askingTwo });
+  });
+
+  it("đang hỏi nhiều câu, gõ đổi ý ⇒ không chặn, gửi qua tin nhắn; AI lưu làm câu trả lời tự do (clarified) ⇒ chạy tiếp", async () => {
+    const clarified = { ...askingTwo, change_request: { ...askingTwo.change_request, status: "impact_review" }, pending_questions: [] };
+    api.sendCrMessage.mockResolvedValue({ data: { ...clarified, message: { kind: "clarified" } } });
+    const { result } = renderHookWithIntl(() => useCrChat("p1", true, undefined, "u1"));
+    await waitFor(() => expect(result.current.detail).not.toBeNull());
+
+    await act(async () => result.current.send("vẽ lại sơ đồ thôi, sơ đồ hiện tại xấu"));
+    expect(result.current.error).toBeNull();
+    expect(api.sendCrMessage).toHaveBeenCalledWith("p1", "CR-001", "vẽ lại sơ đồ thôi, sơ đồ hiện tại xấu");
+    expect(api.answerClarifications).not.toHaveBeenCalled();
+    await waitFor(() => expect(api.runCrAction).toHaveBeenCalledWith("p1", "CR-001", "impact"));
+  });
+
+  it("đang hỏi, gõ câu hỏi ⇒ AI trả lời; không gọi /answers, không chạy tiếp, thẻ câu hỏi giữ", async () => {
+    api.sendCrMessage.mockResolvedValue({ data: { ...askingTwo, message: { kind: "answer", reply: "Có vẽ lại." } } });
+    const { result } = renderHookWithIntl(() => useCrChat("p1", true, undefined, "u1"));
+    await waitFor(() => expect(result.current.detail).not.toBeNull());
+
+    await act(async () => result.current.send("không vẽ lại hình à?"));
+    expect(api.sendCrMessage).toHaveBeenCalledWith("p1", "CR-001", "không vẽ lại hình à?");
+    expect(api.answerClarifications).not.toHaveBeenCalled();
+    expect(api.runCrAction).not.toHaveBeenCalled();
+    expect(result.current.detail?.pending_questions).toHaveLength(2);
   });
 });
 

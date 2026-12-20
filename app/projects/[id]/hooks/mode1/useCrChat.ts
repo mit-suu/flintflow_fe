@@ -31,7 +31,6 @@ import {
   type NEW_CR_SOURCE_KINDS,
 } from "@/types/change-request";
 import { useErrorText } from "../../_components/mode1/i18n";
-import { answersWithdraw } from "@/lib/withdrawal";
 
 /** Nguồn + người yêu cầu chọn ở thẻ 3.1 trong chat. */
 export interface CrChatSource {
@@ -227,14 +226,11 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
   /** FLF-529: lệnh đầu tiên đang kiểm khoá bản nháp trước khi mở thẻ chọn nguồn - câu hướng dẫn ẩn ngay, nút chờ. */
   const [checking, setChecking] = useState(false);
   /**
-   * FLF-439: câu trả lời làm rõ là lời rút lại ("không đổi nữa", "thôi khỏi") ⇒ chưa gửi, hỏi "huỷ CR?" — giữ các câu trả lời
-   * để "Gửi như câu trả lời" khi người dùng thật ra đang trả lời. Không tự huỷ: huỷ CR không quay lại được.
+   * FLF-439 + FLF-546: câu đã gửi (thẻ hỏi hoặc ô chat) mà AI đọc là lời rút lại (`withdraw_suggested`) ⇒ hỏi "huỷ CR?", giữ chữ
+   * người dùng gõ làm lý do huỷ. Không tự huỷ: huỷ CR không quay lại được.
    */
   const [withdrawAsk, setWithdrawAsk] = useState<string[] | null>(null);
-  /**
-   * Câu trả lời ĐÃ gửi mà AI đọc là lời rút lại (`withdraw_suggested`, câu luật trên không bắt được) ⇒ dừng, chưa tự chạy
-   * bước kế; giữ chi tiết CR để "Gửi như câu trả lời" chỉ việc đi tiếp, không gửi lại.
-   */
+  /** Chi tiết CR sau khi AI đọc câu rút lại ⇒ dừng, chưa tự chạy bước kế; "Không, làm tiếp" chỉ việc đi tiếp, không gửi lại. */
   const [withdrawSent, setWithdrawSent] = useState<CrDetail | null>(null);
   /** Đề xuất người dùng đã đồng ý, theo CR (khởi tạo từ localStorage khi mở CR). */
   const [acceptedByCr, setAcceptedByCr] = useState<Readonly<Record<string, ReadonlySet<string>>>>({});
@@ -527,28 +523,19 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
         await advance(r);
         return;
       }
-      if (c.status === "awaiting_answers") {
-        if (detail.pending_questions.length === 1) {
-          if (answersWithdraw([value])) return setWithdrawAsk([value]);
-          setAnswering([value]);
-          const d = await call("answers", () => answerClarifications(projectId, c.cr_id, [value])).finally(() => setAnswering(null));
-          if (d?.change_request.withdraw_suggested) {
-            setWithdrawSent(d);
-            return setWithdrawAsk([value]);
-          }
-          await advance(d, accepted);
-        } else {
-          setError(t("multiQuestion"));
-        }
-        return;
-      }
-      // FLF-375 (BF nguyên tắc 9): câu hỏi giữa chừng ("không vẽ lại hình à?") được AI trả lời, KHÔNG thành yêu cầu bổ sung;
-      // lệnh sửa thì BE gộp vào CR như trước. BE phân loại bằng cùng luật với chat thường.
+      // FLF-375 + FLF-546: mọi chữ gõ (kể cả lúc AI đang hỏi 1 hay nhiều câu) đi một đường, AI đọc ý định: câu hỏi ⇒ trả lời,
+      // thẻ câu hỏi giữ nguyên; câu trả lời / đổi ý / câu mơ hồ ⇒ câu trả lời tự do của vòng đang chờ (AI làm rõ lại, thiếu thì
+      // hỏi lại); lệnh sửa ⇒ gộp vào CR. Đáp án bấm / gõ trên thẻ câu hỏi vẫn đi `/answers` (`answer`).
       if (c.paused) return setError(t("paused"));
       const r = await call("amend", () => sendCrMessage(projectId, c.cr_id, value));
       if (!r) return;
       if (r.message.kind === "answer") return;
-      if (!CR_AMENDABLE_STATUSES.includes(c.status)) return setError(t("running"));
+      // AI đọc câu vừa gõ là lời rút lại ⇒ hỏi huỷ CR (không bao giờ tự huỷ)
+      if (r.change_request.withdraw_suggested) {
+        setWithdrawSent(r);
+        return setWithdrawAsk([value]);
+      }
+      if (r.message.kind === "amended" && !CR_AMENDABLE_STATUSES.includes(c.status)) return setError(t("running"));
       // Gộp lệnh = người dùng đã nói rõ muốn đổi gì ⇒ như trả lời làm rõ: chạy tiếp tới đề xuất (CR lớn có ước tính credit vẫn dừng)
       await advance(r, accepted);
     },
@@ -577,8 +564,7 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
       // FLF-400: lượt gửi trước vào CR chưa xong ⇒ bỏ qua, không gửi lần hai (`busy` là state, chậm một khung render)
       if (detail && sendingRef.current) return;
       // FLF-529: câu vừa gửi hiện ngay (câu trả lời làm rõ hiện trong khung hỏi, không thành bong bóng riêng)
-      const answeringNow = detail?.change_request.status === "awaiting_answers" && !focusFor;
-      if (detail && !answeringNow) setOutgoing(value);
+      if (detail) setOutgoing(value);
       try {
         // FLF-480 (B17): trước khi gộp lệnh vào "CR đang mở", đọc lại trạng thái - CR có thể đã ghi / đóng ở nơi khác
         let current: CrDetail | null = detail;
@@ -622,7 +608,7 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
         if (alive.current) setOutgoing(null);
       }
     },
-    [detail, prefill, sendToCr, refreshOpen, projectId, t, focusFor]
+    [detail, prefill, sendToCr, refreshOpen, projectId, t]
   );
 
   /**
@@ -766,7 +752,6 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
       }),
     answer: (answers: string[]) =>
       void withCr(async (id) => {
-        if (answersWithdraw(answers)) return setWithdrawAsk(answers);
         setAnswering(answers);
         const d = await call("answers", () => answerClarifications(projectId, id, answers)).finally(() => setAnswering(null));
         if (d?.change_request.withdraw_suggested) {
@@ -791,24 +776,15 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
       }),
     /** CR không còn thay đổi nào (mọi chỗ không đổi / đã bỏ) ⇒ huỷ thay cho xác nhận một gói rỗng. */
     cancelEmpty: () => void withCr((id) => call("cancel", () => cancelCr(projectId, id, t("emptyCancelReason")))),
-    /** Không phải rút lại ⇒ gửi đúng các câu đó làm câu trả lời như bình thường (đã gửi rồi thì chỉ đi tiếp). */
+    /** Không phải rút lại ⇒ đi tiếp với kết quả AI đã đọc câu vừa gửi. */
     answerAnyway: () =>
-      void withCr(async (id) => {
-        const answers = withdrawAsk;
-        if (!answers) return;
+      void withCr(async () => {
+        // FLF-546: chỉ hỏi sau khi AI đã đọc câu đã gửi (không còn đoán trước bằng từ khoá) ⇒ chỉ cần đi tiếp
+        const sent = withdrawSent;
         setWithdrawAsk(null);
-        if (withdrawSent) {
-          const sent = withdrawSent;
-          setWithdrawSent(null);
-          return advance(sent, accepted);
-        }
-        const d = await call("answers", () => answerClarifications(projectId, id, answers));
-        await advance(d);
+        setWithdrawSent(null);
+        if (sent) await advance(sent, accepted);
       }),
-    dismissWithdraw: () => {
-      setWithdrawAsk(null);
-      setWithdrawSent(null);
-    },
     addMaterialText: (name: string, text: string) => withCr((id) => call("material", () => addCrMaterialText(projectId, id, { name, text })).then((d) => d !== null)),
     addMaterialFile: (file: File) => withCr((id) => call("material", () => addCrMaterialFile(projectId, id, file))),
     removeMaterial: (materialId: string) => withCr((id) => call("material", () => deleteCrMaterial(projectId, id, materialId))),

@@ -33,6 +33,15 @@ describe("ClarifyPanel - câu đã trả lời (FLF-529)", () => {
     expect(screen.queryByText(/Vòng \d/)).not.toBeInTheDocument();
   });
 
+  it("vòng trả lời tự do (FLF-546) ⇒ các câu của vòng rồi chữ đã gõ một lần, không câu nào 'Bỏ qua'", () => {
+    const free = { cr_id: "CR-001", clarifications: [{ round: 1, questions: ["Đổi phần nào?", "Mức nào?"], answers: [], suggestions: [[], []], free_reply: "vẽ lại sơ đồ thôi" }] } as unknown as Cr;
+    renderWithIntl(<ClarifyPanel cr={free} pendingQuestions={[]} />);
+    expect(screen.getByText("Đổi phần nào?")).toBeInTheDocument();
+    expect(screen.getByText("Mức nào?")).toBeInTheDocument();
+    expect(screen.getAllByText("vẽ lại sơ đồ thôi")).toHaveLength(1);
+    expect(screen.queryByText("Bỏ qua")).not.toBeInTheDocument();
+  });
+
   it("câu trả lời bỏ trống: câu mơ hồ ⇒ 'Bỏ qua', câu mâu thuẫn ⇒ 'Giữ như cũ'", () => {
     const answeredBlank = (kind: "contradiction" | "ambiguous") =>
       ({ cr_id: "CR-001", clarifications: [{ round: 1, questions: ["Q?"], answers: [""], suggestions: [[]], kinds: [kind] }] }) as unknown as Cr;
