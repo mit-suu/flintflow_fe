@@ -4711,7 +4711,9 @@
       "verify": "Check consistency",
       "review": "Waiting for your review",
       "answered": "{count, plural, one {answered # question} other {answered # questions}}",
-      "locations": "{count, plural, one {# place} other {# places}}"
+      "locations": "{count, plural, one {# place} other {# places}}",
+      "showDetails": "View details",
+      "hideDetails": "Collapse"
     },
     "crThread": {
       "busy": {
@@ -4955,10 +4957,9 @@
       "withdraw": {
         "step": "Confirm",
         "label": "Confirm withdrawing the request",
-        "question": "You answered “{text}” - do you want to drop {crId}? Cancelling stops the change request for good; the document stays as it is.",
+        "question": "You wrote “{text}” - do you want to drop {crId}? Cancelling stops the change request for good; the document stays as it is.",
         "cancelCr": "Cancel {crId}",
-        "answer": "No, send it as my answer",
-        "dismiss": "Let me answer again"
+        "answer": "No, keep going"
       },
       "rejectNote": {
         "title": "Why drop it? (optional)",
@@ -4995,7 +4996,6 @@
       "hintRedraft": "Type how to redo the selected proposal…",
       "hintAnswer": "Answer the AI's question…",
       "hintAmend": "Type another edit to merge into {crId}…",
-      "multiQuestion": "AI is asking several questions - answer them in the question card above (pick a suggestion or type each answer).",
       "paused": "The AI step is paused - click “Continue” above first.",
       "running": "AI is running - wait for this step to finish, then type again.",
       "withdrawReason": "The requester withdrew it during clarification: “{text}”",

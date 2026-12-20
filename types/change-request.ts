@@ -88,6 +88,8 @@ export interface Cr {
     suggestions: string[][];
     /** FLF-474: loại từng câu (song song `questions`); `contradiction` bắt buộc trả lời. BE cũ / CR cũ không có. */
     kinds?: ("contradiction" | "ambiguous")[];
+    /** FLF-546: người dùng gõ tự do trong ô chat thay cho trả lời từng câu (khi có thì `answers` = `[]`). */
+    free_reply?: string;
   }[];
   /** FLF-474: nhãn vòng làm rõ đang chờ trả lời do BE đếm; `extra` = vòng thêm sau trần 3. BE cũ không có ⇒ FE tự đếm. */
   clarify_round?: { n: number; max: number; extra: boolean } | null;
@@ -209,7 +211,11 @@ export interface CrLocationConflict {
 }
 
 /** FLF-375: `POST …/messages` — lệnh sửa gộp vào CR, câu hỏi được trả lời. */
-export type CrMessageOutcome = { kind: "amended" } | { kind: "redrafted"; location_id: string } | { kind: "answer"; reply: string };
+export type CrMessageOutcome =
+  | { kind: "amended" }
+  | { kind: "clarified" }
+  | { kind: "redrafted"; location_id: string }
+  | { kind: "answer"; reply: string };
 
 export type GroupDecision = "pending" | "approved" | "rejected";
 

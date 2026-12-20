@@ -390,7 +390,7 @@ const runClarify = (detail: CrDetail) => {
   }
   const round = cr.clarifications.length;
   const vague = /mơ hồ|ambiguous/i.test(cr.description);
-  if (vague && round < MAX_CLARIFY_ROUNDS - 1 && cr.clarifications.every((c) => c.answers.length === 0)) {
+  if (vague && round < MAX_CLARIFY_ROUNDS - 1 && cr.clarifications.every((c) => c.answers.length === 0 && !c.free_reply)) {
     cr.clarifications.push({
       round: round + 1,
       questions: ["Thay đổi áp cho cả ứng dụng mobile không?", "Có cần thông báo cho các phiên bị đăng xuất không?"],
@@ -1119,6 +1119,17 @@ export const mode1Handlers = [
         if (!loc) return fail(404, "CR_LOCATION_NOT_FOUND", `Không có vị trí ${locationId}`);
         redraftLocation(d, loc, text);
         return ok({ ...withCurrent(d), message: { kind: "redrafted" as const, location_id: locationId } });
+      }
+      // Như BE (FLF-546): đang chờ trả lời mà không phải câu hỏi ⇒ câu trả lời tự do của vòng đang chờ, chạy lại làm rõ
+      if (cr.status === "awaiting_answers") {
+        const round = cr.clarifications.at(-1)!;
+        round.answers = [];
+        round.free_reply = text;
+        // Mock thay cho AI đọc lời rút lại (BE: C-2 luật 15)
+        cr.withdraw_suggested = /^(thôi|never mind)/i.test(text);
+        setCrStatus(d, "clarifying");
+        runClarify(d);
+        return ok({ ...withCurrent(d), message: { kind: "clarified" as const } });
       }
       if (!(CR_AMENDABLE_STATUSES as readonly string[]).includes(cr.status)) return invalidTransition(cr, "clarifying");
       cr.amendments.push({ text, at: now() });

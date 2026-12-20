@@ -8,7 +8,7 @@ import InfoTip from "@/components/ui/info-tip";
 import FilterSelect from "@/components/ui/FilterSelect";
 import { CR_MAX_MATERIALS, NEW_CR_SOURCE_KINDS, type CrDetail, type CrLocation } from "@/types/change-request";
 import { canKeepViolations, fromApprovedPreview, inApprovedBatch, isAutoRejectReason, isFailing, isWarningPending, type CrChat, type CrChatPrefill, type CrChatSource } from "../../hooks/mode1/useCrChat";
-import ClarifyPanel, { CrAskCard, crAskQuestions } from "./ClarifyPanel";
+import ClarifyPanel, { CrAskCard, crAskQuestions, roundAnswered } from "./ClarifyPanel";
 import { AssumptionsNote, MaterialAdder, MaterialList } from "./CrMaterials";
 import { UserBubble } from "../AnsweredQuestions";
 import { OthersPending, ProposalDiff, useLocTitle, useLocShortTitle } from "./LocationDisplay";
@@ -61,16 +61,15 @@ function AiBubble({ children, label, flat = false }: { children: ReactNode; labe
 const btn = "px-3 py-1 rounded-control text-body font-bold disabled:opacity-50 cursor-pointer";
 
 /**
- * FLF-439: câu trả lời làm rõ là lời rút lại ("không đổi nữa") ⇒ hỏi lại trước khi huỷ CR (không quay lại được); người dùng
- * thật ra đang trả lời thì gửi đúng câu đó làm câu trả lời.
+ * FLF-439 + FLF-546: AI đọc câu vừa gửi là lời rút lại ⇒ hỏi lại trước khi huỷ CR (không quay lại được); không phải rút lại thì
+ * làm tiếp với kết quả AI đã đọc (câu đã gửi rồi, không gửi lại).
  */
-function WithdrawCard({ crId, answers, busy, onCancelCr, onAnswer, onDismiss }: {
+function WithdrawCard({ crId, answers, busy, onCancelCr, onAnswer }: {
   crId: string;
   answers: readonly string[];
   busy: boolean;
   onCancelCr: () => void;
   onAnswer: () => void;
-  onDismiss: () => void;
 }) {
   const t = useTranslations("mode1.crThread.withdraw");
   const text = answers.map((a) => a.trim()).filter(Boolean).join(" / ");
@@ -83,9 +82,6 @@ function WithdrawCard({ crId, answers, busy, onCancelCr, onAnswer, onDismiss }: 
         </button>
         <button type="button" disabled={busy} onClick={onAnswer} className={`${btn} bg-on-surface text-surface`}>
           {t("answer")}
-        </button>
-        <button type="button" disabled={busy} onClick={onDismiss} className={`${btn} text-on-surface-muted`}>
-          {t("dismiss")}
         </button>
       </div>
     </AiBubble>
@@ -901,8 +897,19 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
     (busyStep ? (
       <CrStepProgress
         step={busyStep}
-        answered={d?.change_request.clarifications.reduce((n, r) => n + r.answers.filter((a) => a.trim()).length, 0)}
+        answered={d?.change_request.clarifications.reduce((n, r) => n + r.answers.filter((a) => a.trim()).length + (r.free_reply?.trim() ? 1 : 0), 0)}
         locations={d?.locations.length}
+        locationList={
+          d && d.locations.length > 0 ? (
+            <ul className="list-disc pl-5 flex flex-col gap-0.5 text-on-surface">
+              {d.locations.map((l) => (
+                <li key={l.location_id}>
+                  <LocName loc={l} />
+                </li>
+              ))}
+            </ul>
+          ) : undefined
+        }
       />
     ) : (
       // Việc ngoài các bước của CR (ghi bản nháp, huỷ, thêm tài liệu…): cùng dòng chờ AI của khung chat (vệt sáng + đồng hồ)
@@ -987,7 +994,7 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
       ))}
 
       {/* Vòng hỏi đã trả lời (và câu vừa gửi): từng cặp hỏi-đáp. Câu đang hỏi nằm ở thẻ hỏi trên ô chat (`CrAskPanel`) */}
-      {c.clarifications.some((r) => r.answers.length > 0) || (chat.answering && d.pending_questions.length > 0) ? (
+      {c.clarifications.some(roundAnswered) || (chat.answering && d.pending_questions.length > 0) ? (
         <AiBubble label={t("clarifyLabel")} flat>
           <ClarifyPanel cr={c} pendingQuestions={c.status === "awaiting_answers" ? d.pending_questions : []} sending={chat.busy === "answers" ? chat.answering : null} />
         </AiBubble>
@@ -999,7 +1006,6 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
           busy={busy}
           onCancelCr={chat.confirmWithdraw}
           onAnswer={chat.answerAnyway}
-          onDismiss={chat.dismissWithdraw}
         />
       )}
       {otherMaterials.length > 0 && (
@@ -1035,7 +1041,8 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
       )}
 
       {/* Đã có đề xuất: danh sách đề xuất đã là các phần liên quan ⇒ không in lại bước Phần liên quan */}
-      {!approved && !asking && d.locations.length > 0 && (!proposed || drafting) && (
+      {/* FLF-546: đang chạy các bước ⇒ danh sách nằm trong bước "Tìm vị trí" (thu gọn), không in thêm khối dài ở đây */}
+      {!approved && !asking && !busyStep && d.locations.length > 0 && (!proposed || drafting) && (
         <AiBubble label={t("impactLabel")} flat>
           <p>{t("impactIntro", { count: d.locations.length })}</p>
           <ul className="list-disc pl-5 flex flex-col gap-0.5">

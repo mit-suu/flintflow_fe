@@ -1,5 +1,6 @@
 "use client";
 
+import { useId, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import {
   ActivityRow,
@@ -45,6 +46,33 @@ interface CrStepProgressProps {
   answered?: number;
   /** Số vị trí đã tìm - chữ phụ của bước "Tìm vị trí" khi đã xong. */
   locations?: number;
+  /** Danh sách vị trí đã tìm: nằm trong bước "Tìm vị trí", mặc định thu gọn, mở bằng "Xem chi tiết". */
+  locationList?: ReactNode;
+}
+
+/** Chữ phụ "N vị trí · Xem chi tiết": danh sách mặc định thu gọn, bấm để mở / thu ngay dưới dòng. */
+function LocationsDetail({ label, list }: { label: string; list: ReactNode }) {
+  const t = useTranslations("mode1.crSteps");
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  return (
+    <div className="flex flex-col gap-1 text-caption leading-[18px] text-on-surface-muted">
+      <p>
+        {label}
+        {" · "}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => setOpen((v) => !v)}
+          className="cursor-pointer underline underline-offset-2 hover:text-on-surface rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          {open ? t("hideDetails") : t("showDetails")}
+        </button>
+      </p>
+      {open && <div id={listId}>{list}</div>}
+    </div>
+  );
 }
 
 /**
@@ -55,6 +83,7 @@ export default function CrStepProgress({
   step,
   answered,
   locations,
+  locationList,
 }: CrStepProgressProps) {
   const t = useTranslations("mode1.crSteps");
   const current = CR_STEPS.indexOf(step);
@@ -71,11 +100,14 @@ export default function CrStepProgress({
           const status: ActivityRowStatus =
             i < current ? "done" : i === current ? "running" : "todo";
           const detail = status === "done" ? meta(s) : undefined;
+          // FLF-546: danh sách vị trí nằm trong bước "Tìm vị trí" (thu gọn), không thành một khối dài phía trên các bước
+          const withList = s === "impact" && detail && locationList;
           return (
             <ActivityRow
               key={s}
               status={status}
-              details={detail ? [detail] : []}
+              details={detail && !withList ? [detail] : []}
+              extra={withList ? <LocationsDetail label={detail} list={locationList} /> : undefined}
               trailing={
                 status === "running" ? (
                   <ElapsedTimer

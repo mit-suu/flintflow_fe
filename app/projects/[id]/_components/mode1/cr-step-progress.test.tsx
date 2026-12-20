@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderWithIntl } from "@/test/intl";
 import CrStepProgress, { stepOfBusy } from "./cr-step-progress";
@@ -27,5 +27,16 @@ describe("CrStepProgress (FLF-519)", () => {
     expect(rows[2]).toHaveTextContent("0:00");
     expect(rows[4]).toHaveTextContent("Chờ bạn duyệt");
     expect(within(rows[3]).queryByText("0:00")).not.toBeInTheDocument();
+  });
+  it("FLF-546: danh sách vị trí nằm trong bước Tìm vị trí, mặc định thu gọn, bấm Xem chi tiết để mở / Thu gọn để đóng", () => {
+    renderWithIntl(<CrStepProgress step="propose" locations={2} locationList={<ul><li>Thực thể users</li><li>Hình gốc ERD</li></ul>} />);
+    expect(screen.getByText(/2 vị trí/)).toBeInTheDocument();
+    expect(screen.queryByText("Thực thể users")).not.toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: "Xem chi tiết" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(screen.getByText("Thực thể users")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Thu gọn" }));
+    expect(screen.queryByText("Thực thể users")).not.toBeInTheDocument();
   });
 });
