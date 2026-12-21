@@ -299,8 +299,9 @@ export const undoPatch = (moved: readonly DocNode[]): MappingHeadingPatch[] =>
 /** Đếm cho câu ở header: mục sẽ soạn = còn trống + đã bỏ chữ + mục thêm. */
 export const draftCounts = (nodes: readonly DocNode[]) => {
   const empty = nodes.filter((n) => n.empty && !n.added && n.state !== "oos").length;
-  // Bỏ chữ ở mục giữ nguyên / ngoài phạm vi chỉ còn tiêu đề, không có gì để soạn
-  const dropped = nodes.filter((n) => n.dropped && !n.empty && !n.headingOnly).length;
+  // Bỏ chữ ở mục giữ nguyên / ngoài phạm vi chỉ còn tiêu đề, không có gì để soạn. Chỉ mục BE đang tính là có nội dung mới thành
+  // "soạn mới": tiêu đề không có mục trong cấu trúc đích (vd Record of Changes - FlintFlow tự dựng) Bỏ chữ cũng không thêm mục nào
+  const dropped = nodes.filter((n) => n.dropped && n.present && !n.headingOnly).length;
   const added = nodes.filter((n) => n.added).length;
   return { empty, dropped, added, total: empty + dropped + added };
 };

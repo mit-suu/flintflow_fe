@@ -116,6 +116,22 @@ describe("ProjectCard - màu và nhãn theo source mode", () => {
     expect(screen.getByText("Sẵn sàng tạo change request")).toBeInTheDocument();
   });
 
+  it.each([
+    [true, "Chờ bắt đầu"],
+    [false, "Đang đọc nội dung"],
+  ])("import đang extracting, chờ Bắt đầu = %s ⇒ thẻ ghi %s (khớp trang dự án)", (awaiting, label) => {
+    renderWithIntl(
+      <ProjectCard
+        project={{ ...baseProject, mode: "import", import_state: "extracting", import_awaiting_start: awaiting }}
+        progress={progress({ done: 0, total: 39 })}
+        onRename={noop}
+        onDelete={noop}
+        onHardDelete={noop}
+      />
+    );
+    expect(screen.getByText(new RegExp(label))).toBeInTheDocument();
+  });
+
   it("thanh 12 giai đoạn: phase đã qua tô đậm, phase đang làm tô nhạt, kèm số bước từ BE", () => {
     renderWithIntl(
       <ProjectCard
