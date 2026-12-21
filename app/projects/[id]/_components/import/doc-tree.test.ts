@@ -173,6 +173,18 @@ describe("cụm", () => {
     const withHeadingOnly = buildDocTree(profile, preview, [...textSections, { key: "r5", title: "External Systems", level: 2, dropped: true }]);
     expect(draftCounts(withHeadingOnly).dropped).toBe(1);
   });
+
+  it("Bỏ chữ ở tiêu đề không có mục trong cấu trúc đích (Record of Changes) ⇒ không thành mục soạn mới, tổng khớp số mục", () => {
+    const rocPreview: StructurePreview = {
+      ...preview,
+      headings: [h("roc", "I", "Lịch sử thay đổi", 1, "fixed:I"), ...headings],
+      sections: preview.sections.filter((s) => s.section_id !== "fixed:I"),
+    };
+    const rocProfile: TemplateProfile = { ...profile, heading_map: [entry("roc", "fixed:I"), ...profile.heading_map] };
+    const roc = buildDocTree(rocProfile, rocPreview, [...textSections, { key: "roc", title: "Lịch sử thay đổi", level: 1, dropped: true }]);
+    expect(roc.find((n) => n.key === "roc")).toMatchObject({ dropped: true, empty: false, present: false });
+    expect(draftCounts(roc).dropped).toBe(1);
+  });
 });
 
 describe("clusterMovePatch - 3 ví dụ đã duyệt 03/12", () => {

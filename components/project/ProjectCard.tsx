@@ -110,6 +110,8 @@ export type ImportStatusLabel = (state: ImportStatus) => string;
 export function mode1NextLabel(project: Project, t: Mode1Translator, statusLabel: ImportStatusLabel, openCrs?: number): string {
   const state = project.import_state;
   if (!state) return t("notUploaded");
+  // Đọc khung xong là `extracting` nhưng chưa đọc nội dung: cùng nhãn "Chờ bắt đầu" như trang dự án
+  if (state === "extracting" && project.import_awaiting_start) return t("importing", { state: statusLabel("mapping_review") });
   if (!IMPORT_DONE_STATUSES.includes(state)) return t("importing", { state: statusLabel(state) });
   if (openCrs === undefined) return statusLabel(state);
   return openCrs > 0 ? t("openCrs", { count: openCrs }) : statusLabel(state);

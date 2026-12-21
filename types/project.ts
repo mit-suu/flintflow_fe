@@ -109,6 +109,8 @@ export interface Project {
   has_required_template?: boolean | null;
   /** Mode 1: trạng thái import rút gọn cho danh sách (UC-14, UC-19); mode khác `null`. */
   import_state: ImportStatus | null;
+  /** Mode 1: đọc khung xong, chờ bấm Bắt đầu (`import_state` đã là `extracting`); dự án cũ không có ⇒ coi như `false`. */
+  import_awaiting_start?: boolean;
   /**
    * FLF-318: dự án tạo SRS (`fpt`) đã được Lead chốt baseline và tự chuyển sang `mode = import` (sửa qua change request).
    * Nguồn hiển thị vẫn là "Tạo SRS". Thiếu / `null` = không chuyển.
