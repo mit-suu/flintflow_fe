@@ -1085,7 +1085,7 @@ export const mode1Handlers = [
       if (!(CR_AMENDABLE_STATUSES as readonly string[]).includes(cr.status)) return invalidTransition(cr, "clarifying");
       const instruction = String((await readJson(request)).instruction ?? "").trim();
       if (!instruction) return fail(400, "VALIDATION_ERROR", "Cần nội dung lệnh sửa");
-      cr.amendments.push({ text: instruction, at: now() });
+      cr.amendments.push({ text: instruction, at: now(), after_round: cr.clarifications.length });
       cr.paused = null;
       if (cr.status === "draft") return okCr(d);
       setCrStatus(d, "clarifying");
@@ -1108,7 +1108,7 @@ export const mode1Handlers = [
       if (/\?\s*$/.test(text)) {
         // Như BE (FLF-529): lưu cặp hỏi-đáp vào CR để tải lại vẫn thấy
         const reply = `Trả lời (mock): ${text}`;
-        cr.side_messages = [...(cr.side_messages ?? []), { question: text, reply, at: new Date().toISOString() }];
+        cr.side_messages = [...(cr.side_messages ?? []), { question: text, reply, at: new Date().toISOString(), after_round: cr.clarifications.length, while_asking: cr.status === "awaiting_answers" }];
         return ok({ ...withCurrent(d), message: { kind: "answer" as const, reply } });
       }
       // Như BE: đang chọn một đề xuất (`location_id`) mà không phải câu hỏi ⇒ hướng sửa cho đúng phần đó (soạn lại như owner-step-draft)
@@ -1132,7 +1132,7 @@ export const mode1Handlers = [
         return ok({ ...withCurrent(d), message: { kind: "clarified" as const } });
       }
       if (!(CR_AMENDABLE_STATUSES as readonly string[]).includes(cr.status)) return invalidTransition(cr, "clarifying");
-      cr.amendments.push({ text, at: now() });
+      cr.amendments.push({ text, at: now(), after_round: cr.clarifications.length });
       cr.paused = null;
       if (cr.status !== "draft") {
         setCrStatus(d, "clarifying");
