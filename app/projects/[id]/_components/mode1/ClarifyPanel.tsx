@@ -23,18 +23,28 @@ export default function ClarifyPanel({ cr, pendingQuestions, sending }: {
   /** Câu trả lời vừa gửi mà BE chưa trả về - hiện ngay thành cặp hỏi-đáp. */
   sending?: readonly string[] | null;
 }) {
-  const answered = cr.clarifications.filter(roundAnswered);
-  const pairs: AnsweredPair[] = answered.flatMap((round) =>
-    round.free_reply?.trim()
-      ? // FLF-546: người dùng gõ tự do trong ô chat thay cho trả lời từng câu ⇒ các câu của vòng rồi đúng chữ đã gõ, một lần
-        round.questions.map((question, i, all) => (i === all.length - 1 ? { question, answer: round.free_reply! } : { question, answer: "", bubble: false }))
-      : // Câu mâu thuẫn bỏ trống: BE hiểu là giữ tài liệu như cũ (NO_ANSWER_KEEP); câu khác bỏ trống: AI giả định
-        round.questions.map((question, i) => ({ question, answer: round.answers[i] ?? "", blank: round.kinds?.[i] === "contradiction" ? ("kept" as const) : ("skipped" as const) })),
-  );
-  if (sending && pendingQuestions.length > 0) pairs.push(...pendingQuestions.map((question, i) => ({ question, answer: sending[i] ?? "" })));
+  const pairs: AnsweredPair[] = [...cr.clarifications.filter(roundAnswered).flatMap(roundPairs), ...sendingPairs(pendingQuestions, sending)];
   if (pairs.length === 0) return null;
   return <AnsweredQuestions pairs={pairs} />;
 }
+
+type Round = Cr["clarifications"][number];
+
+/** Một vòng đã trả lời ⇒ các cặp hỏi-đáp. */
+export const roundPairs = (round: Round): AnsweredPair[] =>
+  round.free_reply?.trim()
+    ? // FLF-546: người dùng gõ tự do trong ô chat thay cho trả lời từng câu ⇒ các câu của vòng rồi đúng chữ đã gõ, một lần
+      round.questions.map((question, i, all) => (i === all.length - 1 ? { question, answer: round.free_reply! } : { question, answer: "", bubble: false }))
+    : // Câu mâu thuẫn bỏ trống: BE hiểu là giữ tài liệu như cũ (NO_ANSWER_KEEP); câu khác bỏ trống: AI giả định
+      round.questions.map((question, i) => ({ question, answer: round.answers[i] ?? "", blank: round.kinds?.[i] === "contradiction" ? ("kept" as const) : ("skipped" as const) }));
+
+/** Câu trả lời vừa gửi mà BE chưa trả về ⇒ cặp hỏi-đáp hiện ngay. */
+export const sendingPairs = (pendingQuestions: readonly string[], sending?: readonly string[] | null): AnsweredPair[] =>
+  sending && pendingQuestions.length > 0 ? pendingQuestions.map((question, i) => ({ question, answer: sending[i] ?? "" })) : [];
+
+/** Chữ người dùng đã trả lời một vòng (gõ tự do, hoặc từng câu có chữ) - một bong bóng khi phải tách khỏi câu hỏi. */
+export const roundReplyText = (round: Round): string =>
+  round.free_reply?.trim() || round.answers.map((a) => a.trim()).filter(Boolean).join("\n");
 
 /** Vòng hỏi đã được trả lời: từng câu (thẻ hỏi) hoặc gõ tự do trong ô chat (`free_reply`). */
 export const roundAnswered = (round: Cr["clarifications"][number]): boolean => round.answers.length > 0 || !!round.free_reply?.trim();

@@ -112,9 +112,10 @@ export interface Cr {
   /** C-2 đọc câu trả lời vừa gửi là lời rút lại yêu cầu ⇒ hỏi người dùng có huỷ CR không (BE không tự huỷ). */
   withdraw_suggested?: boolean;
   /** Phase 8: lệnh sửa gộp thêm từ chat (theo thứ tự). */
-  amendments: { text: string; at: IsoDateTime }[];
+  /** `after_round`: số vòng làm rõ đã có lúc gộp (BE cũ không có ⇒ coi như 0). */
+  amendments: { text: string; at: IsoDateTime; after_round?: number }[];
   /** FLF-529: câu hỏi giữa chừng + câu AI trả lời (BE lưu theo CR; vắng ở BE cũ ⇒ coi như rỗng). */
-  side_messages?: { question: string; reply: string; at: IsoDateTime }[];
+  side_messages?: CrSideMessage[];
   created_at: IsoDateTime;
   updated_at: IsoDateTime;
 }
@@ -215,7 +216,21 @@ export type CrMessageOutcome =
   | { kind: "amended" }
   | { kind: "clarified" }
   | { kind: "redrafted"; location_id: string }
-  | { kind: "answer"; reply: string };
+  | { kind: "answer"; reply: string }
+  /** Ngoài vòng hỏi, AI đọc tin là muốn bỏ cả yêu cầu ⇒ FE hỏi "Huỷ CR?" (BE không huỷ, không lưu gì). */
+  | { kind: "withdraw" };
+
+/**
+ * FLF-529: câu hỏi giữa chừng + câu AI trả lời. `after_round` / `while_asking`: vị trí so với các vòng làm rõ (số vòng đã có lúc
+ * hỏi; vòng cuối đang chờ trả lời hay không) - BE cũ / CR cũ không có ⇒ để cuối luồng tin.
+ */
+export interface CrSideMessage {
+  question: string;
+  reply: string;
+  at: IsoDateTime;
+  after_round?: number;
+  while_asking?: boolean;
+}
 
 export type GroupDecision = "pending" | "approved" | "rejected";
 

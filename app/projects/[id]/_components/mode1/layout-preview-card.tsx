@@ -6,6 +6,7 @@ import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
 import { confirmLayoutPreview, getLayoutPreview } from "@/lib/api/import";
 import type { LayoutPreview } from "@/types/import";
+import { sectionRenderKeys } from "../DocumentPane";
 
 /**
  * Business-flow bước 2.9a (chế độ 4): xem trước bố cục mới của tài liệu, người dùng xác nhận rồi bản in mới áp. Chỉ hiện khi dự án
@@ -43,6 +44,7 @@ export default function LayoutPreviewCard({ projectId, canEdit = true, className
   }
   // BF 2.9a nằm sau khi soạn xong (2.8-2.9): chưa soạn xong thì chưa hiện
   if (!preview?.applicable || preview.confirmed_at || preview.ready === false) return null;
+  const keys = sectionRenderKeys(preview.sections.map((s) => ({ id: s.section_id })));
 
   const confirm = async () => {
     setBusy(true);
@@ -67,8 +69,9 @@ export default function LayoutPreviewCard({ projectId, canEdit = true, className
         </div>
       </div>
       <ol className="max-h-56 overflow-y-auto ff-scroll flex flex-col gap-0.5 text-body text-on-surface">
-        {preview.sections.map((s) => (
-          <li key={s.section_id} style={{ paddingLeft: `${(Math.max(1, s.level) - 1) * 12}px` }} className="flex items-baseline gap-2">
+        {/* Mẫu của khách có thể lặp một `section_id` ở nhiều heading ⇒ key kèm lần lặp */}
+        {preview.sections.map((s, i) => (
+          <li key={keys[i]} style={{ paddingLeft: `${(Math.max(1, s.level) - 1) * 12}px` }} className="flex items-baseline gap-2">
             <span className={s.origin === "out_of_scope" ? "text-on-surface-variant" : ""}>{s.title}</span>
             {s.origin === "added" && <span className="text-caption font-medium text-primary-hover">{t("originAdded")}</span>}
             {s.origin === "out_of_scope" && <span className="text-caption font-medium text-accent-gold-text">{t("originOutOfScope")}</span>}
