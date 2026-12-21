@@ -4711,7 +4711,9 @@
       "verify": "Kiểm tra nhất quán",
       "review": "Chờ bạn duyệt",
       "answered": "đã trả lời {count} câu",
-      "locations": "{count} vị trí"
+      "locations": "{count} vị trí",
+      "showDetails": "Xem chi tiết",
+      "hideDetails": "Thu gọn"
     },
     "crThread": {
       "busy": {
@@ -4955,10 +4957,9 @@
       "withdraw": {
         "step": "Xác nhận",
         "label": "Xác nhận rút lại yêu cầu",
-        "question": "Bạn trả lời “{text}” - có phải bạn muốn bỏ {crId}? Huỷ thì change request dừng hẳn, tài liệu không đổi gì.",
+        "question": "Bạn gõ “{text}” - có phải bạn muốn bỏ {crId}? Huỷ thì change request dừng hẳn, tài liệu không đổi gì.",
         "cancelCr": "Huỷ {crId}",
-        "answer": "Không, gửi làm câu trả lời",
-        "dismiss": "Để tôi trả lời lại"
+        "answer": "Không, làm tiếp"
       },
       "rejectNote": {
         "title": "Vì sao bỏ? (không bắt buộc)",
@@ -4995,7 +4996,6 @@
       "hintRedraft": "Gõ hướng sửa lại cho đề xuất đang chọn…",
       "hintAnswer": "Trả lời câu hỏi của AI…",
       "hintAmend": "Gõ thêm lệnh sửa để gộp vào {crId}…",
-      "multiQuestion": "AI đang hỏi nhiều câu - trả lời ở thẻ câu hỏi phía trên (chọn gợi ý hoặc gõ từng câu).",
       "paused": "Bước AI đang tạm dừng - bấm “Tiếp tục” ở phía trên trước.",
       "running": "AI đang chạy - đợi xong bước này rồi gõ tiếp.",
       "withdrawReason": "Người yêu cầu rút lại ở bước làm rõ: “{text}”",

@@ -13,6 +13,8 @@ export interface AnsweredPair {
   answer: string;
   /** Câu bỏ trống mà nghĩa là "giữ như tài liệu" (câu mâu thuẫn của change request) chứ không phải bỏ qua. */
   blank?: "skipped" | "kept";
+  /** `false` ⇒ chỉ hiện câu hỏi, không bong bóng (câu của vòng người dùng trả lời gộp một lần - bong bóng ở câu cuối). */
+  bubble?: boolean;
 }
 
 /**
@@ -76,7 +78,7 @@ export default function AnsweredQuestions({ pairs, prevQuestion }: { pairs: read
         return (
           <div key={i} className={`flex flex-col gap-2 ${gap}`}>
             <QuestionText text={p.question} prevText={prev} className="self-start max-w-[85%]" />
-            {answer ? <UserBubble>{answer}</UserBubble> : <UserBubble muted>{p.blank === "kept" ? t("kept") : t("skipped")}</UserBubble>}
+            {p.bubble === false ? null : answer ? <UserBubble>{answer}</UserBubble> : <UserBubble muted>{p.blank === "kept" ? t("kept") : t("skipped")}</UserBubble>}
           </div>
         );
       })}
