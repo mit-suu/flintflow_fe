@@ -509,6 +509,12 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
     [advance, call, pending, pendingSeed, prefill, projectId]
   );
 
+  /** Hỏi "Huỷ CR?" với chữ người dùng vừa gõ; "Không, làm tiếp" đi tiếp từ `r` (không gửi lại). */
+  const askWithdraw = useCallback((r: CrDetail, value: string) => {
+    setWithdrawSent(r);
+    setWithdrawAsk([value]);
+  }, []);
+
   const sendToCr = useCallback(
     async (detail: CrDetail, value: string) => {
       const c = detail.change_request;
@@ -519,6 +525,7 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
         if (!r) return;
         // Câu hỏi ⇒ BE đã lưu cặp hỏi-đáp vào `side_messages` (đã có trong `r`)
         if (r.message.kind === "answer") return;
+        if (r.message.kind === "withdraw") return askWithdraw(r, value);
         setRedraftFor(null);
         await advance(r);
         return;
@@ -529,17 +536,18 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
       if (c.paused) return setError(t("paused"));
       const r = await call("amend", () => sendCrMessage(projectId, c.cr_id, value));
       if (!r) return;
+      // Chữ vừa gõ đã nằm trong CR (câu trả lời tự do / lệnh gộp / cặp hỏi-đáp) ⇒ bỏ bong bóng tạm, không hiện hai lần trong lúc
+      // các bước sau còn chạy
+      setOutgoing(null);
       if (r.message.kind === "answer") return;
-      // AI đọc câu vừa gõ là lời rút lại ⇒ hỏi huỷ CR (không bao giờ tự huỷ)
-      if (r.change_request.withdraw_suggested) {
-        setWithdrawSent(r);
-        return setWithdrawAsk([value]);
-      }
+      // AI đọc câu vừa gõ là lời rút lại ⇒ hỏi huỷ CR (không bao giờ tự huỷ). Cờ `withdraw_suggested` chỉ tính cho câu vừa làm
+      // rõ lại (`clarified`) - cờ còn lại từ lượt làm rõ trước không bật thẻ hỏi huỷ
+      if (r.message.kind === "withdraw" || (r.message.kind === "clarified" && r.change_request.withdraw_suggested)) return askWithdraw(r, value);
       if (r.message.kind === "amended" && !CR_AMENDABLE_STATUSES.includes(c.status)) return setError(t("running"));
       // Gộp lệnh = người dùng đã nói rõ muốn đổi gì ⇒ như trả lời làm rõ: chạy tiếp tới đề xuất (CR lớn có ước tính credit vẫn dừng)
       await advance(r, accepted);
     },
-    [accepted, advance, call, projectId, focusFor, t]
+    [accepted, advance, askWithdraw, call, projectId, focusFor, t]
   );
 
   /**
@@ -563,7 +571,7 @@ export function useCrChat(projectId: string, enabled = true, onWritten?: (crId: 
       if (!value && !(detail === null && prefillFlags(prefill).length > 0)) return;
       // FLF-400: lượt gửi trước vào CR chưa xong ⇒ bỏ qua, không gửi lần hai (`busy` là state, chậm một khung render)
       if (detail && sendingRef.current) return;
-      // FLF-529: câu vừa gửi hiện ngay (câu trả lời làm rõ hiện trong khung hỏi, không thành bong bóng riêng)
+      // FLF-529: câu vừa gửi hiện ngay; BE lưu xong thì `sendToCr` bỏ bong bóng tạm (chữ đã có trong CR)
       if (detail) setOutgoing(value);
       try {
         // FLF-480 (B17): trước khi gộp lệnh vào "CR đang mở", đọc lại trạng thái - CR có thể đã ghi / đóng ở nơi khác

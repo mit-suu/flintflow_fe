@@ -8,7 +8,7 @@ import { MODE1_PROJECT_ID, MODE1_USER_ID, resetMode1MockState } from "@/mocks/mo
 import * as mode1State from "@/mocks/mode1/state";
 import { importToGapReview } from "@/mocks/mode1/flows";
 import { useCrChat } from "../../hooks/mode1/useCrChat";
-import Mode1CrThread, { CrAskPanel } from "./Mode1CrThread";
+import Mode1CrThread, { CrAskPanel, isMachineRef } from "./Mode1CrThread";
 import { CrDocumentFigureContext, CrDocumentViewContext } from "./cr-document-view-context";
 
 /** Mode 1 v3 phase 8 — change request chạy trong khung chat: mở CR, làm rõ, phần liên quan, đề xuất, gửi Lead. */
@@ -91,8 +91,8 @@ describe("Mode1CrThread - CR trong khung chat", () => {
     expect(cr()).toMatchObject({ source: { kind: "verbal" }, requester: "Lan", description: "Đăng xuất mọi thiết bị - yêu cầu còn mơ hồ", status: "awaiting_answers" });
     expect(screen.getByPlaceholderText("Trả lời câu hỏi của AI…")).toBeInTheDocument();
     await answerClarify();
-    // Câu vừa trả lời hiện ngay thành cặp hỏi-đáp
-    expect(await screen.findByText("Có, áp cho mọi thiết bị")).toBeInTheDocument();
+    // Câu vừa trả lời hiện ngay thành cặp hỏi-đáp (cặp "đang gửi" được thay bằng vòng đã lưu khi BE trả về ⇒ chờ theo chữ)
+    await waitFor(() => expect(screen.getByText("Có, áp cho mọi thiết bị")).toBeInTheDocument());
 
     // 3.4 tự chạy ⇒ danh sách phần liên quan; P08 (CR #6): vừa trả lời câu làm rõ ⇒ 3.6 chạy tiếp luôn, không bấm "Tiếp tục"
     const proposals = await screen.findByLabelText("Đề xuất sửa");
@@ -678,5 +678,16 @@ describe("Mode1CrThread - form mở change request", () => {
     expect(screen.getByLabelText("Người yêu cầu")).toBeDisabled();
     expect(screen.getByLabelText("Tham chiếu nguồn")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Mở change request" })).toBeDisabled();
+  });
+});
+
+describe("isMachineRef - ô tham chiếu nguồn không in mã máy", () => {
+  it("chat:/flag:/ObjectId/UUID là mã máy; số email, link người dùng gõ thì không", () => {
+    expect(isMachineRef("chat:6b28e13ef09622d17c4c7aa7")).toBe(true);
+    expect(isMachineRef("flag:abc")).toBe(true);
+    expect(isMachineRef("6b28e13ef09622d17c4c7aa7")).toBe(true);
+    expect(isMachineRef("3f2a1b4c-0d9e-4f6a-8b7c-1d2e3f4a5b6c")).toBe(true);
+    expect(isMachineRef("Email ngày 12/12 của chị Lan")).toBe(false);
+    expect(isMachineRef("https://jira.example.com/FLF-12")).toBe(false);
   });
 });

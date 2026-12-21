@@ -130,6 +130,45 @@ describe("useCrChat - trả lời làm rõ là lời rút lại (FLF-439)", () =
   });
 });
 
+describe("useCrChat - lời rút lại ngoài vòng hỏi, bong bóng tạm", () => {
+  const proposing = { ...detail, change_request: { ...detail.change_request, status: "proposing" } } as unknown as CrDetail;
+  beforeEach(() => {
+    api.listCrs.mockResolvedValue({ data: [{ cr_id: "CR-001", status: "proposing", created_by: "u1" }] });
+    api.getCr.mockResolvedValue({ data: proposing });
+    api.runCrAction.mockReset().mockResolvedValue({ data: proposing });
+  });
+
+  it("CR đã có đề xuất, AI báo `withdraw` ⇒ hỏi huỷ CR với đúng chữ đã gõ, không chạy bước nào", async () => {
+    api.sendCrMessage.mockResolvedValue({ data: { ...proposing, message: { kind: "withdraw" } } });
+    const { result } = renderHookWithIntl(() => useCrChat("p1", true, undefined, "u1"));
+    await waitFor(() => expect(result.current.detail).not.toBeNull());
+    await act(async () => result.current.send("thôi không đổi nữa"));
+    expect(result.current.withdrawAsk).toEqual(["thôi không đổi nữa"]);
+    expect(api.runCrAction).not.toHaveBeenCalled();
+  });
+
+  it("cờ withdraw_suggested còn sót từ lượt làm rõ trước không bật thẻ hỏi huỷ khi tin là lệnh gộp", async () => {
+    const stale = { ...proposing, change_request: { ...proposing.change_request, withdraw_suggested: true } };
+    api.sendCrMessage.mockResolvedValue({ data: { ...stale, message: { kind: "amended" } } });
+    const { result } = renderHookWithIntl(() => useCrChat("p1", true, undefined, "u1"));
+    await waitFor(() => expect(result.current.detail).not.toBeNull());
+    await act(async () => result.current.send("thêm cả bản mobile"));
+    expect(result.current.withdrawAsk).toBeNull();
+  });
+
+  it("BE đã lưu câu vừa gõ ⇒ bỏ bong bóng tạm ngay, trong lúc các bước sau còn chạy (không hiện hai lần)", async () => {
+    let finishStep: (v: unknown) => void = () => {};
+    api.sendCrMessage.mockResolvedValue({ data: { ...proposing, change_request: { ...proposing.change_request, status: "impact_review" }, message: { kind: "clarified" } } });
+    api.runCrAction.mockImplementation(() => new Promise((r) => (finishStep = r)));
+    const { result } = renderHookWithIntl(() => useCrChat("p1", true, undefined, "u1"));
+    await waitFor(() => expect(result.current.detail).not.toBeNull());
+    act(() => void result.current.send("Đổi theo CR và sửa cả chỗ cũ"));
+    await waitFor(() => expect(api.runCrAction).toHaveBeenCalled());
+    expect(result.current.outgoing).toBeNull();
+    await act(async () => finishStep({ data: proposing }));
+  });
+});
+
 describe("useCrChat - gõ tự do lúc AI đang hỏi (FLF-546)", () => {
   const askingTwo = {
     ...asking,

@@ -8,9 +8,10 @@ import InfoTip from "@/components/ui/info-tip";
 import FilterSelect from "@/components/ui/FilterSelect";
 import { CR_MAX_MATERIALS, NEW_CR_SOURCE_KINDS, type CrDetail, type CrLocation } from "@/types/change-request";
 import { canKeepViolations, fromApprovedPreview, inApprovedBatch, isAutoRejectReason, isFailing, isWarningPending, type CrChat, type CrChatPrefill, type CrChatSource } from "../../hooks/mode1/useCrChat";
-import ClarifyPanel, { CrAskCard, crAskQuestions, roundAnswered } from "./ClarifyPanel";
+import { CrAskCard, crAskQuestions, roundPairs, roundReplyText, sendingPairs } from "./ClarifyPanel";
+import { crThreadItems, type CrThreadItem } from "./cr-thread-order";
 import { AssumptionsNote, MaterialAdder, MaterialList } from "./CrMaterials";
-import { UserBubble } from "../AnsweredQuestions";
+import AnsweredQuestions, { UserBubble } from "../AnsweredQuestions";
 import { OthersPending, ProposalDiff, useLocTitle, useLocShortTitle } from "./LocationDisplay";
 import OriginalDiagramChange, { diagramLocationTitle, figureSlotsOf, isDiagramLocation } from "./OriginalDiagramChange";
 import OriginalDiagramGroup from "./OriginalDiagramGroup";
@@ -88,6 +89,9 @@ function WithdrawCard({ crId, answers, busy, onCancelCr, onAnswer }: {
   );
 }
 
+/** Tham chiếu nguồn do hệ thống điền (`chat:…`, `flag:…`, ObjectId / UUID) - người dùng không đọc được. */
+export const isMachineRef = (ref: string): boolean => /^(chat|flag):|^[0-9a-f]{24}$|^[0-9a-f-]{36}$/i.test(ref.trim());
+
 /** 3.1 trong chat: chọn nguồn + người yêu cầu cho lệnh sửa đầu tiên. */
 function RequesterCard({ me, busy, onStart, onCancel, prefill }: { me: string; busy: boolean; onStart: (s: CrChatSource) => void; onCancel: () => void; prefill?: CrChatPrefill | null }) {
   const t = useTranslations("mode1.crThread.requester");
@@ -96,7 +100,9 @@ function RequesterCard({ me, busy, onStart, onCancel, prefill }: { me: string; b
   const [other, setOther] = useState(!!prefill?.kind);
   const [kind, setKind] = useState<CrChatSource["kind"]>(prefill?.kind ?? "stakeholder_email");
   const [requester, setRequester] = useState(prefill?.requester ?? "");
-  const [ref, setRef] = useState(prefill?.ref ?? "");
+  // Tham chiếu máy (`chat:<id>`, `flag:<id>`, id) giữ ngầm để gửi BE, không in mã thô vào ô cho người dùng gõ
+  const machineRef = prefill?.ref && isMachineRef(prefill.ref) ? prefill.ref : null;
+  const [ref, setRef] = useState(machineRef ? "" : (prefill?.ref ?? ""));
   return (
     <AiBubble label={t("label")}>
       <p>{t("intro")}</p>
@@ -117,7 +123,7 @@ function RequesterCard({ me, busy, onStart, onCancel, prefill }: { me: string; b
           className="flex flex-col gap-1.5"
           onSubmit={(e) => {
             e.preventDefault();
-            if (requester.trim()) onStart({ kind, requester, ref });
+            if (requester.trim()) onStart({ kind, requester, ref: ref.trim() || machineRef || "" });
           }}
         >
           {/* Đang mở CR: khoá cả form, không chỉ nút */}
@@ -414,6 +420,47 @@ const kindOf = (l: CrLocation): ChangeKind => {
 /** Câu AI viết cho người dùng: chỉ hiểu `**đậm**` (giá trị mới), phần còn lại in nguyên văn. */
 function AiText({ text }: { text: string }) {
   return <>{text.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <strong key={i} className="font-bold">{part}</strong> : part))}</>;
+}
+
+/** Câu người dùng hỏi giữa chừng + câu AI trả lời. */
+function SideExchange({ question, reply }: { question: string; reply: string }) {
+  const t = useTranslations("mode1.crThread");
+  return (
+    <div className="flex flex-col gap-2">
+      <UserBubble>{question}</UserBubble>
+      <AiBubble label={t("replyLabel")} flat>
+        <AiReply text={reply} />
+      </AiBubble>
+    </div>
+  );
+}
+
+/** Một mục của luồng làm rõ (`crThreadItems`): vòng hỏi-đáp, câu hỏi giữa chừng, lệnh gộp. */
+function CrThreadEntry({ item }: { item: CrThreadItem }) {
+  const t = useTranslations("mode1.crThread");
+  switch (item.kind) {
+    case "rounds":
+      return (
+        <AiBubble label={t("clarifyLabel")} flat>
+          <AnsweredQuestions pairs={item.rounds.flatMap(roundPairs)} />
+        </AiBubble>
+      );
+    case "asked":
+      // Câu hỏi của vòng mà người dùng hỏi lại trước khi trả lời: chỉ câu hỏi, câu trả lời đứng sau cặp hỏi giữa chừng
+      return (
+        <AiBubble label={t("clarifyLabel")} flat>
+          <AnsweredQuestions pairs={item.round.questions.map((question) => ({ question, answer: "", bubble: false }))} />
+        </AiBubble>
+      );
+    case "reply": {
+      const text = roundReplyText(item.round);
+      return text ? <UserBubble>{text}</UserBubble> : null;
+    }
+    case "side":
+      return <SideExchange question={item.message.question} reply={item.message.reply} />;
+    case "amend":
+      return <UserBubble>{item.text}</UserBubble>;
+  }
 }
 
 /**
@@ -984,21 +1031,24 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
   const asking = c.status === "awaiting_answers" && d.pending_questions.length > 0;
   // AI còn đang viết đề xuất (còn chỗ chưa kết luận): chỉ hiện phần liên quan, bảng đề xuất ra khi viết xong - không hiện dở dang
   const drafting = c.status === "proposing" && d.locations.some((l) => !l.manual && l.conclusion === null);
+  const thread = crThreadItems(c);
+  const sending = sendingPairs(c.status === "awaiting_answers" ? d.pending_questions : [], chat.busy === "answers" ? chat.answering : null);
 
   return (
     <div className="flex flex-col gap-3" aria-label={t("crAria", { crId: c.cr_id })}>
 
       <RequestBubble text={c.description} flagIds={c.flag_ids ?? []} flags={flags} />
-      {c.amendments.map((a, i) => (
-        <UserBubble key={i}>{a.text}</UserBubble>
-      ))}
 
-      {/* Vòng hỏi đã trả lời (và câu vừa gửi): từng cặp hỏi-đáp. Câu đang hỏi nằm ở thẻ hỏi trên ô chat (`CrAskPanel`) */}
-      {c.clarifications.some(roundAnswered) || (chat.answering && d.pending_questions.length > 0) ? (
+      {/* Vòng hỏi đã trả lời, câu hỏi giữa chừng và lệnh gộp theo đúng thứ tự đã gửi. Câu đang hỏi nằm ở thẻ hỏi trên ô chat */}
+      {thread.items.map((item, i) => (
+        <CrThreadEntry key={i} item={item} />
+      ))}
+      {/* Câu trả lời vừa gửi mà BE chưa trả về: cặp hỏi-đáp hiện ngay */}
+      {sending.length > 0 && (
         <AiBubble label={t("clarifyLabel")} flat>
-          <ClarifyPanel cr={c} pendingQuestions={c.status === "awaiting_answers" ? d.pending_questions : []} sending={chat.busy === "answers" ? chat.answering : null} />
+          <AnsweredQuestions pairs={sending} />
         </AiBubble>
-      ) : null}
+      )}
       {chat.withdrawAsk && (c.status === "awaiting_answers" || chat.withdrawAfterAnswer) && (
         <WithdrawCard
           crId={c.cr_id}
@@ -1105,18 +1155,14 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
       )}
       {c.status === "ready_to_submit" && <ReadyToSubmit c={c} locations={d.locations} chat={chat} myUserId={myUserId} packagePending={packagePending} isLead={isLead} />}
 
-      {chat.replies.map((r, i) => (
-        <div key={i} className="flex flex-col gap-2">
-          <UserBubble>{r.question}</UserBubble>
-          <AiBubble label={t("replyLabel")} flat>
-            <AiReply text={r.reply} />
-          </AiBubble>
-        </div>
+      {thread.trailing.map((m, i) => (
+        <SideExchange key={i} question={m.question} reply={m.reply} />
       ))}
       {/* FLF-529: câu vừa gửi hiện ngay, không chờ AI xong */}
       {chat.outgoing && <UserBubble>{chat.outgoing}</UserBubble>}
       {c.paused && <PausedBanner paused={c.paused} what={t("pausedWhat")} busy={chat.busy === "resume"} canTopUp={canTopUp} onResume={chat.resume} />}
-      {!busy && !c.paused && c.status !== "manual_fix" && chat.canContinue && (
+      {/* Thẻ hỏi huỷ đang mở ⇒ hai nút của thẻ là lựa chọn duy nhất, không thêm nút "Tiếp tục" */}
+      {!busy && !c.paused && c.status !== "manual_fix" && chat.canContinue && !chat.withdrawAsk && (
         <div>
           <button type="button" onClick={chat.continueFlow} className={`${btn} bg-surface-container-high text-on-surface`}>
             {t("continue")}

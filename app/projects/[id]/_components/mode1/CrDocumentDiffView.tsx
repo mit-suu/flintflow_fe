@@ -7,7 +7,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import type { Block, InlineRun, TableCell } from "@/types/document";
 import type { CrDocumentDiff, CrLocation, DocChange, DocDiffBlock, DocDiffItem, DocDiffRow, DocDiffSection } from "@/types/change-request";
 import { useCrDocumentDiff } from "../../hooks/mode1/useCrDocumentDiff";
-import { BlockView, Runs, depthOf, followsHeading, headingSize } from "../DocumentPane";
+import { BlockView, Runs, depthOf, followsHeading, headingSize, sectionRenderKeys } from "../DocumentPane";
 import { diffWords } from "./word-diff";
 import { useLocTitle } from "./LocationDisplay";
 import { needsOwnCard } from "./Mode1CrThread";
@@ -416,6 +416,7 @@ export default function CrDocumentDiffView({ projectId, crId, refreshKey = "", f
   const count = diff?.change_count ?? 0;
   // BE trả cả tài liệu (mục không đổi = `unchanged`) ⇒ đếm / báo rỗng theo mục có đổi
   const changedSections = diff?.sections.filter((s) => s.change !== "unchanged").length ?? 0;
+  const sectionKeys = sectionRenderKeys(diff?.sections ?? []);
   const anchors = useMemo(() => buildAnchors(diff), [diff]);
   const decideCtx = useMemo<DecideCtx | null>(() => (decide ? { decide, anchors } : null), [decide, anchors]);
   return (
@@ -472,8 +473,9 @@ export default function CrDocumentDiffView({ projectId, crId, refreshKey = "", f
         </div>
       )}
       {diff && changedSections === 0 && <p className="text-body text-on-surface-muted italic">{t("empty")}</p>}
+      {/* Nhiều heading cùng `section_id` (mẫu của khách, vd hai mục "Out of Scope") ⇒ key kèm số lần lặp, không trùng key */}
       {diff?.sections.map((section, si) => (
-        <SectionBlock key={section.id} section={section} projectId={projectId} si={si} />
+        <SectionBlock key={sectionKeys[si]} section={section} projectId={projectId} si={si} />
       ))}
     </div>
     </DecideContext.Provider>
