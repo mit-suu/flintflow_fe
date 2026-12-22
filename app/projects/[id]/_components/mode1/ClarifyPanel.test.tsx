@@ -2,7 +2,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test/intl";
 import type { Cr } from "@/types/change-request";
-import ClarifyPanel, { CrAskCard, crAskQuestions } from "./ClarifyPanel";
+import ClarifyPanel, { CrAskCard, crAskHasOptions, crAskQuestions } from "./ClarifyPanel";
 
 const round = (n: number, answered: boolean) => ({ round: n, questions: [`Câu ${n}?`], answers: answered ? [`Đáp ${n}`] : [], suggestions: [[]] });
 
@@ -22,6 +22,16 @@ const askCard = (c: Cr, pending: string[], onAnswer = vi.fn(), attached: { key: 
   const fromFile = attached.length ? `Lấy theo tài liệu vừa đính kèm: ${attached.map((a) => a.name).join(", ")}` : null;
   return <CrAskCard cardKey="k" questions={crAskQuestions(c, pending, "vi", fromFile)} onAnswer={onAnswer} busy={false} attached={attached} onRemoveAttached={onRemove} />;
 };
+
+describe("crAskHasOptions (FLF-551)", () => {
+  it("có lựa chọn, hoặc có tài liệu thêm ở vòng này ⇒ thẻ hỏi; không thì là tin nhắn", () => {
+    const open = { ...cr(2, []), materials: [] } as unknown as Cr;
+    expect(crAskHasOptions(open)).toBe(false);
+    expect(crAskHasOptions({ ...cr(2, ["A"]), materials: [] } as unknown as Cr)).toBe(true);
+    expect(crAskHasOptions({ ...open, materials: [{ round: 1 }] } as unknown as Cr)).toBe(false);
+    expect(crAskHasOptions({ ...open, materials: [{ round: 2 }] } as unknown as Cr)).toBe(true);
+  });
+});
 
 describe("ClarifyPanel - câu đã trả lời (FLF-529)", () => {
   it("vòng đã trả lời hiện từng cặp câu hỏi - đáp án; câu đang hỏi không nằm trong luồng tin", () => {

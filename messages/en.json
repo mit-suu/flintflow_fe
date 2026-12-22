@@ -5541,6 +5541,7 @@
         "path_not_locked": "Not locked for this CR",
         "no_proposal": "Missing proposal",
         "edit_without_ops": "Concluded as edit but has no edit content",
+        "block_edit_invalid": "The table edit does not match the current content",
         "edit_no_change": "Proposal changes nothing",
         "op_path_not_locked": "Edits a part this CR does not hold",
         "op_outside_section": "Edit is outside the location's scope",
