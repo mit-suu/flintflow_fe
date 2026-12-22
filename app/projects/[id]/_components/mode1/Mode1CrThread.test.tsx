@@ -111,6 +111,29 @@ describe("Mode1CrThread - CR trong khung chat", () => {
     expect(screen.getByPlaceholderText(/Gõ yêu cầu sửa tài liệu/)).toBeInTheDocument();
   });
 
+  it("FLF-551: câu hỏi không có lựa chọn ⇒ tin nhắn của AI, không thẻ hỏi; gõ ở ô chat là trả lời; có một câu có lựa chọn thì vẫn là thẻ", async () => {
+    const first = renderWithIntl(<Harness />);
+    await say("Đăng xuất mọi thiết bị - yêu cầu còn mơ hồ");
+    await click("Lan · yêu cầu miệng");
+    await screen.findByRole("radio", { name: /Có, áp cho mọi thiết bị/ });
+    first.unmount();
+
+    const round = cr().clarifications[0];
+    round.questions = ["Ai duyệt bước này?"];
+    round.suggestions = [[]];
+    S().crs.get("CR-001")!.pending_questions = round.questions;
+    renderWithIntl(<Harness />);
+    expect(await screen.findAllByText("Ai duyệt bước này?")).toHaveLength(1);
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(screen.queryByText("Khác...")).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Trả lời câu hỏi của AI…")).toBeInTheDocument();
+
+    await say("Phòng đào tạo");
+    await waitFor(() => expect(cr().clarifications[0].answers).toEqual(["Phòng đào tạo"]));
+    await waitFor(() => expect(screen.getAllByText("Ai duyệt bước này?")).toHaveLength(1));
+    expect(screen.getAllByText("Phòng đào tạo")).toHaveLength(1);
+  });
+
   it("CR đã ghi xong ⇒ lệnh sửa mới (sửa thường hay thêm use case) ẩn thẻ “đã ghi vào bản nháp” của CR trước", async () => {
     renderWithIntl(<Harness />);
     await say("Đăng xuất mọi thiết bị - yêu cầu còn mơ hồ");
@@ -468,7 +491,10 @@ describe("Mode1CrThread - bước đề xuất gom một danh sách (FLF-375)", 
     expect(proposals.querySelector("del, ins")).toBeNull();
     expect(within(proposals).getByText("Mình sửa 5 chỗ để tài liệu khớp yêu cầu của bạn.")).toBeInTheDocument();
 
-    fireEvent.click(within(proposals).getByRole("button", { name: "Đồng ý tất cả (5)" }));
+    // Nút nằm sau danh sách: đọc hết đề xuất rồi mới quyết
+    const acceptAll = within(proposals).getByRole("button", { name: "Đồng ý tất cả (5)" });
+    expect(within(proposals).getAllByRole("listitem")[4].compareDocumentPosition(acceptAll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(acceptAll);
     expect(await screen.findByRole("button", { name: "Xác nhận & ghi vào bản nháp" })).toBeInTheDocument();
     expect(cr().status).toBe("ready_to_submit");
   });

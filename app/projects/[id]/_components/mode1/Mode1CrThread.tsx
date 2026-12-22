@@ -8,7 +8,7 @@ import InfoTip from "@/components/ui/info-tip";
 import FilterSelect from "@/components/ui/FilterSelect";
 import { CR_MAX_MATERIALS, NEW_CR_SOURCE_KINDS, type CrDetail, type CrLocation } from "@/types/change-request";
 import { canKeepViolations, fromApprovedPreview, inApprovedBatch, isAutoRejectReason, isFailing, isWarningPending, type CrChat, type CrChatPrefill, type CrChatSource } from "../../hooks/mode1/useCrChat";
-import { CrAskCard, crAskQuestions, roundPairs, roundReplyText, sendingPairs } from "./ClarifyPanel";
+import { CrAskCard, crAskHasOptions, crAskMaterials, crAskQuestions, roundPairs, roundReplyText, sendingPairs } from "./ClarifyPanel";
 import { crThreadItems, type CrThreadItem } from "./cr-thread-order";
 import { AssumptionsNote, MaterialAdder, MaterialList } from "./CrMaterials";
 import AnsweredQuestions, { UserBubble } from "../AnsweredQuestions";
@@ -751,26 +751,6 @@ function ProposalBatch({ projectId, locations, dropped, chat }: { projectId: str
   return (
     <div className="flex flex-col gap-4">
       {parts.length > 0 && <p>{t("intro", { parts: new Intl.ListFormat(locale, { type: "conjunction" }).format(parts) })}</p>}
-      {/* Ngay dưới câu mở đầu: danh sách dài không phải cuộn xuống cuối mới thấy. Chỉ một phần chờ quyết thì nút Đồng ý của dòng đó là đủ, không lặp "Đồng ý tất cả" */}
-      {(pending.length > 1 || canViewAll) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {pending.length > 1 && (
-            <>
-              <button type="button" disabled={chat.busy !== null} onClick={() => chat.acceptMany(pending)} className={`${btn} bg-on-surface text-surface`}>
-                {t("acceptAll", { count: pending.length })}
-              </button>
-              <InfoTip text={t("perRowHint")} />
-            </>
-          )}
-          {/* Mở lại khung xem đề xuất trên tài liệu (tự mở một lần khi đề xuất vừa xong; đã Thoát thì mở bằng nút này) */}
-          {canViewAll && (
-            <button type="button" onClick={() => viewOnDocument(null)} className={`${btn} inline-flex items-center gap-1.5 bg-primary-soft text-primary`}>
-              <Icon name="file" size={14} />
-              {t("viewAllOnDocument")}
-            </button>
-          )}
-        </div>
-      )}
       {/* FLF-375 (spec 04): việc cần bạn quyết lên đầu */}
       <OriginalDiagramGroup projectId={projectId} locations={diagrams} chat={chat} />
       {own.length > 0 && (
@@ -793,6 +773,26 @@ function ProposalBatch({ projectId, locations, dropped, chat }: { projectId: str
       <UnchangedList locations={dropped.filter((l) => !userDropped.includes(l))} chat={chat} />
       <UserDroppedList locations={userDropped} chat={chat} />
       {canViewAll && <p className="text-on-surface-muted">{t("clickHint")}</p>}
+      {/* Cuối danh sách: đọc hết đề xuất rồi mới quyết. Chỉ một phần chờ quyết thì nút Đồng ý của dòng đó là đủ, không lặp "Đồng ý tất cả" */}
+      {(pending.length > 1 || canViewAll) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {pending.length > 1 && (
+            <>
+              <button type="button" disabled={chat.busy !== null} onClick={() => chat.acceptMany(pending)} className={`${btn} bg-on-surface text-surface`}>
+                {t("acceptAll", { count: pending.length })}
+              </button>
+              <InfoTip text={t("perRowHint")} />
+            </>
+          )}
+          {/* Mở lại khung xem đề xuất trên tài liệu (tự mở một lần khi đề xuất vừa xong; đã Thoát thì mở bằng nút này) */}
+          {canViewAll && (
+            <button type="button" onClick={() => viewOnDocument(null)} className={`${btn} inline-flex items-center gap-1.5 bg-primary-soft text-primary`}>
+              <Icon name="file" size={14} />
+              {t("viewAllOnDocument")}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -853,18 +853,32 @@ function ReadyToSubmit({ c, locations, chat, myUserId, packagePending, isLead }:
   );
 }
 
+/** Link thêm tài liệu đi kèm câu đang hỏi - trên thẻ hỏi, hoặc ngay dưới câu hỏi khi không có thẻ. */
+function AskMaterialAdder({ chat, count }: { chat: CrChat; count: number }) {
+  return (
+    <MaterialAdder
+      variant="links"
+      busy={chat.busy === "material"}
+      full={count >= CR_MAX_MATERIALS}
+      onAddText={(name, text) => chat.addMaterialText(name, text)}
+      onAddFile={(file) => chat.addMaterialFile(file)}
+    />
+  );
+}
+
 /**
  * FLF-529: câu làm rõ đang hỏi của CR - thẻ hỏi dùng chung của chat thường, đặt trên ô chat (`ChatPane.questionCard`). `null`
- * khi CR không chờ trả lời (hoặc đang gửi câu trả lời: câu vừa gửi đã hiện trong luồng tin).
+ * khi CR không chờ trả lời (hoặc đang gửi câu trả lời: câu vừa gửi đã hiện trong luồng tin), hoặc mọi câu đều không có lựa chọn
+ * (FLF-551: câu hỏi nằm trong luồng tin, trả lời ở ô chat).
  */
 export function CrAskPanel({ chat }: { chat: CrChat }) {
   const t = useTranslations("mode1.clarify");
   const locale = useLocale();
   const d = chat.detail;
-  if (!d || d.change_request.status !== "awaiting_answers" || d.pending_questions.length === 0 || chat.answering) return null;
+  if (!d || d.change_request.status !== "awaiting_answers" || d.pending_questions.length === 0 || chat.answering || !crAskHasOptions(d.change_request)) return null;
   const c = d.change_request;
   const editable = !c.paused;
-  const attached = c.materials.filter((m) => m.round === c.clarifications.length).map((m) => ({ key: m.material_id, name: m.name }));
+  const attached = crAskMaterials(c).map((m) => ({ key: m.material_id, name: m.name }));
   const fromFile = attached.length > 0 ? t("fromAttached", { name: attached.map((a) => a.name).join(", ") }) : null;
   return (
     <CrAskCard
@@ -872,17 +886,7 @@ export function CrAskPanel({ chat }: { chat: CrChat }) {
       questions={crAskQuestions(c, d.pending_questions, locale, fromFile)}
       onAnswer={chat.answer}
       busy={chat.busy !== null}
-      materials={
-        editable ? (
-          <MaterialAdder
-            variant="links"
-            busy={chat.busy === "material"}
-            full={c.materials.length >= CR_MAX_MATERIALS}
-            onAddText={(name, text) => chat.addMaterialText(name, text)}
-            onAddFile={(file) => chat.addMaterialFile(file)}
-          />
-        ) : undefined
-      }
+      materials={editable ? <AskMaterialAdder chat={chat} count={c.materials.length} /> : undefined}
       attached={attached}
       onRemoveAttached={editable ? (id) => void chat.removeMaterial(id) : undefined}
     />
@@ -1043,6 +1047,13 @@ export default function Mode1CrThread({ projectId, chat, me, myUserId = null, ca
       {thread.items.map((item, i) => (
         <CrThreadEntry key={i} item={item} />
       ))}
+      {/* FLF-551: câu đang hỏi không có lựa chọn nào ⇒ tin nhắn của AI, người dùng trả lời ở ô chat */}
+      {asking && !crAskHasOptions(c) && sending.length === 0 && (
+        <AiBubble label={t("clarifyLabel")} flat>
+          <AnsweredQuestions pairs={d.pending_questions.map((question) => ({ question, answer: "", bubble: false }))} />
+          {materialsEditable && <AskMaterialAdder chat={chat} count={c.materials.length} />}
+        </AiBubble>
+      )}
       {/* Câu trả lời vừa gửi mà BE chưa trả về: cặp hỏi-đáp hiện ngay */}
       {sending.length > 0 && (
         <AiBubble label={t("clarifyLabel")} flat>

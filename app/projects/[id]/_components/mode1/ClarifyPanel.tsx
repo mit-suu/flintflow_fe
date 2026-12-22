@@ -49,6 +49,16 @@ export const roundReplyText = (round: Round): string =>
 /** Vòng hỏi đã được trả lời: từng câu (thẻ hỏi) hoặc gõ tự do trong ô chat (`free_reply`). */
 export const roundAnswered = (round: Cr["clarifications"][number]): boolean => round.answers.length > 0 || !!round.free_reply?.trim();
 
+/** Tài liệu người dùng thêm ngay ở vòng đang hỏi (thành lựa chọn "Lấy theo tài liệu vừa đính kèm"). */
+export const crAskMaterials = (cr: Cr): Cr["materials"] => cr.materials.filter((m) => m.round === cr.clarifications.length);
+
+/**
+ * FLF-551: vòng đang hỏi có gì để bấm chọn không. Không câu nào có lựa chọn ⇒ không dựng thẻ hỏi (thẻ chỉ còn mỗi ô "Khác"): câu hỏi
+ * hiện như tin nhắn của AI, trả lời ở ô chat - cùng cách với câu mở của chat thường.
+ */
+export const crAskHasOptions = (cr: Cr): boolean =>
+  (cr.clarifications.at(-1)?.suggestions ?? []).some((options) => options.length > 0) || crAskMaterials(cr).length > 0;
+
 /** Câu đang hỏi của CR ⇒ dạng câu hỏi của thẻ hỏi dùng chung. `fromFile`: đáp án "lấy theo tài liệu vừa đính kèm". */
 export const crAskQuestions = (cr: Cr, pendingQuestions: readonly string[], locale: string, fromFile: string | null): DiscoveryQuestion[] => {
   const lastRound = cr.clarifications.at(-1);

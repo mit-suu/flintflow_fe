@@ -112,6 +112,7 @@ export const RULE_KEYS = [
   "path_not_locked",
   "no_proposal",
   "edit_without_ops",
+  "block_edit_invalid",
   "edit_no_change",
   "op_path_not_locked",
   "op_outside_section",

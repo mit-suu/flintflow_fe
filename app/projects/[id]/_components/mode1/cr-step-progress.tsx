@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type MouseEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import {
   ActivityRow,
@@ -50,11 +50,19 @@ interface CrStepProgressProps {
   locationList?: ReactNode;
 }
 
-/** Chữ phụ "N vị trí · Xem chi tiết": danh sách mặc định thu gọn, bấm để mở / thu ngay dưới dòng. */
+/**
+ * Chữ phụ "N vị trí · Xem chi tiết": danh sách mặc định thu gọn, bấm để mở / thu ngay dưới dòng. Đang mở thì bấm vào vùng nội dung
+ * cũng thu lại (danh sách dài khỏi cuộn lên tìm nút) - trừ khi bấm nút / link bên trong hoặc đang bôi đen chữ. Bàn phím dùng nút.
+ */
 function LocationsDetail({ label, list }: { label: string; list: ReactNode }) {
   const t = useTranslations("mode1.crSteps");
   const [open, setOpen] = useState(false);
   const listId = useId();
+  const collapseFromContent = (e: MouseEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest("a, button, input, textarea, select, summary")) return;
+    if (window.getSelection()?.toString()) return;
+    setOpen(false);
+  };
   return (
     <div className="flex flex-col gap-1 text-caption leading-[18px] text-on-surface-muted">
       <p>
@@ -70,7 +78,11 @@ function LocationsDetail({ label, list }: { label: string; list: ReactNode }) {
           {open ? t("hideDetails") : t("showDetails")}
         </button>
       </p>
-      {open && <div id={listId}>{list}</div>}
+      {open && (
+        <div id={listId} onClick={collapseFromContent} className="cursor-pointer">
+          {list}
+        </div>
+      )}
     </div>
   );
 }
