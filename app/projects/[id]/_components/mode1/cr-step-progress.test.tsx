@@ -39,4 +39,14 @@ describe("CrStepProgress (FLF-519)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Thu gọn" }));
     expect(screen.queryByText("Thực thể users")).not.toBeInTheDocument();
   });
+
+  it("đang mở ⇒ bấm vào vùng nội dung cũng thu gọn; bấm nút bên trong thì không", () => {
+    renderWithIntl(<CrStepProgress step="propose" locations={2} locationList={<ul><li>Thực thể users</li><li><button type="button">Xem hình</button></li></ul>} />);
+    fireEvent.click(screen.getByRole("button", { name: "Xem chi tiết" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xem hình" }));
+    expect(screen.getByText("Thực thể users")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Thực thể users"));
+    expect(screen.queryByText("Thực thể users")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Xem chi tiết" })).toHaveAttribute("aria-expanded", "false");
+  });
 });

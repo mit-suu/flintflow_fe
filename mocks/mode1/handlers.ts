@@ -1123,8 +1123,12 @@ export const mode1Handlers = [
       // Như BE (FLF-546): đang chờ trả lời mà không phải câu hỏi ⇒ câu trả lời tự do của vòng đang chờ, chạy lại làm rõ
       if (cr.status === "awaiting_answers") {
         const round = cr.clarifications.at(-1)!;
-        round.answers = [];
-        round.free_reply = text;
+        // FLF-551: vòng có đúng một câu ⇒ chữ gõ là câu trả lời của câu đó
+        if (round.questions.length === 1) round.answers = [text];
+        else {
+          round.answers = [];
+          round.free_reply = text;
+        }
         // Mock thay cho AI đọc lời rút lại (BE: C-2 luật 15)
         cr.withdraw_suggested = /^(thôi|never mind)/i.test(text);
         setCrStatus(d, "clarifying");

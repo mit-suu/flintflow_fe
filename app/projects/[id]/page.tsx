@@ -94,6 +94,7 @@ import RunPill from "./_components/RunPill";
 import { recordStepStat } from "@/lib/step-stats";
 import CrPrefillCard from "./_components/mode1/CrPrefillCard";
 import Mode1CrThread, { CrAskPanel, CrThreadHeader, needsOwnCard } from "./_components/mode1/Mode1CrThread";
+import { crAskHasOptions } from "./_components/mode1/ClarifyPanel";
 import { ComposerChips, useFlagChip } from "./_components/mode1/composer-chips";
 import { useLocShortName } from "./_components/mode1/LocationDisplay";
 import CrDocumentDiffView, { crProposalsKey, type CrDocFocus } from "./_components/mode1/CrDocumentDiffView";
@@ -1435,6 +1436,8 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
   const crThreadActive = mode1 && (crChat.detail !== null || crChat.pending !== null || (crChat.prefill?.flags?.length ?? 0) > 0);
   /** CR đang chờ người dùng trả lời câu hỏi làm rõ: thẻ cờ không hỏi chen vào (một người hỏi mỗi lúc). */
   const crAsking = mode1 && crChat.detail?.change_request.status === "awaiting_answers" && (crChat.detail?.pending_questions.length ?? 0) > 0;
+  // FLF-551: câu hỏi không có lựa chọn nằm trong luồng tin, không dựng thẻ hỏi
+  const crAskCardOpen = crAsking && !crChat.answering && crChat.detail !== null && crAskHasOptions(crChat.detail.change_request);
   const sendAsEdit = crThreadActive || editMode;
   /** User đang thao tác dở trên tài liệu: xem trước sửa, chọn chỗ góp ý, ô chat có chữ kèm chip "Sửa tài liệu". */
   const followBusy =
@@ -2879,10 +2882,10 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
               </>
             ) : undefined
           }
-          questionCardVisible={(crAsking && !crChat.answering) || runner.state.questions.some((q) => (q.options ?? []).length > 0)}
+          questionCardVisible={crAskCardOpen || runner.state.questions.some((q) => (q.options ?? []).length > 0)}
           questionCard={
             // FLF-529: câu làm rõ của CR dùng chung thẻ hỏi và chỗ đặt (trên ô chat) với chat thường
-            mode1 && canEdit && crAsking && !crChat.answering ? (
+            mode1 && canEdit && crAskCardOpen ? (
               <CrAskPanel chat={crChat} />
             ) : !mode1 && canEdit && onPipelineSession && runner.state.status === "needs_input" ? (
               <ElicitPanel
