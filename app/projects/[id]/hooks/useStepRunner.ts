@@ -63,7 +63,7 @@ export interface RunnerState {
   /** Thời gian dự kiến của stage hiện tại (`est_ms` BE gửi, nếu có) và mốc stage bắt đầu — để dòng chờ nói "sắp xong". */
   stageEstMs?: number;
   stageStartedAt?: number;
-  /** Mốc bắt đầu lượt (ms) — component tự đếm đồng hồ, hook không tick mỗi giây. */
+  /** Mốc AI bắt đầu làm (ms) cho đồng hồ: đầu lượt, hoặc lúc nhận câu trả lời gần nhất — không tính lúc chờ người dùng. Component tự đếm. */
   startedAt: number | null;
   /** Lần cuối có tín hiệu thật từ BE — quá lâu ⇒ hiện "chậm hơn thường lệ" rồi "mất kết nối". */
   lastEventAt: number | null;
@@ -188,6 +188,12 @@ const gateOf = (event: GateReadyEvent): RunnerGate => ({
 /** Sự kiện kết thúc một lời AI: lời `elicit` tới sau nó là tin mới, không phải phần tiếp của tin trước. */
 const ELICIT_BOUNDARY = new Set<StepEvent["type"]>(["answer_needed", "answer_received", "draft", "ops_applied", "gate_ready", "auto_accepted", "phase_progress"]);
 
+/** Mốc AI bắt đầu làm của lượt dựng lại từ run-state: câu trả lời gần nhất, chưa có thì đầu lượt. */
+const workingSince = (run: RunState): number => {
+  const answered = [...(run.events ?? [])].reverse().find((e): e is typeof e & { at: number | string } => e.type === "answer_received" && e.at !== undefined);
+  return new Date(answered?.at ?? run.started_at).getTime();
+};
+
 /**
  * P13 (E2E P05 #4): chạy cả giai đoạn thì lời AI của nhiều bước (hoặc nhiều lượt hỏi) đổ vào cùng `elicitText` — nối thẳng
  * `delta` làm hai tin dính chữ ("cứ nói tôi nhé.Hiện chưa có mục tiêu…"). Lời của bước khác, hoặc tới sau một sự kiện kết
@@ -303,6 +309,7 @@ export function stepRunnerReducer(state: RunnerState, action: RunnerAction): Run
         elicitText: "",
         status: "drafting",
         busy: true,
+        startedAt: now,
         detail: runnerDetail(action.count ? "readingAnswers" : "readingMessage"),
         lastEventAt: now
       };
@@ -329,7 +336,7 @@ export function stepRunnerReducer(state: RunnerState, action: RunnerAction): Run
         detail: run.detail_vi,
         source: "restored",
         batch: run.batch,
-        startedAt: new Date(run.started_at).getTime(),
+        startedAt: workingSince(run),
         lastEventAt: at,
       };
       if (run.status === "gate" && run.gate_payload) return { ...base, status: "gate_ready", gate: gateOf(run.gate_payload), phaseGate: run.phase_gate ?? null };
