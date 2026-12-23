@@ -45,12 +45,12 @@ describe("OutOfCreditHost", () => {
     expect(push).toHaveBeenCalledWith("/home/billing?need=137&returnTo=%2Fprojects%2Fp1");
   });
 
-  it("Analyst sau baseline: số CR đã ghi, Gửi Lead gọi yêu cầu nạp, việc lẻ là Thử lại", async () => {
+  it("Analyst sau baseline: số CR đã ghi, Gửi Lead gọi yêu cầu nạp, việc lẻ là làm lại việc đó", async () => {
     renderWithIntl(<OutOfCreditHost projectId="p1" canTopUp={false} baselined />);
     act(() => reportCreditBlock({ cost: 40, available: 5, resumable: false }));
     await waitFor(() => expect(screen.getByText(/2 yêu cầu thay đổi đã ghi/)).toBeInTheDocument());
     expect(getRunEstimate).not.toHaveBeenCalled();
-    expect(screen.getByText("Nạp credit xong bấm Thử lại.")).toBeInTheDocument();
+    expect(screen.getByText("Nạp credit xong, bạn làm lại việc vừa rồi.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Nạp credit" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Gửi Lead" }));
     await waitFor(() => expect(screen.getByText("Đã gửi yêu cầu nạp credit cho Lead.")).toBeInTheDocument());

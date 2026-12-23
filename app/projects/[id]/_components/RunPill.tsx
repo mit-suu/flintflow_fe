@@ -49,7 +49,7 @@ export default function RunPill({ state, onOpen, onCancel }: RunPillProps) {
         <span>
           {label} · {needsUser ? t("yourTurn") : state.detail ? runnerDetailText(state.detail, tDetail) : t("running")}
         </span>
-        {state.startedAt && <ElapsedTimer since={state.startedAt} className="font-mono opacity-80" />}
+        {!needsUser && state.startedAt && <ElapsedTimer since={state.startedAt} className="font-mono opacity-80" />}
       </button>
       {!needsUser && onCancel && (
         <button

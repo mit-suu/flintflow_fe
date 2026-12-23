@@ -2,6 +2,7 @@ import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import { MESSAGES } from "@/test/intl";
 import { initialRunnerState, isTerminalEvent, runnerDetail, runnerDetailText, stepRunnerReducer, type RunnerAction, type RunnerState } from "./useStepRunner";
+import type { RunState } from "@/types/pipeline";
 
 const apply = (actions: RunnerAction[], state: RunnerState = initialRunnerState) => actions.reduce(stepRunnerReducer, state);
 
@@ -28,6 +29,24 @@ describe("stepRunnerReducer", () => {
     );
     expect(ready).toMatchObject({ status: "gate_ready", busy: false, questions: [], gate: { actions: ["accept", "regenerate"], regenerate_used: 1 } });
     expect(ready.events.map((e) => e.type)).toEqual(["intake", "elicit", "elicit", "answer_needed", "answer_received", "draft", "ops_applied", "gate_ready"]);
+  });
+
+  it("đồng hồ đếm từ lúc AI bắt đầu làm: trả lời xong đếm lại từ đầu, tải lại trang vẫn đúng mốc đó", () => {
+    const asked = { ...apply([{ type: "start", stepId: "S-3.1" }, { type: "event", event: { type: "answer_needed", step_id: "S-3.1", questions: [{ id: "q1", text: "Ai?" }] } }]), startedAt: 1_000 };
+    const before = Date.now();
+    expect(apply([{ type: "answered", count: 1 }], asked).startedAt).toBeGreaterThanOrEqual(before);
+
+    const run = {
+      step_id: "S-3.1", run_id: "r1", status: "running", stage: "draft", detail_vi: null, batch: null, alive: true, questions: null, gate_payload: null, error: null,
+      started_at: new Date(1_000).toISOString(), last_event_at: new Date(200_000).toISOString(),
+      events: [
+        { type: "answer_received", step_id: "S-3.1", count: 1, at: new Date(60_000).toISOString() },
+        { type: "answer_received", step_id: "S-3.1", count: 1, at: new Date(120_000).toISOString() },
+        { type: "draft", step_id: "S-3.1", attempt: 1, at: new Date(130_000).toISOString() },
+      ],
+    } as unknown as RunState;
+    expect(apply([{ type: "restored", state: run }]).startedAt).toBe(120_000);
+    expect(apply([{ type: "restored", state: { ...run, events: [] } }]).startedAt).toBe(1_000);
   });
 
   it("sự kiện error và lỗi HTTP chuyển sang error; reset về idle", () => {
