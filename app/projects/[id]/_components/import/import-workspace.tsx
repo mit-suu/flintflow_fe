@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { AiWaitLine } from "@/components/ui/ai-activity";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
 import type { BadgeTone } from "@/components/ui/Badge";
@@ -299,14 +300,15 @@ export default function ImportWorkspace({ projectId, onProjectChanged, pollMs }:
               {t("reviewExisting.stop")}
             </Button>
           </div>
+          {imp.busy === "review" && <AiWaitLine label={t("reviewExisting.running", { count: review?.section_ids.length ?? 0 })} kind="check" />}
           {optional.length > 0 && (
             <div className="flex flex-col gap-2 pt-2" data-testid="review-optional">
               <h3 className="text-body font-semibold text-on-surface">{t("reviewExisting.optionalTitle")}</h3>
               <p className="text-caption text-on-surface-variant">{t("reviewExisting.optionalBody")}</p>
               <ul className="flex flex-col gap-1">
                 {optional.map((o) => (
-                  <li key={o.section_id} className="flex items-center justify-between gap-3">
-                    <span className="text-body text-on-surface min-w-0 truncate">{o.title}</span>
+                  <li key={o.section_id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <span className="text-body text-on-surface min-w-0 flex-1 truncate">{o.title}</span>
                     {confirmSection === o.section_id ? (
                       <span className="flex items-center gap-2 shrink-0">
                         <span className="text-caption text-on-surface-variant">{t("reviewExisting.sectionCredit", { credits: o.credits })}</span>
@@ -325,6 +327,9 @@ export default function ImportWorkspace({ projectId, onProjectChanged, pollMs }:
                       <Button variant="secondary" disabled={!!imp.busy} onClick={() => setConfirmSection(o.section_id)}>
                         {t("reviewExisting.sectionRun")}
                       </Button>
+                    )}
+                    {imp.busy === "reviewSection" && confirmSection === o.section_id && (
+                      <AiWaitLine className="w-full" label={t("reviewExisting.sectionRunning", { title: o.title })} title={o.title} kind="check" />
                     )}
                   </li>
                 ))}

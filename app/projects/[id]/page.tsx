@@ -73,7 +73,7 @@ import { ackRunEstimate, getRunEstimate, submitGate } from "@/lib/api/pipeline";
 import { estimateActionCost } from "@/lib/api/chat";
 import { fetchBalance } from "@/lib/api/billing";
 import { isAiErrorCode } from "@/lib/ai-error-codes";
-import { useCreditGate } from "./hooks/useCreditGate";
+import { useCreditGate, useSharedRequest } from "./hooks/useCreditGate";
 import CreditGateCard from "./_components/CreditGateCard";
 import { useDocumentVersionGate } from "./hooks/useDocumentVersionGate";
 import DocumentVersionCard from "@/components/project/DocumentVersionCard";
@@ -89,6 +89,9 @@ import { formFactorList } from "./_components/brief-labels";
 import ElicitPanel, { splitQuestions } from "./_components/ElicitPanel";
 import ChatBubble, { knowledgeShapeOf } from "./_components/ChatBubble";
 import StepProgress from "./_components/StepProgress";
+import ReferenceReadingLine from "./_components/ReferenceReadingLine";
+import { useReferenceReading } from "./hooks/useReferenceReading";
+import { AiWaitLine } from "@/components/ui/ai-activity";
 import ChatOpening from "./_components/ChatOpening";
 import RunPill from "./_components/RunPill";
 import { recordStepStat } from "@/lib/step-stats";
@@ -921,12 +924,15 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     recordStepStat(stepId, { duration_ms: payload.duration_ms, credits: payload.credits_used ?? 0 });
   }, []);
 
+  /** AI đọc tài liệu tham khảo ngay trong request xác nhận credit: dòng chờ trong chat, khoá ô chat tới khi xong. */
+  const { reading: referenceReading, track: trackReferenceReading } = useReferenceReading(projectId);
+
   /**
    * FLF-466: thẻ credit theo lần báo BE đang chờ (`ack_required`, lưu ở BE nên reload vẫn có). Không có gì chờ ⇒ `true` ngay.
    * Bấm Chạy ⇒ xác nhận với BE rồi chạy tiếp; Huỷ ⇒ `false`, không trừ credit, tiến độ giữ nguyên. Sau Approve Brief số màn
    * mới là dải ước tính (số chốt có ở bước chốt danh sách màn).
    */
-  const confirmCreditAck = useCallback(async (): Promise<boolean> => {
+  const askCreditAck = useCallback(async (): Promise<boolean> => {
     const est = await getRunEstimate(projectId)
       .then((r) => r.data)
       .catch(() => null);
@@ -959,13 +965,21 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     if (!ok) return false;
     try {
       // #19: ack ghi Spine và trả phiên bản mới ⇒ nâng base version trước khi chạy, tránh 409 SPINE_VERSION_CONFLICT
-      const acked = await ackRunEstimate(projectId);
+      const acked =
+        ack.scope === "reference_documents"
+          ? await trackReferenceReading(() => ackRunEstimate(projectId), (count) => setToast(t("toasts.referencesUnreadable", { count })))
+          : await ackRunEstimate(projectId);
       if (acked.data?.spine_version !== undefined) onSpineChanged(acked.data.spine_version);
       return true;
-    } catch {
+    } catch (err) {
+      // Hết credit đã có hộp riêng (tầng API tự báo) ⇒ không báo hai lần
+      if (!(err instanceof ApiClientError && toCreditBlock(err))) {
+        setToast(userErrorMessage(err, t(ack.scope === "reference_documents" ? "toasts.referencesFailed" : "toasts.creditAckFailed")));
+      }
       return false;
     }
-  }, [projectId, confirmCredits, t]);
+  }, [projectId, confirmCredits, trackReferenceReading, t]);
+  const confirmCreditAck = useSharedRequest(askCreditAck);
 
   /** FLF-489: vừa duyệt xong bước chạy lại, quy trình dừng ở bước tới lượt — thẻ "Tiếp tục: <bước>" */
   const [afterRerun, setAfterRerun] = useState<{ done: string; next: string } | null>(null);
@@ -1841,7 +1855,8 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     return run;
   };
   // AI đang chạy (bước của tab này, bước người khác đang chạy, đang đọc file đính kèm) ⇒ thẻ quyết khoá theo cùng điều kiện
-  const aiWorking = runner.state.busy || stepRunningElsewhere || ws.uploadingAttachments;
+  const runOrUploadActive = runner.state.busy || stepRunningElsewhere || ws.uploadingAttachments;
+  const aiWorking = runOrUploadActive || referenceReading !== null;
   const tFlagMenu = useTranslations("workspace.document.flagMenu");
   /** Popup nút cờ (dự án import): vì sao chưa giải quyết lần lượt được - AI đang chạy, hoặc CR đang chờ trả lời câu hỏi. */
   const queueBlockedReason = aiWorking || crChat.busy !== null ? tFlagMenu("aiBusy") : crAsking ? tFlagMenu("asking") : null;
@@ -2157,7 +2172,8 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
     canEdit &&
     onPipelineSession &&
     stepNotStarted &&
-    !aiWorking &&
+    // Không tính lúc đọc tài liệu tham khảo: đó là một phần của chính lượt tự chạy này, tính vào thì đọc xong lại tự chạy lần nữa
+    !runOrUploadActive &&
     !!ws.project?.import_state &&
     // Đợi phiên pipeline + Spine tải xong — chạy sớm hơn thì runner báo "phiên chỉ để hỏi đáp" (NOT_PIPELINE_SESSION)
     !!(ws.pipelineSession?._id ?? (ws.isPipelineActive ? ws.activeSession?._id : null)) &&
@@ -2983,7 +2999,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
               </div>
             </div>
           )}
-          {runnerStep && !background && onPipelineSession && (
+          {runner.state.status !== "idle" && !background && onPipelineSession && (
             <StepProgress state={runner.state} onCancel={() => void runner.cancel()} onBackground={() => setBackground(true)} />
           )}
           {!mode1 && onPipelineSession && runner.state.status === "needs_input" && (askReply || openQuestions.length > 0) && (
@@ -3025,6 +3041,9 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
             />
           )}
           {creditGate.pending && <CreditGateCard {...creditGate.pending} canTopUp={ws.orgRole === "lead"} onRun={creditGate.run} onCancel={creditGate.cancel} />}
+          {referenceReading && <ReferenceReadingLine reading={referenceReading} />}
+          {/* Thẻ hỏi phiên bản tài liệu đang mở ⇒ chờ người dùng, không phải máy đang tải */}
+          {ws.uploadingAttachments && ws.pendingAttachments.length > 0 && !versionGate.pending && <AiWaitLine label={t("page.uploadingFiles")} kind="none" />}
           {versionGate.pending && <DocumentVersionCard {...versionGate.pending} onChoose={versionGate.answer} />}
           {ws.aiError && (
             <AiErrorBanner what={t("aiError.chat")} message={ws.aiError.message} retried={false} busy={ws.sending} onRetry={() => void ws.retryAiError()} onLater={ws.dismissAiError} />
@@ -3494,7 +3513,7 @@ function FptWorkspace({ mode1 = false, initialNotice = null }: { mode1?: boolean
       </div>
 
       {/* Ở phiên phụ, bước đang chạy của phiên chính hiện thành pill thay cho khối tiến trình trong khung chat */}
-      {(background || !onPipelineSession) && runnerStep && (
+      {(background || !onPipelineSession) && runner.state.status !== "idle" && (
         <RunPill
           state={runner.state}
           onOpen={() => {

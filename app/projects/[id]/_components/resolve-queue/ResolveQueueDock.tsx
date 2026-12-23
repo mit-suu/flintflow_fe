@@ -39,7 +39,7 @@ function FlagDots({ red, yellow }: { red: number; yellow: number }) {
 
 /**
  * "N việc chờ bạn quyết · Giải quyết lần lượt" ở vùng ô nhập (slot `inputNotice` của ChatPane). Bấm mở thẻ một việc mỗi
- * lần. Ẩn hẳn khi AI hỏi / thẻ duyệt mở (controller.visible = false), thu một dòng và khoá khi AI đang chạy.
+ * lần. Ẩn hẳn khi AI hỏi / thẻ duyệt mở (controller.visible = false), và khi AI đang chạy; đang mở dở một thẻ thì giữ một dòng khoá.
  */
 export default function ResolveQueueDock({ controller: c, onShowSection, cardOnly = false }: ResolveQueueDockProps) {
   const t = useTranslations("workspace.resolveQueue");
@@ -52,6 +52,8 @@ export default function ResolveQueueDock({ controller: c, onShowSection, cardOnl
   if (cardOnly && !cardOpen && c.phase !== "afterSingle") return null;
 
   if (c.locked) {
+    // Thanh không bấm được thì không chiếm chỗ; AI dừng là hiện lại
+    if (!cardOpen) return null;
     return (
       <p role="status" className={BAR}>
         <FlagDots red={c.redFlagCount} yellow={c.yellowFlagCount} />

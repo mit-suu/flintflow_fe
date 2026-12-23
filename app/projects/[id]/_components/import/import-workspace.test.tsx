@@ -164,6 +164,13 @@ describe("ImportWorkspace - upload SRS trong layout workspace", () => {
     expect(screen.queryByTestId("review-optional")).not.toBeInTheDocument();
   });
 
+  it("đang rà soát ⇒ nói rà bao nhiêu mục", () => {
+    const d = doc({ status: "reviewing" });
+    setImport({ doc: d, busy: "review", data: data({ import: d, review: { section_ids: ["fixed:1", "fixed:2"], calls: 1, credits: 3 } }) });
+    renderWithIntl(<ImportWorkspace projectId="p1" onProjectChanged={() => {}} />);
+    expect(screen.getByText("Rà 2 mục có sẵn trong file")).toBeInTheDocument();
+  });
+
   it("FLF-453 bấm Dừng khi đang rà soát ⇒ gọi stopReview, không sang Luồng 2, không gọi AI thêm", () => {
     const onProjectChanged = vi.fn();
     const d = doc({ status: "reviewing" });

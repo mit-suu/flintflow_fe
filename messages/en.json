@@ -2225,7 +2225,7 @@
       "send": "Send",
       "stop": "Stop",
       "creditNote": "Each message costs 2 credits. Applying or dismissing proposals is free.",
-      "thinking": "Reading the document…",
+      "thinking": "Thinking",
       "stopped": "Stopped.",
       "tools": {
         "get_outline": "Read outline",
@@ -2718,7 +2718,7 @@
       "aria": "Edit document",
       "heading": "Edit document",
       "close": "Close edit card",
-      "previewing": "Finding what to change…",
+      "previewing": "Finding the places to edit",
       "clarifyLead": "Please clarify: ",
       "clarifyHint": "Retype the edit command in the chat box below.",
       "blocked": "This command can’t be applied: {reason} Try rephrasing or view the details.",
@@ -2916,7 +2916,7 @@
       "startingPhase": "Starting the phase…",
       "waitingAnswers": "{count, plural, one {Waiting for you to answer # question} other {Waiting for you to answer # questions}}",
       "readingAnswers": "Reading your answers…",
-      "readingMessage": "Reading your message…",
+      "readingMessage": "Reading your reply…",
       "reconnecting": "Lost connection to the run, reconnecting…",
       "interrupted": "The run was interrupted. Content written before is kept."
     },
@@ -2966,7 +2966,7 @@
       },
       "more": "{count, plural, one {and # more item} other {and # more items}}",
       "readingAnswers": "Read your answers",
-      "readingMessage": "Read your message",
+      "readingMessage": "Read your reply",
       "drafting": "Draft content",
       "wroteCount": "{count, plural, one {Write # change} other {Write # changes}}",
       "wrote": "Write {summary}",
@@ -3162,7 +3162,8 @@
       "enterFocus": "Expand document",
       "exitFocus": "Exit expanded document (Esc)",
       "confirmUpdate": "Update",
-      "confirmApply": "Apply"
+      "confirmApply": "Apply",
+      "uploadingFiles": "Uploading files"
     },
     "toasts": {
       "redrawn": "Diagram redrawn",
@@ -3177,7 +3178,10 @@
       "gateEditOtherSection": "This request belongs to another section than the current step - here is a preview: review it, then press Apply.",
       "aiBusyChat": "The AI is working - wait for this turn to finish before messaging again",
       "gateBlocked": "This step cannot be accepted yet - resolve what is blocking it on the review card, then come back",
-      "stepKept": "Re-approved {step} without changes"
+      "stepKept": "Re-approved {step} without changes",
+      "referencesUnreadable": "{count, plural, one {The AI could not read # reference document} other {The AI could not read # reference documents}} - see Reference documents",
+      "referencesFailed": "Could not read the reference documents - please try again",
+      "creditAckFailed": "Could not continue - please try again"
     },
     "turnNotice": {
       "title": "(1) Your turn - FlintFlow",
@@ -3772,7 +3776,9 @@
         "sectionRun": "Review with AI",
         "sectionCredit": "About {credits} credits",
         "sectionConfirm": "Confirm review",
-        "sectionCancel": "Cancel"
+        "sectionCancel": "Cancel",
+        "running": "{count, plural, one {Reviewing # existing section in the file} other {Reviewing # existing sections in the file}}",
+        "sectionRunning": "Reviewing {title}"
       },
       "creating": {
         "title": "Preparing your project",
@@ -4012,6 +4018,11 @@
       "aria": "Answered questions",
       "skipped": "Skipped",
       "kept": "Keep as it is"
+    },
+    "referenceReading": {
+      "generic": "Reading reference documents",
+      "one": "Reading {name}",
+      "many": "Reading {total} reference documents, {done}/{total} done"
     }
   },
   "aiFollow": {
@@ -5879,7 +5890,8 @@
       "blockedMigrationMissing": "{count, plural, one {# template section has} other {# template sections have}} no content yet. Write them before submitting or releasing.",
       "unsentPill": "{count, plural, one {# CR not sent to Lead} other {# CRs not sent to Lead}}",
       "previousRounds": "{count, plural, one {# earlier change request} other {# earlier change requests}}",
-      "previousRoundReason": "“{reason}”"
+      "previousRoundReason": "“{reason}”",
+      "releasingConcise": "Writing the change description and releasing"
     },
     "paused": {
       "title": "{what} is paused - {reason, select, credits {out of credit} interrupted {it was interrupted} other {AI failed after 2 retries}}",
@@ -6093,7 +6105,10 @@
       "confirmDelete": "Delete \"{name}\" from the project? This cannot be undone.",
       "confirmDeleteAria": "Confirm document deletion",
       "confirmSummarizeAria": "Confirm credits before the AI reads the document",
-      "confirmSummarize": "The AI reads and summarizes this document for ~{credits} credits. Run?"
+      "confirmSummarize": "The AI reads and summarizes this document for ~{credits} credits. Run?",
+      "extractingFrom": "Finding requirements in {name}",
+      "readingFile": "Reading {name}",
+      "deleting": "Deleting…"
     },
     "extraction": {
       "feedback": {
@@ -6507,7 +6522,11 @@
         "linksBrokenHelp": "Choose Keep for the related sections (or Keep all) to apply.",
         "rejected": "These items could not be written into the document with the new template:",
         "rejectedHelp": "Fix these items in the document, then apply again.",
-        "rejectedUnknown": "An item whose location could not be determined"
+        "rejectedUnknown": "An item whose location could not be determined",
+        "applyingLine": "Applying the new template to the document",
+        "applyingTranslate": "Includes translating the content",
+        "applyingRewrite": "Includes rewriting content",
+        "applyingBoth": "Includes translating and rewriting content"
       },
       "page": {
         "back": "Back to document",

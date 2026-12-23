@@ -27,8 +27,7 @@ describe("stepRunnerReducer", () => {
       needsInput
     );
     expect(ready).toMatchObject({ status: "gate_ready", busy: false, questions: [], gate: { actions: ["accept", "regenerate"], regenerate_used: 1 } });
-    // intake, elicit ×2, answer_needed, draft, ops_applied, gate_ready
-    expect(ready.events).toHaveLength(7);
+    expect(ready.events.map((e) => e.type)).toEqual(["intake", "elicit", "elicit", "answer_needed", "answer_received", "draft", "ops_applied", "gate_ready"]);
   });
 
   it("sự kiện error và lỗi HTTP chuyển sang error; reset về idle", () => {

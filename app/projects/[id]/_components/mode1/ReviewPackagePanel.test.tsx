@@ -246,6 +246,25 @@ describe("ReviewPackagePanel (FLF-330 - gói duyệt kiểu pull request)", () =
     await waitFor(() => expect(calls).toEqual([{ path: "release", body: { base_version: 7 } }]));
   });
 
+  it("đang phát hành: chỉ khi chọn AI viết gọn mới có dòng chờ của AI", async () => {
+    const line = "Viết mô tả thay đổi và phát hành";
+    for (const concise of [false, true]) {
+      serve(pkg({ concise_record_credits: 1 }));
+      mockServer.use(http.post(`${API_BASE_URL}/projects/:projectId/release`, () => new Promise<never>(() => {})));
+      const view = renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Phát hành thẳng (Lead)" }));
+      if (concise) fireEvent.click(screen.getByRole("checkbox", { name: /AI viết gọn mô tả/ }));
+      expect(screen.queryByText(line)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Xác nhận phát hành" }));
+      if (concise) expect(await screen.findByText(line)).toBeInTheDocument();
+      else {
+        expect((await screen.findAllByText("Đang phát hành…")).length).toBeGreaterThan(0);
+        expect(screen.queryByText(line)).toBeNull();
+      }
+      view.unmount();
+    }
+  });
+
   it("FLF-492: bật ô \"AI viết gọn\" rồi xác nhận ⇒ release gửi concise_record: true", async () => {
     const calls = serve(pkg({ concise_record_credits: 1 }));
     renderWithIntl(<ReviewPackagePanel projectId={P} role="lead" onChanged={vi.fn()} />);

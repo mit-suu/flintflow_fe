@@ -23,7 +23,7 @@ export default function RunPill({ state, onOpen, onCancel }: RunPillProps) {
   const t = useTranslations("workspace.runPill");
   const tDetail = useTranslations("workspace.runnerDetail");
   const locale = useLocale();
-  if (!state.stepId) return null;
+  if (state.status === "idle") return null;
   const needsUser = state.status === "needs_input" || state.status === "gate_ready" || state.status === "error";
   // Tên giai đoạn đời thường — pill không hiện mã `S-5@S03` / `S-4.2` (FLF-247)
   const phase = state.phase ? (phaseNavLabel(state.phase.split("@")[0], locale) ?? t("currentPhase")) : null;
@@ -31,7 +31,9 @@ export default function RunPill({ state, onOpen, onCancel }: RunPillProps) {
     ? state.phaseProgress
       ? t("phaseStep", { phase, index: state.phaseProgress.index, total: state.phaseProgress.total })
       : phase
-    : workspaceStepLabel(state.stepId, locale);
+    : state.stepId
+      ? workspaceStepLabel(state.stepId, locale)
+      : t("currentPhase");
 
   const tone = needsUser ? "bg-primary text-on-primary" : "bg-on-surface text-on-primary";
 
