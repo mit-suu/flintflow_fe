@@ -53,6 +53,7 @@ interface StepProgressProps {
 
 export default function StepProgress({ state, onCancel, onBackground }: StepProgressProps) {
   const t = useTranslations("workspace.runProgress");
+  const tLog = useTranslations("workspace.activityLog");
   const locale = useLocale();
   const [now, setNow] = useState(() => Date.now());
   const ticking = state.busy || state.status === "needs_input" || state.status === "reconnecting";
@@ -63,7 +64,8 @@ export default function StepProgress({ state, onCancel, onBackground }: StepProg
     return () => clearInterval(timer);
   }, [ticking]);
 
-  if (state.stepId === null || state.status === "idle") return null;
+  // Không đòi `stepId`: đầu giai đoạn chưa biết bước nào nhưng AI đã chạy
+  if (state.status === "idle") return null;
 
   const quiet = state.lastEventAt ? now - state.lastEventAt : 0;
   const slow = state.busy && quiet > SLOW_AFTER_MS;
@@ -79,8 +81,10 @@ export default function StepProgress({ state, onCancel, onBackground }: StepProg
   const headline =
     state.status === "reconnecting"
       ? t("reconnecting")
-      : // Câu ngắn cho dòng "AI đang làm gì" — lời thường, không lộ tên giai đoạn nội bộ
-        [t(`working.${state.stage ?? "intake"}`), state.batch ? t("batch", { i: state.batch.i, n: state.batch.n }) : null].filter(Boolean).join(" · ");
+      : state.events.length === 0 && state.stage === null
+        ? tLog("stages.intake")
+        : // Câu ngắn cho dòng "AI đang làm gì" — lời thường, không lộ tên giai đoạn nội bộ
+          [t(`working.${state.stage ?? "intake"}`), state.batch ? t("batch", { i: state.batch.i, n: state.batch.n }) : null].filter(Boolean).join(" · ");
   // Nút chỉ cần khi user muốn làm gì đó với lượt chạy: rê chuột/focus vào bong bóng, hoặc tự hiện khi chạy chậm
   const actionsClass = slow ? "flex" : "hidden group-hover:flex group-focus-within:flex";
 

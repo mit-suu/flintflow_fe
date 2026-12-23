@@ -49,6 +49,24 @@ describe("ReferenceDocumentsPanel (FLF-338 - tài liệu tham khảo ⇒ rút y�
     expect(screen.queryByRole("button", { name: "Rút lại" })).toBeNull();
   });
 
+  it("đang xoá ⇒ không hiện chữ rút yêu cầu; đang rút ⇒ dòng chờ mang tên đúng tài liệu", async () => {
+    const never = () => new Promise<never>(() => {});
+    const view = renderWithIntl(<Harness onCrsCreated={vi.fn()} />);
+    await screen.findByText("minutes.txt");
+    mockServer.use(http.delete(`${API_BASE_URL}/projects/:projectId/documents/:documentId`, never), http.post(`${API_BASE_URL}/projects/:projectId/documents/:documentId/extract`, never));
+    fireEvent.click(screen.getAllByRole("button", { name: "Xoá" })[0]);
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Xác nhận xoá tài liệu" })).getByRole("button", { name: "Xoá" }));
+    expect(await screen.findByRole("button", { name: "Đang xoá…" })).toBeInTheDocument();
+    expect(screen.queryByText("Đang rút…")).toBeNull();
+    expect(screen.queryByText(/^Tìm yêu cầu trong/)).toBeNull();
+    view.unmount();
+
+    renderWithIntl(<Harness onCrsCreated={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Rút yêu cầu" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Chạy" }));
+    expect(await screen.findByText("Tìm yêu cầu trong minutes.txt")).toBeInTheDocument();
+  });
+
   it("FLF-509: đổi loại tài liệu sang Phản hồi ⇒ gọi PATCH kind; BE lỗi ⇒ báo lỗi, ô chọn giữ loại cũ", async () => {
     const bodies: unknown[] = [];
     mockServer.use(

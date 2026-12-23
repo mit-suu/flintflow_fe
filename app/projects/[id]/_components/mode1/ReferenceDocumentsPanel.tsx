@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { AiWaitLine } from "@/components/ui/ai-activity";
 import FilterSelect from "@/components/ui/FilterSelect";
 import { estimateActionCost } from "@/lib/api/chat";
 import { setProjectDocumentKind, summarizeProjectDocuments } from "@/lib/api/documents";
 import { estimateExtraction, extractRequirements, getExtraction } from "@/lib/api/extraction";
+import { shortenFileName } from "@/lib/file-name";
 import type { ProjectDocument, ProjectDocumentKind } from "@/types/document";
 import type { Extraction } from "@/types/extraction";
 import ExtractionList from "./ExtractionList";
@@ -39,7 +41,10 @@ export default function ReferenceDocumentsPanel({ projectId, docs, onRemove, onC
   const [extractions, setExtractions] = useState<Record<string, Extraction | null>>({});
   const [openDoc, setOpenDoc] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<{ documentId: string; cost: number | null; batches: number } | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  // Rút yêu cầu và xoá là hai việc riêng: chung một trạng thái thì đang xoá cũng hiện "Đang rút…"
+  const [extracting, setExtracting] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const busy = extracting !== null || deleting !== null;
   const [error, setError] = useState<string | null>(null);
   // FLF-458: AI chỉ đọc tài liệu tham khảo (tóm tắt) sau khi báo credit và người dùng xác nhận — `summaries` ghi đè
   // `summaryStatus` cục bộ sau khi gọi `summarizeProjectDocuments` (danh sách `docs` do nơi gọi tải lại).
@@ -89,7 +94,7 @@ export default function ReferenceDocumentsPanel({ projectId, docs, onRemove, onC
 
   const runExtract = async (documentId: string) => {
     setConfirming(null);
-    setBusy(documentId);
+    setExtracting(documentId);
     setError(null);
     try {
       const res = await extractRequirements(projectId, documentId);
@@ -100,7 +105,7 @@ export default function ReferenceDocumentsPanel({ projectId, docs, onRemove, onC
     } catch (err) {
       setError(L.errorText(err, t("extractFailed")));
     } finally {
-      setBusy(null);
+      setExtracting(null);
     }
   };
 
@@ -131,7 +136,7 @@ export default function ReferenceDocumentsPanel({ projectId, docs, onRemove, onC
   };
 
   const remove = async (documentId: string) => {
-    setBusy(documentId);
+    setDeleting(documentId);
     setError(null);
     try {
       await onRemove(documentId);
@@ -139,7 +144,7 @@ export default function ReferenceDocumentsPanel({ projectId, docs, onRemove, onC
     } catch (err) {
       setError(L.errorText(err, t("deleteFailed")));
     } finally {
-      setBusy(null);
+      setDeleting(null);
     }
   };
 
@@ -176,7 +181,7 @@ export default function ReferenceDocumentsPanel({ projectId, docs, onRemove, onC
                   labelMode="value"
                   align="start"
                   portal
-                  disabled={readOnly || busy !== null || ex?.status === "approved"}
+                  disabled={readOnly || busy || ex?.status === "approved"}
                   value={kinds[d._id] ?? d.kind ?? "reference"}
                   options={[
                     { value: "reference", label: t("kind.reference") },
@@ -208,16 +213,24 @@ export default function ReferenceDocumentsPanel({ projectId, docs, onRemove, onC
                   </button>
                 )}
                 {canExtract && !readOnly && !unreadable && ex?.status !== "approved" && (
-                  <button type="button" disabled={busy !== null} onClick={() => void askExtract(d._id)} className="px-2.5 py-1 rounded-full text-caption font-bold bg-primary text-on-primary hover:bg-primary-hover cursor-pointer disabled:opacity-50">
-                    {busy === d._id ? t("extracting") : ex ? t("reExtract") : t("extract")}
+                  <button type="button" disabled={busy} onClick={() => void askExtract(d._id)} className="px-2.5 py-1 rounded-full text-caption font-bold bg-primary text-on-primary hover:bg-primary-hover cursor-pointer disabled:opacity-50">
+                    {extracting === d._id ? t("extracting") : ex ? t("reExtract") : t("extract")}
                   </button>
                 )}
                 {!readOnly && ex?.status !== "approved" && (
-                  <button type="button" disabled={busy !== null} onClick={() => setConfirmDelete(d._id)} className="text-caption font-bold text-on-surface-muted underline cursor-pointer disabled:opacity-50">
-                    {t("delete")}
+                  <button type="button" disabled={busy} onClick={() => setConfirmDelete(d._id)} className="text-caption font-bold text-on-surface-muted underline cursor-pointer disabled:opacity-50">
+                    {deleting === d._id ? t("deleting") : t("delete")}
                   </button>
                 )}
               </span>
+              {(extracting === d._id || summarizing === d._id) && (
+                <AiWaitLine
+                  className="w-full"
+                  kind="reference"
+                  label={t(extracting === d._id ? "extractingFrom" : "readingFile", { name: shortenFileName(d.originalName) })}
+                  title={d.originalName}
+                />
+              )}
               {confirming?.documentId === d._id && (
                 // §3.6 cổng cứng: báo credit, người dùng xác nhận mới gọi AI
                 <div role="dialog" aria-label={t("confirmAria")} className="w-full flex flex-wrap items-center gap-2 rounded-inner bg-primary-soft px-3 py-2">
@@ -250,7 +263,7 @@ export default function ReferenceDocumentsPanel({ projectId, docs, onRemove, onC
                   </button>
                   <button
                     type="button"
-                    disabled={busy !== null}
+                    disabled={busy}
                     onClick={() => {
                       setConfirmDelete(null);
                       void remove(d._id);

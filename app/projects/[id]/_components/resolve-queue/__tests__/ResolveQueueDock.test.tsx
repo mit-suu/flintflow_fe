@@ -209,6 +209,17 @@ describe("ResolveQueueDock", () => {
     expect(handlers.submitOps).not.toHaveBeenCalled();
   });
 
+  it("AI chạy khi chưa mở thẻ ⇒ thanh ẩn hẳn; AI dừng ⇒ hiện lại", async () => {
+    const handlers = makeHandlers();
+    const view = renderWithIntl(<Harness initial={queueOf(A1)} handlers={handlers} />);
+    expect(await screen.findByRole("button", { name: "Giải quyết lần lượt" })).toBeInTheDocument();
+    view.rerender(<Harness initial={queueOf(A1)} handlers={handlers} locked />);
+    expect(screen.queryByText(/việc chờ bạn quyết/)).not.toBeInTheDocument();
+    expect(screen.queryByText("AI đang làm việc, xong sẽ mở lại")).not.toBeInTheDocument();
+    view.rerender(<Harness initial={queueOf(A1)} handlers={handlers} />);
+    expect(await screen.findByRole("button", { name: "Giải quyết lần lượt" })).toBeInTheDocument();
+  });
+
   it("choose() của hook tự chặn khi khoá, kể cả gọi thẳng không qua UI", async () => {
     const handlers = makeHandlers();
     let controller: ResolveQueueController | undefined;

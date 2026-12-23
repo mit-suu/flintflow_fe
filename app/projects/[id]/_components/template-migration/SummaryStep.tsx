@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
+import { AiWaitLine } from "@/components/ui/ai-activity";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
@@ -53,6 +54,8 @@ export default function SummaryStep({ migration, applying, busy, brokenLinks, re
   const droppedMinLevel = Math.min(...dropped.map((o) => o.level), 1);
   const [droppedOpen, setDroppedOpen] = useState(false);
   const droppedId = useId();
+  const rewrites = credit.ai_resolve.count + credit.structural_moves.count > 0;
+  const applyScope = language.needs_translation ? (rewrites ? "applyingBoth" : "applyingTranslate") : rewrites ? "applyingRewrite" : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -103,7 +106,7 @@ export default function SummaryStep({ migration, applying, busy, brokenLinks, re
         {credit.total > 0 ? (
           <span className="flex flex-wrap items-center gap-3 text-on-surface-variant">
             {language.needs_translation && <span>{t("creditTranslation", { batches: credit.translation.batches })}: {credit.translation.credits}</span>}
-            {credit.ai_resolve.count + credit.structural_moves.count > 0 && <span>{t("creditAi")}: {credit.ai_resolve.credits + credit.structural_moves.credits}</span>}
+            {rewrites && <span>{t("creditAi")}: {credit.ai_resolve.credits + credit.structural_moves.credits}</span>}
             <span className="font-extrabold text-on-surface">{t("creditTotal", { count: credit.total })}</span>
           </span>
         ) : (
@@ -120,6 +123,13 @@ export default function SummaryStep({ migration, applying, busy, brokenLinks, re
       {migration.direction === "reverse" && discarded > 0 && <p className="text-caption text-on-surface-muted">{t("linksNote")}</p>}
       <BrokenLinksNotice links={links} />
       <RejectedItemsNotice items={rejectedItems} />
+
+      {applying && (
+        <div className="flex flex-col gap-0.5">
+          <AiWaitLine label={t("applyingLine")} kind="document" />
+          {applyScope && <p className="text-caption text-on-surface-muted">{t(applyScope)}</p>}
+        </div>
+      )}
 
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <CancelMigrationButton busy={busy} onConfirm={onCancel} />

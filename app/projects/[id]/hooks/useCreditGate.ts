@@ -30,3 +30,17 @@ export function useCreditGate() {
 
   return { pending, confirm, run: () => settle(true), cancel: () => settle(false) };
 }
+
+/**
+ * Nhiều nơi cùng hỏi một việc (lượt chạy bị chặn chờ credit và trang vừa nạp lại dữ liệu) ⇒ một lượt hỏi, mọi nơi nhận cùng
+ * câu trả lời. Không gộp thì lượt hỏi sau huỷ thẻ của lượt trước: bấm Chạy chỉ xác nhận credit, lượt chạy đang chờ bị bỏ.
+ */
+export function useSharedRequest<T>(request: () => Promise<T>): () => Promise<T> {
+  const pendingRef = useRef<Promise<T> | null>(null);
+  return useCallback(() => {
+    pendingRef.current ??= request().finally(() => {
+      pendingRef.current = null;
+    });
+    return pendingRef.current;
+  }, [request]);
+}

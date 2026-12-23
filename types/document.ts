@@ -167,7 +167,7 @@ export interface ProjectDocument {
   parseWarnings?: ReferenceParseWarning[];
   tokenCount?: number | null;
   summary?: string | null;
-  summaryStatus: "pending" | "success" | "failed";
+  summaryStatus: "pending" | "running" | "success" | "failed";
   /** Số tài liệu `D<n>` (FLF-292). */
   docCode?: number | null;
   /** FLF-509 (BF §3.6): `feedback` = tài liệu Phản hồi (UAT, ticket, review). BE cũ / tài liệu cũ thiếu ⇒ tài liệu tham khảo. */

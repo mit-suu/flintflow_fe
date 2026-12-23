@@ -101,7 +101,11 @@ describe("useStepRunner - trả lời khi không còn SSE", () => {
     expect(answerStep).toHaveBeenCalledWith("p1", "S-3.1", { session_id: "s1", answers: [{ question_id: "Q1", answer: "Quản trị viên" }] });
     expect(result.current.state).toMatchObject({ status: "drafting", busy: true });
 
-    await waitFor(() => expect(result.current.state.events.some((e) => e.type === "answer_received")).toBe(true), { timeout: 8_000 });
+    // Nhật ký báo đã nhận câu trả lời ngay khi gửi, chưa cần lượt hỏi run-state nào
+    expect(result.current.state.events.at(-1)).toMatchObject({ type: "answer_received", step_id: "S-3.1", count: 1 });
+    expect(getRunState).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(getRunState).toHaveBeenCalledTimes(1), { timeout: 8_000 });
     await waitFor(() => expect(result.current.state.status).toBe("gate_ready"), { timeout: 8_000 });
     expect(result.current.state.gate?.actions).toEqual(["accept"]);
     expect(onSpineChanged).toHaveBeenCalledWith(21);
