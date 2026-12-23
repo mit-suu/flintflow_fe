@@ -4814,6 +4814,8 @@
         "waiting": "Your call",
         "missingHint": "AI has not proposed anything for this part. Ask AI to draft it, write the content yourself, or skip it if this part needs no change.",
         "reason": "Reason: {reason}",
+        "redone": "AI redrafted this part after the check. Please review and accept it again.",
+        "redoneBecause": "AI redrafted this part after the check. {reason}",
         "failedAria": "Why it failed",
         "failedTitle": "Why it failed:",
         "aiFlagsAria": "AI notes",

@@ -164,6 +164,8 @@ export interface CrLocation {
   } | null;
   manual: boolean;
   redo_count: number;
+  /** FLF-555: vì sao AI đã soạn lại đề xuất đang hiện (lỗi lần kiểm trước); rỗng / thiếu khi chưa soạn lại hoặc đã đạt. */
+  redo_reasons?: { rule: string; message: string }[];
   verify: {
     code_ok: boolean;
     violations: { rule: string; message: string; path?: string }[];

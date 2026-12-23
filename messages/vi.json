@@ -4814,6 +4814,8 @@
         "waiting": "Chờ bạn quyết",
         "missingHint": "AI chưa đưa ra đề xuất cho phần này. Nhờ AI soạn, tự viết nội dung, hoặc bỏ qua nếu phần này không cần đổi.",
         "reason": "Lý do: {reason}",
+        "redone": "AI đã soạn lại phần này sau khi kiểm tra, bạn xem và đồng ý lại.",
+        "redoneBecause": "AI đã soạn lại phần này sau khi kiểm tra. {reason}",
         "failedAria": "Lý do chưa đạt",
         "failedTitle": "Vì sao chưa đạt:",
         "aiFlagsAria": "Lưu ý của AI",

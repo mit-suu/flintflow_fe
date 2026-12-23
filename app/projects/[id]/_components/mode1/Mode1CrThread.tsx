@@ -223,6 +223,7 @@ function LocationCard({ loc, chat }: { loc: CrLocation; chat: CrChat }) {
       {/* AI đã giải thích bằng lời thì không lặp lại chữ sau khi sửa (xem trên tài liệu); đề xuất cũ chưa có câu thì in như trước */}
       {p?.explanation && !diagram && <p className="text-on-surface"><AiText text={p.explanation} /></p>}
       {loc.conclusion === "edit" && p && (diagram ? <OriginalDiagramChange loc={loc} /> : p.explanation ? null : <ProposalBlock loc={loc} />)}
+      {!failed && !missing && !accepted && <RedoNote loc={loc} />}
       <OthersPending loc={loc} />
       {loc.conclusion === "comment" && p?.comment_text && <p className="text-info flex items-start gap-1.5"><Icon name="info" size={14} className="mt-0.5 shrink-0" /><span>{humanizeText(p.comment_text)}</span></p>}
       {loc.reason && !missing && !diagram && !p?.explanation && <p className="text-caption text-on-surface-muted">{t("reason", { reason: humanizeText(loc.reason) })}</p>}
@@ -398,12 +399,23 @@ const READABLE_VIOLATION_RULES: ReadonlySet<string> = new Set([
   "request_not_done",
   "request_not_met",
   "contradiction_decided",
+  "answer_not_applied",
   "function_no_use_case",
   "use_case_emptied",
   "wrong_language",
   "element_missing",
 ]);
 const readableViolations = (l: CrLocation) => (l.verify?.violations ?? []).filter((v) => READABLE_VIOLATION_RULES.has(v.rule));
+
+/** FLF-555: AI đã soạn lại đề xuất này sau khi kiểm - nói rõ vì sao phải đồng ý lại. Câu BE là tiếng Việt ⇒ giao diện khác in câu chung. */
+function RedoNote({ loc }: { loc: CrLocation }) {
+  const t = useTranslations("mode1.crThread.loc");
+  const locale = useLocale();
+  const { violationText } = useMode1Labels();
+  if (!loc.redo_reasons?.length) return null;
+  const reasons = locale === "vi" ? loc.redo_reasons.filter((v) => READABLE_VIOLATION_RULES.has(v.rule)).map(violationText) : [];
+  return <p className="text-on-surface-muted">{reasons.length ? t("redoneBecause", { reason: reasons.join(" ") }) : t("redone")}</p>;
+}
 
 /** Kiểu thay đổi của một chỗ - để gom nhóm Sửa / Thêm / Bỏ / Ghi chú như lời AI trả lời. */
 type ChangeKind = "edit" | "add" | "remove" | "comment";
@@ -635,6 +647,7 @@ function BatchRow({ loc, chat }: { loc: CrLocation; chat: CrChat }) {
             <span>{humanizeText(p.comment_text)}</span>
           </p>
         )}
+        {!accepted && <RedoNote loc={loc} />}
         <OthersPending loc={loc} />
         <AssumptionsNote assumptions={p?.assumptions} />
       </div>
