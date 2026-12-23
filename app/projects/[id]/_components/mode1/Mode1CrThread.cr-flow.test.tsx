@@ -288,3 +288,20 @@ describe("Mode1CrThread - Hoàn tác và gửi lại", () => {
     expect(screen.getByLabelText("Đã ghi vào bản nháp")).toBeInTheDocument();
   });
 });
+
+describe("Mode1CrThread - AI soạn lại sau khi kiểm", () => {
+  it("nói rõ vì sao phải đồng ý lại ở đúng phần bị soạn lại; luật nội bộ thì in câu chung; phần khác không có dòng nào", async () => {
+    serve(
+      detail("proposing", [
+        loc({ redo_count: 1, redo_reasons: [{ rule: "answer_not_applied", message: "Bạn đã chọn \"tối đa 3 lần\" nhưng chỗ này chưa được sửa theo." }] }),
+        loc({ location_id: "L002", path: "nfrs[id=NFR-02]", redo_count: 1, redo_reasons: [{ rule: "op_invalid", message: "nfrs[id=NFR-02].x sai" }] }),
+        loc({ location_id: "L003", path: "nfrs[id=NFR-03]", redo_reasons: [] }),
+      ])
+    );
+    renderWithIntl(<Harness />);
+    expect(await screen.findByText(/AI đã soạn lại phần này sau khi kiểm tra\. Bạn đã chọn "tối đa 3 lần"/)).toBeInTheDocument();
+    expect(screen.getByText("AI đã soạn lại phần này sau khi kiểm tra, bạn xem và đồng ý lại.")).toBeInTheDocument();
+    expect(screen.queryByText(/op_invalid|sai$/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/AI đã soạn lại phần này/)).toHaveLength(2);
+  });
+});
