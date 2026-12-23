@@ -43,7 +43,7 @@ describe("activityLines (FLF-221)", () => {
       { type: "answer_needed", step_id: "B-0.1", questions: [] },
       { type: "answer_received", step_id: "B-0.1", count: 0 },
     ];
-    expect(activityLines(reading, true).map((l) => [l.text, l.status])).toEqual([["Đọc tin nhắn của bạn", "running"]]);
+    expect(activityLines(reading, true).map((l) => [l.text, l.status])).toEqual([["Đọc phản hồi của bạn", "running"]]);
     expect(activityLines(reading, false)).toEqual([]);
     expect(activityLines([...reading, { type: "draft", step_id: "B-0.1", attempt: 1 }], true).map((l) => [l.text, l.status])).toEqual([
       ["Soạn nội dung", "running"],

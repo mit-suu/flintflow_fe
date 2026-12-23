@@ -24,6 +24,15 @@ const outlined = () =>
   });
 
 describe("SummaryStep (Áp dụng)", () => {
+  it("đang áp dụng ⇒ dòng chờ, kèm việc AI có làm (dịch); chưa bấm ⇒ không có", () => {
+    const view = renderWithIntl(<SummaryStep migration={ready()} applying busy brokenLinks={[]} onApply={() => {}} onCancel={() => {}} />);
+    expect(screen.getByText("Áp mẫu mới vào tài liệu")).toBeInTheDocument();
+    expect(screen.getByText("Gồm dịch nội dung")).toBeInTheDocument();
+    view.unmount();
+    renderWithIntl(<SummaryStep migration={ready()} applying={false} busy={false} brokenLinks={[]} onApply={() => {}} onCancel={() => {}} />);
+    expect(screen.queryByText("Áp mẫu mới vào tài liệu")).not.toBeInTheDocument();
+  });
+
   it("cây chính chỉ là tài liệu sẽ in; mục không in ra gom một nhóm thu gọn ở cuối, mở ra thấy nội dung sẽ bỏ", () => {
     renderWithIntl(<SummaryStep migration={outlined()} applying={false} busy={false} brokenLinks={[]} onApply={() => {}} onCancel={() => {}} />);
     const statuses = () => screen.getAllByRole("listitem").filter((li) => li.hasAttribute("data-status"));

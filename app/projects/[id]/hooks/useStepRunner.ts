@@ -290,18 +290,23 @@ export function stepRunnerReducer(state: RunnerState, action: RunnerAction): Run
           return next;
       }
     }
-    case "answered":
+    case "answered": {
       // Phản hồi lạc quan: trạng thái đổi ngay khi bấm gửi, không chờ BE (BUG-32)
+      const now = Date.now();
+      const answeredUnit = state.stepId ?? state.phase;
       return {
         ...state,
+        // Nhật ký cũng nói ngay "đọc phản hồi", không quay lại việc trước đó trong lúc chờ sự kiện của BE
+        events: answeredUnit ? [...state.events, { type: "answer_received", step_id: answeredUnit, count: action.count ?? 0, at: now }] : state.events,
         questions: [],
         // Lượt chat tự do (FLF-221): AI trả lời lại — lời mới thay lời cũ, không nối vào
         elicitText: "",
         status: "drafting",
         busy: true,
         detail: runnerDetail(action.count ? "readingAnswers" : "readingMessage"),
-        lastEventAt: Date.now()
+        lastEventAt: now
       };
+    }
     case "busy":
       return { ...state, busy: action.busy };
     case "failed":
@@ -655,6 +660,8 @@ export function useStepRunner({ projectId, sessionId, getBaseVersion, onSpineCha
       abortRef.current = controller;
       phaseRef.current = phase;
       standaloneRef.current = false;
+      // Bấm dừng trước sự kiện đầu tiên ⇒ huỷ đúng lượt hỏi đầu giai đoạn này, không phải bước của lượt trước
+      stepRef.current = phase;
       dispatch({ type: "startPhase", phase });
 
       // Chuỗi dừng ở một cổng chốt ⇒ giữ `phaseRef` để Accept xong chạy tiếp. Chuỗi chạy hết giai đoạn

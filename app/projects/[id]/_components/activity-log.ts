@@ -10,9 +10,10 @@ import { createTranslator } from "next-intl";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
 import en from "@/messages/en.json";
 import vi from "@/messages/vi.json";
-import { workspaceStepLabel as stepLabel } from "./phase-labels";
+import { phaseNavLabel, workspaceStepLabel as stepLabel } from "./phase-labels";
 import type { ChangeSummary, RunStage, StepEvent } from "@/types/pipeline";
 import { projectFieldText, type GateHelpersT } from "./gate-helpers";
+import { isPhaseUnit, unitOfStep } from "../hooks/useStepRunner";
 
 const MESSAGES = { vi, en } as const;
 /** Helper thuần (không hook) ⇒ dịch qua `createTranslator` theo locale nơi gọi truyền vào. */
@@ -137,6 +138,16 @@ const taskOf = (event: StepEvent, t: ActivityTranslator, locale: Locale): { text
 };
 
 /**
+ * Lượt hỏi đầu giai đoạn mang mã đơn vị giai đoạn (`S-1`, `S-5@S03`), không phải mã bước ⇒ gộp vào bước thật đầu tiên của
+ * đơn vị đó. Chưa có bước nào ⇒ giữ mã đơn vị, tiêu đề là tên giai đoạn.
+ */
+const ownerStep = (events: readonly LoggedEvent[], index: number): string => {
+  const id = events[index].step_id;
+  if (!isPhaseUnit(id)) return id;
+  return events.slice(index + 1).find((e) => !isPhaseUnit(e.step_id) && unitOfStep(e.step_id) === id)?.step_id ?? id;
+};
+
+/**
  * Dòng việc theo thứ tự thời gian. Chạy liền nhiều bước (cả giai đoạn) thì có dòng tiêu đề mỗi khi sang bước khác;
  * một bước lẻ thì không — thẻ ngay dưới đã nói bước nào. Dòng cuối là việc đang làm khi `running`.
  */
@@ -145,52 +156,67 @@ export const activityLines = (events: readonly LoggedEvent[], running: boolean, 
   const lines: ActivityLine[] = [];
   let currentStep: string | null = null;
   // Việc "tạm" chỉ hiện khi nó là việc cuối và lượt còn đang chạy
-  const lastTaskIndex = events.reduce((last, event, index) => (taskOf(event, t, locale) ? index : last), -1);
+  let lastTaskIndex = -1;
+  const tasks = events.map((event, index) => {
+    const task = taskOf(event, t, locale);
+    // `ask` ngay sau khi nhận câu trả lời là AI đang đọc chính câu trả lời đó, chưa phải chuẩn bị câu hỏi mới
+    if (!task || (event.type === "stage" && event.stage === "ask" && events[lastTaskIndex]?.type === "answer_received")) return null;
+    lastTaskIndex = index;
+    return task;
+  });
 
   // Mỗi giai đoạn của một bước chỉ một dòng (soạn lại / kiểm tra lại ⇒ cùng dòng, tăng `round`); dòng đang làm = giai đoạn
   // vừa bắt đầu sau cùng. Việc ghi dữ liệu / vẽ sơ đồ gắn vào dòng giai đoạn của nó thay vì thành dòng riêng.
   const stageRow = new Map<string, ActivityLine>();
   let currentRow: ActivityLine | null = null;
+  /** Mã (bước / đơn vị giai đoạn) đã báo dòng này gần nhất. */
+  const reportedBy = new Map<ActivityLine, string>();
 
   events.forEach((event, index) => {
-    const task = taskOf(event, t, locale);
+    const task = tasks[index];
     if (!task) return;
     if (task.transient && !(running && index === lastTaskIndex)) return;
-    if (event.step_id !== currentStep && event.type !== "error") {
-      currentStep = event.step_id;
+    const stepId = ownerStep(events, index);
+    if (stepId !== currentStep && event.type !== "error") {
+      currentStep = stepId;
       currentRow = null;
-      // Chữ hiện ra chỉ có tên bước; mã bước nằm ở tooltip
-      const label = stepLabel(event.step_id, locale);
-      const named = label !== event.step_id;
-      lines.push({ key: `step-${event.step_id}-${index}`, kind: "step", text: named ? plainWording(label) : t("nextStep"), title: event.step_id, status: "done", details: [] });
+      // Chữ hiện ra chỉ có tên bước (chưa tới bước nào ⇒ tên giai đoạn); mã nằm ở tooltip
+      const label = isPhaseUnit(stepId) ? phaseNavLabel(stepId.split("@")[0], locale) : stepLabel(stepId, locale);
+      const text = label && label !== stepId ? plainWording(label) : t("nextStep");
+      lines.push({ key: `step-${stepId}-${index}`, kind: "step", text, title: stepId, status: "done", details: [] });
     }
     const at = typeof event.at === "string" ? Date.parse(event.at) : event.at;
     const stage: RunStage | undefined =
       event.type === "stage" ? event.stage : event.type === "draft" ? "draft" : event.type === "render" ? "render" : undefined;
 
     if (stage) {
-      const rowKey = `${event.step_id}|${stage}`;
+      const rowKey = `${stepId}|${stage}`;
       const row = stageRow.get(rowKey);
       if (row) {
         // Giai đoạn quay lại (BE báo lại `stage`) ⇒ lượt mới của cùng việc; event `draft` / `render` lẻ chỉ là cùng lượt
         if (event.type === "stage" && currentRow !== row) {
-          row.round = (row.round ?? 1) + 1;
+          // Bước đầu tiên đọc / hỏi lại sau lượt hỏi đầu giai đoạn ⇒ cùng một việc, không phải làm lại
+          if (reportedBy.get(row) === event.step_id) {
+            row.round = (row.round ?? 1) + 1;
+            if (stage === "draft") row.text = t("redrafting");
+          }
           row.at = at;
-          if (stage === "draft") row.text = t("redrafting");
         }
+        reportedBy.set(row, event.step_id);
         if (task.failed) row.status = "failed";
         currentRow = row;
         return;
       }
       const created: ActivityLine = { key: `${event.type}-${index}`, kind: "task", text: task.text, status: task.failed ? "failed" : "done", details: [], stage, at, round: 1 };
       stageRow.set(rowKey, created);
+      reportedBy.set(created, event.step_id);
       lines.push(created);
       currentRow = created;
       return;
     }
 
     // Ghi dữ liệu ⇒ chi tiết của dòng "Soạn nội dung" của bước (tóm tắt trước, rồi từng mục)
-    const draftRow = stageRow.get(`${event.step_id}|draft`);
+    const draftRow = stageRow.get(`${stepId}|draft`);
     if (event.type === "ops_applied" && draftRow) {
       draftRow.details = [task.text, ...(task.details ?? [])];
       return;
@@ -200,7 +226,13 @@ export const activityLines = (events: readonly LoggedEvent[], running: boolean, 
       if (task.failed) prev.status = "failed";
       return;
     }
-    lines.push({ key: `${event.type}-${index}`, kind: "task", text: task.text, status: task.failed ? "failed" : "done", details: task.details ?? [], at });
+    const line: ActivityLine = { key: `${event.type}-${index}`, kind: "task", text: task.text, status: task.failed ? "failed" : "done", details: task.details ?? [], at };
+    lines.push(line);
+    // Việc tạm chỉ tới được đây khi nó đang diễn ra ⇒ chính nó là dòng đang làm, không phải giai đoạn trước nó
+    if (task.transient) {
+      line.stage = "ask";
+      currentRow = line;
+    }
   });
 
   const out = lines.filter((line) => line.kind === "task").length === 0 || lines.filter((line) => line.kind === "step").length > 1
@@ -213,12 +245,14 @@ export const activityLines = (events: readonly LoggedEvent[], running: boolean, 
     // Giai đoạn sau dòng đang làm đã chạy ở lượt trước (soạn lại ⇒ sẽ kiểm tra lại) ⇒ chưa tới
     const order = (line: ActivityLine) => UPCOMING_ORDER.indexOf(line.stage as (typeof UPCOMING_ORDER)[number]);
     const activeOrder = order(active);
-    for (const line of out) {
+    // Chỉ xét các dòng của bước đang làm: việc đã xong của bước trước giữ nguyên ✓
+    const group = out.slice(out.map((line) => line.kind).lastIndexOf("step") + 1);
+    for (const line of group) {
       if (line !== active && line.kind === "task" && line.status === "done" && activeOrder >= 0 && order(line) > activeOrder) line.status = "todo";
     }
     // Như danh sách việc của agent: các giai đoạn chưa xuất hiện của bước hiện mờ ở dưới
     if (activeOrder >= 0) {
-      const seen = new Set(out.filter((line) => line.kind === "task").map((line) => line.stage));
+      const seen = new Set(group.map((line) => line.stage));
       for (const stage of UPCOMING_ORDER.slice(activeOrder + 1)) {
         if (!seen.has(stage)) out.push({ key: `todo-${stage}`, kind: "task", text: stageText(stage, t), status: "todo", details: [], stage });
       }

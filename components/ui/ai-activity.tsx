@@ -247,8 +247,10 @@ function RowHint({ kind, since }: { kind: AiWaitKind; since?: number }) {
 interface AiWaitLineProps {
   /** Dòng chính — lấy từ sự kiện thật ("Đang soạn nội dung…"). */
   label: string;
-  /** Loại việc ⇒ chọn bộ câu phụ. */
-  kind?: AiWaitKind;
+  /** Tooltip của dòng chính (vd tên tệp đầy đủ khi `label` đã rút gọn). */
+  title?: string;
+  /** Loại việc ⇒ chọn bộ câu phụ; `none` ⇒ không có câu phụ (việc không phải của AI, vd tải tệp). */
+  kind?: AiWaitKind | "none";
   /** Mốc bắt đầu (ms epoch); không truyền ⇒ từ lúc hiện ra. */
   since?: number | null;
   /** Thời gian ước tính BE báo; có ⇒ quá mốc này mới hiện "sắp xong". */
@@ -261,7 +263,7 @@ interface AiWaitLineProps {
 }
 
 /** Dòng chờ chung: spinner + chữ ánh sáng + đồng hồ, chữ phụ đổi dần khi việc kéo dài. */
-export function AiWaitLine({ label, kind = "generic", since, estMs, showTimer = true, running = true, className = "" }: AiWaitLineProps) {
+export function AiWaitLine({ label, title, kind = "generic", since, estMs, showTimer = true, running = true, className = "" }: AiWaitLineProps) {
   const [mountedAt] = useState(() => Date.now());
   const now = useNow(running);
   const elapsed = now - (since ?? mountedAt);
@@ -270,13 +272,13 @@ export function AiWaitLine({ label, kind = "generic", since, estMs, showTimer = 
   return (
     <div role="status" className={`flex flex-col gap-0.5 min-w-0 ${className}`.trim()}>
       <div className="flex items-baseline gap-2 text-body min-w-0">
-        <span className="min-w-0 truncate font-medium">
+        <span title={title} className="min-w-0 truncate font-medium">
           <ShimmerText>{stripEllipsis(label)}</ShimmerText>
           <TypingDots className="ml-1" />
         </span>
         {showTimer && <ElapsedTimer since={since ?? mountedAt} running={running} className="shrink-0 text-caption text-on-surface-subtle" />}
       </div>
-      <WaitHint kind={kind} elapsed={elapsed} estMs={estMs} className="" />
+      {kind !== "none" && <WaitHint kind={kind} elapsed={elapsed} estMs={estMs} className="" />}
     </div>
   );
 }

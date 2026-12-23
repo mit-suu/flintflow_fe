@@ -2225,7 +2225,7 @@
       "send": "Gửi",
       "stop": "Dừng",
       "creditNote": "Mỗi tin nhắn trừ 2 credit. Áp dụng / Bỏ qua đề xuất không tốn credit.",
-      "thinking": "Đang đọc tài liệu…",
+      "thinking": "Đang suy nghĩ",
       "stopped": "Đã dừng.",
       "tools": {
         "get_outline": "Đọc dàn ý",
@@ -2718,7 +2718,7 @@
       "aria": "Sửa tài liệu",
       "heading": "Sửa tài liệu",
       "close": "Đóng thẻ sửa",
-      "previewing": "Đang tìm những chỗ cần sửa…",
+      "previewing": "Tìm những chỗ cần sửa",
       "clarifyLead": "Cần bạn nói rõ hơn: ",
       "clarifyHint": "Gõ lại lệnh sửa ở ô chat bên dưới.",
       "blocked": "Không áp được lệnh này: {reason} Thử diễn đạt lại hoặc xem chi tiết.",
@@ -2916,7 +2916,7 @@
       "startingPhase": "Đang khởi động giai đoạn…",
       "waitingAnswers": "Chờ bạn trả lời {count} câu hỏi",
       "readingAnswers": "Đang đọc câu trả lời của bạn…",
-      "readingMessage": "Đang đọc tin nhắn của bạn…",
+      "readingMessage": "Đang đọc phản hồi của bạn…",
       "reconnecting": "Mất kết nối với lượt chạy, đang kết nối lại…",
       "interrupted": "Lượt chạy bị gián đoạn. Nội dung đã ghi trước đó được giữ."
     },
@@ -2966,7 +2966,7 @@
       },
       "more": "và {count} mục khác",
       "readingAnswers": "Đọc câu trả lời của bạn",
-      "readingMessage": "Đọc tin nhắn của bạn",
+      "readingMessage": "Đọc phản hồi của bạn",
       "drafting": "Soạn nội dung",
       "wroteCount": "Ghi {count} thay đổi",
       "wrote": "Ghi {summary}",
@@ -3162,7 +3162,8 @@
       "enterFocus": "Phóng to tài liệu",
       "exitFocus": "Thu nhỏ tài liệu (Esc)",
       "confirmUpdate": "Cập nhật",
-      "confirmApply": "Áp dụng"
+      "confirmApply": "Áp dụng",
+      "uploadingFiles": "Đang tải tệp lên"
     },
     "toasts": {
       "redrawn": "Đã vẽ lại sơ đồ",
@@ -3177,7 +3178,10 @@
       "gateEditOtherSection": "Yêu cầu này thuộc mục khác bước đang làm - mình soạn bản xem trước, bạn xem rồi bấm Áp dụng.",
       "aiBusyChat": "AI đang làm - đợi xong lượt này rồi nhắn tiếp nhé",
       "gateBlocked": "Chưa chốt được bước này - xử lý nốt phần đang chặn ở thẻ duyệt rồi quay lại nhé",
-      "stepKept": "Đã duyệt lại {step} giữ nguyên nội dung"
+      "stepKept": "Đã duyệt lại {step} giữ nguyên nội dung",
+      "referencesUnreadable": "AI chưa đọc được {count} tài liệu tham khảo - xem ở mục Tài liệu tham khảo",
+      "referencesFailed": "Chưa đọc được tài liệu tham khảo - thử lại nhé",
+      "creditAckFailed": "Chưa chạy tiếp được - thử lại nhé"
     },
     "turnNotice": {
       "title": "(1) Đến lượt bạn - FlintFlow",
@@ -3772,7 +3776,9 @@
         "sectionRun": "Rà soát bằng AI",
         "sectionCredit": "Dự kiến ~{credits} credit",
         "sectionConfirm": "Xác nhận rà soát",
-        "sectionCancel": "Huỷ"
+        "sectionCancel": "Huỷ",
+        "running": "Rà {count} mục có sẵn trong file",
+        "sectionRunning": "Rà mục {title}"
       },
       "creating": {
         "title": "Đang chuẩn bị dự án",
@@ -4012,6 +4018,11 @@
       "aria": "Câu hỏi đã trả lời",
       "skipped": "Bỏ qua",
       "kept": "Giữ như cũ"
+    },
+    "referenceReading": {
+      "generic": "Đọc tài liệu tham khảo",
+      "one": "Đọc {name}",
+      "many": "Đọc {total} tài liệu tham khảo, đã xong {done}/{total}"
     }
   },
   "aiFollow": {
@@ -5879,7 +5890,8 @@
       "blockedMigrationMissing": "Còn {count} mục của mẫu chưa có nội dung. Viết xong mới gửi duyệt hoặc phát hành được.",
       "unsentPill": "{count, plural, =1 {1 CR chưa gửi Lead} other {# CR chưa gửi Lead}}",
       "previousRounds": "{count, plural, =1 {1 lần yêu cầu sửa trước} other {# lần yêu cầu sửa trước}}",
-      "previousRoundReason": "“{reason}”"
+      "previousRoundReason": "“{reason}”",
+      "releasingConcise": "Viết mô tả thay đổi và phát hành"
     },
     "paused": {
       "title": "{what} đang tạm dừng - {reason, select, credits {hết credit} interrupted {bị gián đoạn} other {AI lỗi, đã thử lại 2 lần}}",
@@ -6093,7 +6105,10 @@
       "confirmDelete": "Xoá \"{name}\" khỏi dự án? Không hoàn tác được.",
       "confirmDeleteAria": "Xác nhận xoá tài liệu",
       "confirmSummarizeAria": "Xác nhận credit trước khi AI đọc tài liệu",
-      "confirmSummarize": "AI đọc và tóm tắt tài liệu này, tốn ~{credits} credit. Chạy chứ?"
+      "confirmSummarize": "AI đọc và tóm tắt tài liệu này, tốn ~{credits} credit. Chạy chứ?",
+      "extractingFrom": "Tìm yêu cầu trong {name}",
+      "readingFile": "Đọc {name}",
+      "deleting": "Đang xoá…"
     },
     "extraction": {
       "feedback": {
@@ -6507,7 +6522,11 @@
         "linksBrokenHelp": "Chọn Giữ cho mục liên quan (hoặc Giữ hết) để áp dụng được.",
         "rejected": "Các mục sau không ghi được vào tài liệu theo mẫu mới:",
         "rejectedHelp": "Sửa nội dung các mục này trong tài liệu rồi áp dụng lại.",
-        "rejectedUnknown": "Một mục không xác định được vị trí"
+        "rejectedUnknown": "Một mục không xác định được vị trí",
+        "applyingLine": "Áp mẫu mới vào tài liệu",
+        "applyingTranslate": "Gồm dịch nội dung",
+        "applyingRewrite": "Gồm viết lại nội dung",
+        "applyingBoth": "Gồm dịch và viết lại nội dung"
       },
       "page": {
         "back": "Quay lại tài liệu",

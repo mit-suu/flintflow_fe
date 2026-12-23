@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { AiWaitLine } from "@/components/ui/ai-activity";
 import Icon from "@/components/ui/Icon";
 import type { PreviewResult } from "@/types/pipeline";
 import type { AlreadyApplied, ChangeConflict } from "../hooks/useChanges";
@@ -103,12 +104,7 @@ export default function ChatEditCard({
         )}
       </div>
 
-      {previewing && (
-        <p className="flex items-center gap-2 text-body text-on-surface-muted">
-          <span className="w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent ff-spinner" aria-hidden />
-          {t("previewing")}
-        </p>
-      )}
+      {previewing && <AiWaitLine label={t("previewing")} kind="check" />}
 
       {clarification && (
         <div className="rounded-control bg-primary-soft px-3 py-2 text-body text-primary-hover leading-relaxed">

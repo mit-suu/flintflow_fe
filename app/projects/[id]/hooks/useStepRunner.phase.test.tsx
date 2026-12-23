@@ -11,6 +11,7 @@ import { useStepRunner } from "./useStepRunner";
 const runPhase = vi.fn();
 const submitGate = vi.fn();
 const runStep = vi.fn();
+const cancelRun = vi.fn();
 
 vi.mock("@/lib/api/pipeline", () => ({
   runPhase: (...args: unknown[]) => runPhase(...args),
@@ -19,7 +20,7 @@ vi.mock("@/lib/api/pipeline", () => ({
   answerStep: vi.fn(),
   getRunState: vi.fn().mockResolvedValue({ data: null }),
   getActiveRunState: vi.fn().mockResolvedValue({ data: null }),
-  cancelRun: vi.fn().mockResolvedValue({ data: { cancelled: true, run_id: null } }),
+  cancelRun: (...args: unknown[]) => cancelRun(...args),
 }));
 
 const setup = () =>
@@ -39,9 +40,23 @@ beforeEach(() => {
   runPhase.mockReset();
   submitGate.mockReset().mockResolvedValue({ data: { spine_version: 13, accepted: true } });
   runStep.mockReset();
+  cancelRun.mockReset().mockResolvedValue({ data: { cancelled: true, run_id: null } });
 });
 
 describe("runWholePhase + gate", () => {
+  it("bấm dừng trước sự kiện đầu tiên ⇒ huỷ đúng giai đoạn vừa chạy, không phải bước của lượt trước", async () => {
+    runPhase.mockImplementationOnce(async (_p: string, _phase: string, _req: unknown, h: { onEvent: (e: unknown) => void }) => {
+      h.onEvent({ type: "phase_progress", step_id: "B-1.6", phase: "B-1", step_index: 6, step_total: 6, needs_user: false });
+    });
+    const { result } = setup();
+    await act(async () => result.current.runWholePhase("B-1"));
+    runPhase.mockImplementationOnce(() => new Promise(() => {}));
+    act(() => void result.current.runWholePhase("S-1"));
+    await waitFor(() => expect(result.current.state.phase).toBe("S-1"));
+    await act(async () => result.current.cancel());
+    expect(cancelRun.mock.calls.map((c) => c[1])).toEqual(["S-1"]);
+  });
+
   it("chuỗi dừng ở cổng chốt: Accept xong chạy tiếp chính giai đoạn đó", async () => {
     runPhase.mockImplementation(async (_p: string, _phase: string, _req: unknown, h: { onEvent: (e: unknown) => void }) => {
       h.onEvent({ type: "phase_progress", step_id: "B-1.3", phase: "B-1", step_index: 3, step_total: 6, label_vi: "Giá trị" });

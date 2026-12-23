@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { AiWaitLine } from "@/components/ui/ai-activity";
 import { AlertTriangle, Lock } from "lucide-react";
 import { ApiClientError } from "@/lib/api/client";
 import { getSpine } from "@/lib/api/spine";
@@ -332,6 +333,8 @@ export default function ReviewPackagePanel({ projectId, role, onChanged, refresh
               <span className="block text-caption text-on-surface-muted">{t("conciseRecordHint", { credits: pkg.concise_record_credits ?? 0 })}</span>
             </span>
           </label>
+          {/* Chỉ khi chọn mô tả gọn mới có AI viết */}
+          {busy === "release" && conciseRecord && <AiWaitLine label={t("releasingConcise")} kind="document" />}
           <div className="flex flex-wrap gap-2 justify-end">
             <button type="button" onClick={() => { setAsking(null); setConciseRecord(false); }} disabled={busy !== null} className={`${btn} bg-primary-soft text-on-surface-medium`}>
               {t("cancel")}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { AiWaitLine } from "@/components/ui/ai-activity";
 import FilterSelect from "@/components/ui/FilterSelect";
 import { ApiClientError } from "@/lib/api/client";
 import { userErrorMessage } from "@/lib/api/error-messages";
@@ -313,7 +314,7 @@ function MessageBubble({ message, projectId }: { message: AssistantMessage; proj
       {message.content ? (
         <div className="rounded-[12px] bg-[#FAF9F7] px-3 py-2 text-body text-[#191817] whitespace-pre-wrap">{message.content}</div>
       ) : message.status === "streaming" ? (
-        <div className="text-body text-[#8A867E] italic">{t("thinking")}</div>
+        <AiWaitLine label={t("thinking")} kind="chat" />
       ) : message.status === "done" && message.pendingActions.length === 0 ? (
         <div className="text-body text-[#8A867E] italic">{t("stopped")}</div>
       ) : null}

@@ -63,7 +63,7 @@ describe("describe-change", () => {
 describe("ChatEditCard", () => {
   it("đang xem trước ⇒ báo đang tìm, không có nút áp dụng", () => {
     renderWithIntl(<ChatEditCard {...cardProps} previewing />);
-    expect(screen.getByText("Đang tìm những chỗ cần sửa…")).toBeInTheDocument();
+    expect(screen.getByText("Tìm những chỗ cần sửa")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Áp dụng" })).toBeNull();
   });
 
